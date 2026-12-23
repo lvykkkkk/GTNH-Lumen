@@ -1,0 +1,131 @@
+"""按规则把 GTNH 的方块归类，写成 shaders/block.properties。
+
+数据来自游戏本身：blocks.tsv 是在 GTNH 2.9.3 里导出来的（名字、材质、渲染类型、亮度、子项）。
+换了整合包版本，重新导一份再跑一次就行。
+
+Sorts every GTNH block into a material class and writes shaders/block.properties.
+"""
+import collections
+import csv
+import re
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROCK, IRON, WOOD, PLANTS, LEAVES, VINE, WATER, LAVA = "field_151576_e", "field_151573_f", "field_151575_d", "field_151585_k", "field_151584_j", "field_151582_l", "field_151586_h", "field_151587_i"
+
+rows = list(csv.DictReader(open(HERE / "blocks.tsv", encoding="utf-8"), delimiter="\t", quoting=csv.QUOTE_NONE))
+names = {r["名字"]: r for r in rows}
+taken = {}                                  # 名字 -> 编号。先写的规则优先
+split = collections.defaultdict(list)       # 编号 -> 带子项的写法
+
+
+def light(r):
+    return int(r["亮度"]) if r["亮度"].isdigit() else 0
+
+
+def put(block, rule):
+    n = 0
+    for name, r in names.items():
+        if name not in taken and rule(name, r):
+            taken[name] = block
+            n += 1
+    return n
+
+
+def named(pattern, skip="$^"):
+    p, s = re.compile(pattern, re.I), re.compile(skip, re.I)
+    return lambda name, r: bool(p.search(name)) and not s.search(name)
+
+
+def exact(text):
+    want = set(re.split(r"\s*\n\s*|\s{2,}", text.strip()))
+    return lambda name, r: name in want
+
+
+def some(block, name, *metas):
+    """只取某几个子项。"""
+    if name in names:
+        split[block].append(f"{name}:{','.join(map(str, metas))}")
+        taken.setdefault(name, None)
+
+
+# ---------- 两格高的植物：下半截、上半截分开，上半截摆得多 ----------
+for plant in ("minecraft:double_plant", "Botania:doubleFlower1", "Botania:doubleFlower2"):
+    some(10002, plant, *range(8))
+    some(10003, plant, *range(8, 16))
+some(10002, "BiomesOPlenty:foliage", 3)
+some(10003, "BiomesOPlenty:foliage", 6)
+some(10001, "BiomesOPlenty:foliage", 1, 2, 4, 5, 8, 9, 10, 11, 12)
+some(10006, "BiomesOPlenty:foliage", 0, 7, 13, 14, 15)                     # 贴地的苜蓿、落叶堆不动
+some(10002, "BiomesOPlenty:plants", 10)
+some(10003, "BiomesOPlenty:plants", 9)
+some(10001, "BiomesOPlenty:plants", 0, 1, 2, 3, 4, 6, 7, 8, 11, 14)
+some(10006, "BiomesOPlenty:plants", 5, 12, 13, 15)
+some(10002, "BiomesOPlenty:flowers", 13)
+some(10003, "BiomesOPlenty:flowers", 14)
+some(10001, "BiomesOPlenty:flowers", *range(13), 15)
+
+# ---------- 灯火 ----------
+put(10024, named(r"soul_?(torch|lantern|fire|campfire)"))
+put(10023, exact("minecraft:redstone_torch  minecraft:powered_repeater  minecraft:powered_comparator  minecraft:lit_redstone_ore  etfuturum:deepslate_lit_redstone_ore  Automagy:blockTorchInversion"))
+# 阳光穿过会染上颜色的玻璃：画在半透明那一层的才算
+put(10060, lambda n, r: r["渲染层"] == "1" and re.search(r"glass", n, re.I) and not re.search(r"fluid|spectre|quantum|shadedglass_active", n, re.I))
+# 里面是一层层星空的（lib/portal.glsl 自己画）
+put(10050, exact("""minecraft:end_portal  HardcoreEnderExpansion:temple_end_portal"""))
+put(10051, exact("""Botania:starfield"""))
+put(10052, exact("""EnderStorage:enderChest  Automagy:blockHungryMaw"""))
+put(10025, lambda n, r: light(r) > 0 and re.search(r"portal(?!frame|_frame)", n, re.I))
+put(10021, lambda n, r: light(r) >= 8 and re.search(r"torch|candle|(?<!jacko)lantern|chandelier|candelabra", n, re.I))
+put(10022, lambda n, r: (light(r) > 0 and re.search(r"furnace|oven|smoker|jackolantern|lit_pumpkin|campfire|brazier|hellfire|safetyflame|distilleryburning", n, re.I)) or n == "minecraft:fire")
+
+# ---------- 液体 ----------
+put(10010, exact("minecraft:water  minecraft:flowing_water  IC2:fluidDistilledWater  IC2:fluidHotWater  GalaxySpace:unknowwater  " + "  ".join(f"hydroenergy:tile.water{i}" for i in range(16))))
+put(10011, exact("minecraft:lava  minecraft:flowing_lava  IC2:fluidPahoehoeLava"))
+put(10012, lambda n, r: r["材质"] == LAVA)                                # 熔融金属：发自己颜色的光
+FLUID = re.compile(r"fluid|liquid|molten|oil$|fuel|blood$|honey$|poison$|life|brew|sludge|distillation|hootch|sunshine|seed|vapor|spiritflowing|hollowtears|methane|cracked|tar$|promotor|steam|plasma|mutagen", re.I)
+put(10013, lambda n, r: r["材质"] == WATER and FLUID.search(n))            # 其他液体
+
+# ---------- 花草树叶 ----------
+NOT_PLANT = r"web$|manapod|chandelier|stoneformations|witchsladder|crittersnare|glowglobe|daylightcollector|plantmine|trollvidr|unripetrollber|tile\.trollber|dreamcatcher|spike$|ectoplasm|circle"
+put(10005, exact("minecraft:vine  BiomesOPlenty:willow  BiomesOPlenty:ivy  BiomesOPlenty:treeMoss  BiomesOPlenty:flowerVine  BiomesOPlenty:wisteria  BiomesOPlenty:moss  Botania:solidVine  witchery:spanishmoss  WitchingGadgets:WG_RoseVine  etfuturum:cave_vine  etfuturum:cave_vine_plant  GalacticraftMars:tile.cavernVines  TwilightForest:tile.TrollVidr"))
+put(10005, named(r"^harvestcraft:pam(Apple|Almond|Apricot|Avocado|Banana|Cashew|Cherry|Chestnut|Coconut|Date|Dragonfruit|Durian|Fig|Grapefruit|Lemon|Lime|Mango|Nutmeg|Olive|Orange|Papaya|Peach|Pear|Pecan|Peppercorn|Persimmon|Pistachio|Plum|Pomegranate|Starfruit|Vanillabean|Walnut|Gooseberry|Cinnamon|Maple|Paperbark)$"))
+put(10006, exact("minecraft:waterlily  minecraft:cocoa  minecraft:pumpkin_stem  minecraft:melon_stem  BiomesOPlenty:lilyBop  TwilightForest:tile.HugeLilyPad  TwilightForest:tile.HugeWaterLily  witchery:lilypad  witchery:leapinglily  ProjRed|Exploration:projectred.exploration.lily  IC2:blockCrop  cropsnh:cropSticks  Botania:buriedPetals  etfuturum:pink_petals  etfuturum:glow_lichen  Forestry:pods  harvestcraft:beehive  Botania:mushroom  minecraft:brown_mushroom  minecraft:red_mushroom  BiomesOPlenty:mushrooms  Forestry:mushroom  etfuturum:chorus_plant  etfuturum:chorus_flower  TConstruct:trap.punji  Botania:specialFlower  Botania:flower_structurelib"))
+put(10004, lambda n, r: (r["材质"] == LEAVES or re.search(r"leaves", n, re.I)) and not re.search(r"berr(y|ies)|tile\.null|pile", n, re.I))
+put(10001, lambda n, r: r["渲染类型"] in ("1", "6") and not re.search(NOT_PLANT, n, re.I) and r["材质"] != ROCK)
+put(10001, exact("Botania:flower  Botania:shinyFlower  Botany:flower  Natura:N Crops  BiomesOPlenty:bamboo  Forestry:saplingGE  HardcoreEnderExpansion:crossed_decoration  TwilightForest:tile.TFPlant  witchery:grassper  ThaumicTinkerer:infusedGrainBlock  ThaumicMachina:metaphysicalRose"))
+
+# ---------- 金属 ----------
+POLISHED = r"gt\.blockmetal\d+|^miscutils:blockBlock|gt\.sheetmetal|bw\.sheetmetal|^minecraft:(iron|gold|diamond|emerald|lapis)_block|^chisel:(gold|iron|copper|bronze|silver|steel|tin|titanium|platinum|aluminum|tungstensteel|stainlesssteel|castiron|lead|cobalt|electrum|invar|uranium|nickel|ardite|manyullyn|brass|sheetmetal|gold2|iron2|gold_block|iron_block).*|metalblock|metalsblock|blockmetalstorage|werkstoffblocks\.|^etfuturum:.*copper_block|ingotstorage|blockingot"
+put(10040, lambda n, r: re.search(POLISHED, n, re.I) and not re.search(r"ore|bars|door", n, re.I))
+MACHINE = r"casing|gt\.blockmachines|blockmachine|gt\.blockframes|bw\.frames|blockframegt|coil|hull|gt\.blockfencemetal|gt\.blockreinforced|machin"
+put(10041, lambda n, r: re.search(MACHINE, n, re.I) and not re.search(r"glass|ore", n, re.I) and r["材质"] != WOOD)
+NOT_METAL = r"glass|bars|pane|lamp|light|rail|wire|cable|pipe|conduit|rune|marking|stone|brick|concrete|plank|wood|crystal|quartz|obsidian|painting|book|desk|table|shelf|chair|carpet|wool|sign|button|lever|glow|torch|totem|altar|jar|flower|grass|hay|thatch|canvas|tank"
+put(10041, lambda n, r: r["材质"] == IRON and light(r) == 0 and not re.search(NOT_METAL, n, re.I))
+
+# ---------- 矿石 ----------
+put(10030, lambda n, r: re.search(r"(^|[^a-z])ores?([^a-z]|$)|blockores|Ore(s|[A-Z0-9_.]|$)", n) and not re.search(r"core|store|ore\.berries|berry", n, re.I) and light(r) == 0)
+
+TITLES = {10001: "花草、庄稼：随风摆，透光", 10002: "两格高的植物，下半截", 10003: "两格高的植物，上半截", 10004: "树叶（带 minecraft:leaves 的这一行，Angelica 会自动把所有模组的树叶也加进来）", 10005: "藤蔓、挂在树上的果子", 10006: "贴地、贴水、贴墙的植物：不摆",
+          10010: "水", 10011: "岩浆", 10012: "熔融金属：发自己颜色的光", 10013: "其他液体",
+          10021: "火把、蜡烛、灯笼", 10022: "火、炉子、南瓜灯", 10023: "红石火把、中继器", 10024: "灵魂火", 10025: "传送门",
+          10030: "矿石", 10040: "金属块：亮面", 10041: "机器外壳：微微有光泽",
+          10050: "末地门", 10051: "星空创造仪", 10052: "末影箱：里面是星空", 10060: "染色玻璃"}
+
+
+def main():
+    groups = collections.defaultdict(list)
+    for name, block in taken.items():
+        if block:
+            groups[block].append(name)
+    out = ["# 由 tools/blockmap.py 生成，不要手改。GTNH 2.9.3，%d 个方块里归类了 %d 个；其余的按普通方块画，会发光的自动按贴图颜色发光" % (len(names), len(taken)), "#if MC_VERSION == 10710"]
+    for block in sorted(set(groups) | set(split)):
+        items = sorted(groups[block], key=lambda n: (not n.startswith("minecraft:"), n.lower())) + split[block]
+        text = " ".join(f'"{n}"' if " " in n else n for n in items)
+        out += [f"# {TITLES[block]}", f"block.{block} = {text}"]
+    out += ["#endif", ""]
+    (HERE.parent / "shaders/block.properties").write_text("\n".join(out), "utf-8", newline="\n")
+    for block in sorted(set(groups) | set(split)):
+        print(block, TITLES[block].split("：")[0], len(groups[block]) + len(split[block]), " ".join(groups[block][:7])[:150])
+
+
+main()

@@ -1,0 +1,27 @@
+#include "/lib/common.glsl"
+#include "/lib/wave.glsl"
+attribute vec4 mc_Entity;
+attribute vec2 mc_midTexCoord;
+attribute vec4 at_midBlock;
+uniform mat4 shadowModelView, shadowModelViewInverse;
+const float SHADOW_NEAR = 0.88;
+out vec2 uv;
+void main() {
+#ifndef PLANT_SHADOWS
+    int kind = int(mc_Entity.x + 0.5);
+    if (kind >= 10001 && kind <= 10003 || kind == 10006) { uv = vec2(0.0); gl_Position = vec4(-10.0, -10.0, -10.0, 1.0); return; }
+#endif
+    uv = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;
+    vec4 view = gl_ModelViewMatrix * gl_Vertex;
+#if defined WAVING_PLANTS || defined WAVING_LEAVES
+    int id = int(mc_Entity.x + 0.5);
+    if (id >= 10001 && id <= 10005) {
+        vec3 world = (shadowModelViewInverse * view).xyz;
+        float sky = saturate(((gl_TextureMatrix[1] * gl_MultiTexCoord1).y - 0.03125) * 1.0667);
+        view.xyz += mat3(shadowModelView) * sway(id, world + cameraPosition, at_midBlock.xyz / 64.0, uv.y < mc_midTexCoord.y, sky);
+    }
+#endif
+    gl_Position = gl_ProjectionMatrix * view;
+    gl_Position.xy /= length(gl_Position.xy) * SHADOW_NEAR + (1.0 - SHADOW_NEAR);
+    gl_Position.z *= 0.2;
+}

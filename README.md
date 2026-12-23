@@ -1,0 +1,197 @@
+# GTNH-Lumen
+
+**English** | [简体中文](README.zh-CN.md)
+
+A shader pack written from scratch for [GT New Horizons](https://www.gtnewhorizons.com/) (Minecraft 1.7.10 + Angelica), with a companion client mod, **GTNH Lumen Fix**. The mod raises frame rates while the shaders are on and makes items and machines with their own special effects display correctly.
+
+| | |
+|---|---|
+| ![Sunset](docs/images/sunset.jpg) | ![Forest in the morning](docs/images/forest.jpg) |
+| ![Aurora at night](docs/images/night.jpg) | ![Sunlight through stained glass](docs/images/stained-glass.jpg) |
+
+[Looks](#what-it-looks-like) | [Install](#install) | [Effects on your game](#what-it-changes-in-your-game) | [Settings](#settings) | [GTNH Lumen Fix](#gtnh-lumen-fix) | [Distant Horizons](#distant-horizons) | [Troubleshooting](#troubleshooting) | [Building](#building)
+
+> **0.1 is an early release.** See [Testing](docs/testing.md) for frame rates and for what has and has not been checked.
+>
+> **The code and documentation were written by AI.** A person decided what it should do and whether the result was good enough.
+>
+> This is a fan project. It is not affiliated with the GTNH team or Mojang.
+
+## What it looks like
+
+The same spots, with shaders off on the left and on on the right. The right side uses the default settings:
+
+| Shaders off | GTNH-Lumen |
+|---|---|
+| ![Lake, shaders off](docs/images/compare/lake-off.jpg) | ![Lake, shaders on](docs/images/compare/lake-on.jpg) |
+| ![Village, shaders off](docs/images/compare/village-off.jpg) | ![Village, shaders on](docs/images/compare/village-on.jpg) |
+| ![Sunset, shaders off](docs/images/compare/sunset-off.jpg) | ![Sunset, shaders on](docs/images/compare/sunset-on.jpg) |
+
+- **Sky:** volumetric clouds, feathery high clouds, sunsets, the Milky Way, aurora, shooting stars and rainbows.
+- **Light:** light shafts are worked out from what actually blocks the sun, so light falls through leaves, windows and gaps in the clouds. Sunlight picks up the colour of stained glass.
+- **Lamps:** each lamp's colour comes from its own texture, modded lamps included.
+- **Water and rain:** reflections, refraction and caustics. The ground gets wet and puddles form when it rains.
+- **GTNH blocks:** 1,418 of 4,293 are sorted into material classes (plants, leaves, lamps, molten metals, machine casings, ores, metal blocks and so on). The rest are drawn as ordinary blocks, and the ones that give off light still glow.
+- **GTNH items and machines:** the ones with their own effects, such as Universium and the Eye of Harmony, show the right colours (needs GTNH Lumen Fix).
+- **Dimensions:** the Overworld, Nether, End, Twilight Forest and other worlds each have their own sky and lighting.
+- **Settings:** 133 of them, plus ten one-click looks. Setting names are in English; the longer explanations are only in Chinese for now.
+
+## Install
+
+**Check first:**
+
+- You need a GTNH 2.9.3 client. Angelica, which runs the shaders, already comes with the modpack. Other versions are untested.
+- Your graphics card needs OpenGL 4.3, which nearly all dedicated cards of the last ten years have. macOS stops at 4.1, so it will not work there.
+
+**Steps:**
+
+1. Open [Releases](../../releases) and download the two assets. Do not unzip them, and skip "Source code".
+
+   | File | Put it in |
+   |---|---|
+   | `GTNH-Lumen-0.1.zip`, the shader pack | `.minecraft/shaderpacks` |
+   | `gtnh-lumen-fix-0.1.jar`, the GTNH Lumen Fix mod | `.minecraft/mods` |
+
+   Can't find the folders? In the game, go to Esc, Options, Video Settings, Shader Packs and click Open Shader Pack Folder. That opens `shaderpacks`; `mods` is right next to it.
+2. Restart the game so that the mod loads.
+3. Enter a world, go to Esc, Options, Video Settings, Shader Packs, select `GTNH-Lumen-0.1.zip` and click Apply. After a few seconds the clouds turn three-dimensional, and you are done.
+
+The shader pack works on its own, but without GTNH Lumen Fix frame rates are 30 to 40% lower and some items and machines look wrong, so we recommend both.
+
+To switch the shaders on and off quickly, go to Options, Controls, Iris Keybinds and set a key for Toggle Shaders.
+
+**Updating:** delete the old jar before adding the new one, because the game will not start with both. Your settings are stored in `shaderpacks`, in a `.txt` file named after the zip. Rename it to match the new zip and your settings carry over.
+
+**Moving to a new modpack version:** copy the `shaderpacks` folder and `gtnh-lumen-fix-0.1.jar` over.
+
+**Uninstalling:** delete both files.
+
+## What it changes in your game
+
+| Area | Effect |
+|---|---|
+| Frame rate | Lower. If you get several hundred fps without shaders, expect about 40% of that on the default profile and about 35% on Extreme; weaker cards lose more. **Install GTNH Lumen Fix as well**: without it you lose a further 30% on the default profile and 40% on Extreme. See the [measured frame rates](docs/testing.md) |
+| Memory | At 1440p, about 0.5 GB more video memory on the default profile and 0.9 GB on Extreme. System memory barely changes, so there is no need to give the game more |
+| Heat and fan noise | With no frame rate limit the graphics card runs at full load. If it gets too hot or loud, cap the frame rate at 60 in Video Settings; in our test the card was then about a quarter busy |
+| Nights and caves | **Easier to see in.** Darkerer, which comes with the modpack, makes every unlit place pitch black. With the shaders on, moonlight shows the ground at night and caves show faint outlines. To keep the original difficulty, set Darkest cave light to 0 and Night brightness to its lowest value |
+| Switching shaders | The first time takes a few seconds, during which the picture freezes |
+| Saves | Not touched. Delete the two files and everything is as before |
+| Servers and other players | Only your own picture changes. Neither the server nor other players need anything |
+| Mobs and machines | No change. Light levels, mob spawning and machines work as before |
+| Vanilla video settings | While the shaders are on, the vanilla clouds, vignette and underwater overlay are off, because the pack draws its own |
+| Other shader packs | They can sit side by side, and you can switch at any time. GTNH Lumen Fix also fixes a few display errors for them, see [the table below](#gtnh-lumen-fix) |
+
+## Settings
+
+Click Shader Pack Settings on the same screen. You don't need to go through every option; try these in order:
+
+**1. Pick a quality profile.** Fast, Balanced (default), Beauty or Extreme. It only changes detail, not the style. With GTNH Lumen Fix installed the frame rates are close: Extreme is only about 10% slower than the default, so unless your card is weak you can simply use it.
+
+**2. Pick a look.** Click Look on the first page to cycle through ten styles that change colour, contrast, fog and glow together:
+
+![The ten looks](docs/images/looks.en.jpg)
+
+**3. Combine a few options for a specific mood:**
+
+| For | Set |
+|---|---|
+| A film look | Look: Film. Depth of field: Blur distance only. Letterbox: 2.35:1 |
+| Morning mist on a lake | Ground fog 100%, Light shaft strength 200% |
+| A sky full of stars | Star brightness 200%, Milky Way 200%, Aurora: Every night, Shooting stars: Often |
+| A fairy tale | Look: Dreamy. Ground fog 50%. Water colour: Tropical |
+| Seeing well at night and in mines | Night brightness 200%, Darkest cave light 200%, Shadow lift +50, Glowing ores on |
+| A blood moon | Moonlight colour: Blood moon. Night brightness 200%, Moon size 300% |
+
+To start over, hold Shift and click Reset at the top right. The two small buttons next to it save your settings to a file and load them again, which is handy for another PC or for sharing.
+
+## GTNH Lumen Fix
+
+A shader pack decides how things are drawn, but it cannot change game code. Some problems sit in Angelica or in individual mods, and only a mod can fix those. That is what GTNH Lumen Fix is for. Here are the same six items, with the shaders on in both pictures:
+
+| Without GTNH Lumen Fix | With GTNH Lumen Fix |
+|---|---|
+| ![Without GTNH Lumen Fix: two items are white ghosts, three have lost their starry effect](docs/images/compare/mod-off.jpg) | ![With GTNH Lumen Fix: all correct](docs/images/compare/mod-on.jpg) |
+
+| Fixes | Helps other shader packs too? |
+|---|---|
+| Time wasted on redrawing the shadow map every frame and on switching between buffers. The fix makes the default profile 40% faster and Extreme 70% faster | GTNH-Lumen only |
+| Items and machines with their own effects (Universium, the Eye of Harmony, antimatter and so on) losing them or showing the wrong colours | Yes |
+| Bose-Einstein Condensate Cells and similar items turning into a white blob | Yes |
+| A grey grid over the screen underwater | Yes, if the pack asks for the overlay to be off |
+| Rings and beams of large machines such as the Forge of the Gods turning into flat grey or black | GTNH-Lumen only |
+| A crash with Distant Horizons when a Lapis Lamp from Random Things is nearby | Not related to shaders; always active |
+
+It never goes online, reads or writes no files, and does not touch your saves. If a fix does not match your version of Angelica, that fix alone turns itself off. To see which ones are active, search `logs/fml-client-latest.log` for `GTNH Lumen Fix`. The messages are in Chinese; 已启用 means enabled.
+
+## Distant Horizons
+
+![Mountains two thousand blocks away](docs/images/distant-horizons.jpg)
+
+To see about two thousand blocks away, you can add Distant Horizons. Install the [build maintained by the GTNH team](https://github.com/GTNewHorizons/DistantHorizons/releases) (tested with 3.4.1.1). Distant terrain and water then get the same lighting, cloud shadows, fog and reflections as nearby ones.
+
+- **Install GTNH Lumen Fix as well.** Without it, a Lapis Lamp in range closes the game instantly, with no crash report.
+- It needs a lot of memory. On a PC with 16 GB, change these in `config/DistantHorizons.toml` and give the game 6 GB:
+
+  | Setting | Value |
+  |---|---|
+  | `lodChunkRenderDistanceRadius` | `128` |
+  | `horizontalQuality` | `"LOW"` |
+  | `numberOfThreads` | `4` |
+  | `enableCloudRendering` | `false` (the shaders have their own clouds) |
+
+## Troubleshooting
+
+| Problem | Try this |
+|---|---|
+| The game does not start and reports a duplicate mod | There are two versions of GTNH Lumen Fix in `mods`. Delete the old one |
+| Unusually low frame rates | Turn off Windows energy saver. If you stream with Sunshine or Apollo, turn off "Present OpenGL/Vulkan on top of DXGI"; it cost nearly half the frame rate in our test |
+| Still too slow | Check that GTNH Lumen Fix is installed, then turn off Depth of field. If that is not enough, turn off Anti-aliasing and Sun and moon shadows; together they give over 30% more. Changing the quality profile helps little: Extreme is about 10% slower than the default, and Fast runs at about the same speed |
+| Too bright or too dark | Change Exposure. If only nights or mines are too dark, change Night brightness and Darkest cave light |
+| The picture is a little soft | Raise Sharpen |
+| GTNH-Lumen is not in the list | The zip has to sit directly in `shaderpacks`. Open the Shader Packs screen again after adding it |
+| An item or machine looks wrong | Check that GTNH Lumen Fix is installed. If it is, please open an issue |
+| Stuck while loading the shaders | Restart the game. If you edited the shader files, there is probably a mistake in them: Angelica does not report code it cannot parse, it just hangs. Run `parse.py` (see below) first |
+
+**When opening an issue, please include** your GTNH version, graphics card and quality profile, which item or place is affected, a screenshot, and `logs/fml-client-latest.log`. The log may contain your PC user name; remove it first if you mind.
+
+## Known limits
+
+- AMD and Intel graphics and playing on a server are untested.
+- On Fast and Balanced, other creatures cast no long shadows. Use Beauty or Extreme, or turn on Creature shadows.
+- Blocks added by later modpack updates are drawn as ordinary blocks. They display fine but have no special material.
+
+## Building
+
+The shader pack only needs Python 3.10 or newer:
+
+```
+python tools/build.py
+```
+
+To build GTNH Lumen Fix as well you also need JDK 21 and a GTNH instance, because it is compiled against the mods in it:
+
+```
+python tools/build.py --game "path to the .minecraft folder of GTNH"
+```
+
+The results go to `dist/`. After editing shaders, check them before you build:
+
+```
+pip install -r tools/requirements.txt
+python tools/check.py quick
+python tools/parse.py --game "path to the .minecraft folder of GTNH"
+```
+
+| Path | Contents |
+|---|---|
+| `shaders/program`, `shaders/lib` | The shaders and their shared parts |
+| `shaders/world0`, `world-1`, … | Entry files for each dimension, generated by `build.py`. Do not edit |
+| `tools/options.py` | Every setting, defined once: name, explanation, values and default |
+| `tools/blockmap.py` | Sorts blocks into classes and writes `block.properties`, using `blocks.tsv` |
+| `mod/src` | GTNH Lumen Fix. `mod/stubs` holds empty stand-ins for game classes, used only for compiling |
+
+Code comments are in Chinese.
+
+## License
+
+[MIT](LICENSE). See [THIRD_PARTY.md](THIRD_PARTY.md) for third-party code and published methods.
