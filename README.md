@@ -57,12 +57,14 @@ Other worlds:
 
    | File | Put it in |
    |---|---|
-   | `GTNH-Lumen-0.1.zip`, the shader pack | `.minecraft/shaderpacks` |
+   | `GTNH-Lumen-Shaders-0.1.zip`, the shader pack | `.minecraft/shaderpacks` |
    | `gtnh-lumen-fix-0.1.jar`, the GTNH Lumen Fix mod | `.minecraft/mods` |
+
+   Keep the zip's name starting with `GTNH-Lumen`. GTNH Lumen Fix recognises the pack by it, and the speed-up is lost under any other name.
 
    Can't find the folders? In the game, go to Esc, Options, Video Settings, Shader Packs and click Open Shader Pack Folder. That opens `shaderpacks`; `mods` is right next to it.
 2. Restart the game so that the mod loads.
-3. Enter a world, go to Esc, Options, Video Settings, Shader Packs, select `GTNH-Lumen-0.1.zip` and click Apply. After a few seconds the clouds turn three-dimensional, and you are done.
+3. Enter a world, go to Esc, Options, Video Settings, Shader Packs, select `GTNH-Lumen-Shaders-0.1.zip` and click Apply. After a few seconds the clouds turn three-dimensional, and you are done.
 
 The shader pack works on its own, but without GTNH Lumen Fix frame rates are 30 to 40% lower and some items and machines look wrong, so we recommend both.
 

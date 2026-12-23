@@ -115,7 +115,7 @@ def shaders():
     clash({*(o["key"] for o in options.ALL), *re.findall(r"^#define (\w+)", (ROOT / "lib/settings.glsl").read_text("utf-8"), re.M)})
     entries()
     files = {f"shaders/{f.relative_to(ROOT).as_posix()}": f.read_bytes() for f in ROOT.rglob("*") if f.is_file()}
-    bundle(DIST / f"GTNH-Lumen-{VERSION}.zip", {**files, "LICENSE": (HOME / "LICENSE").read_bytes(), "THIRD_PARTY.md": (HOME / "THIRD_PARTY.md").read_bytes()})
+    bundle(DIST / f"GTNH-Lumen-Shaders-{VERSION}.zip", {**files, "LICENSE": (HOME / "LICENSE").read_bytes(), "THIRD_PARTY.md": (HOME / "THIRD_PARTY.md").read_bytes()})
 
 
 # ---------- 配套小模组 ----------

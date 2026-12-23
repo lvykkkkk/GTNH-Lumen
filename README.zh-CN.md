@@ -57,12 +57,14 @@
 
    | 文件 | 放到哪里 |
    |---|---|
-   | `GTNH-Lumen-0.1.zip`，光影包 | `.minecraft/shaderpacks` |
+   | `GTNH-Lumen-Shaders-0.1.zip`，光影包 | `.minecraft/shaderpacks` |
    | `gtnh-lumen-fix-0.1.jar`，模组 GTNH Lumen Fix | `.minecraft/mods` |
+
+   zip 的名字要以 `GTNH-Lumen` 开头，GTNH Lumen Fix 靠它认出这个光影，改成别的就不会提速了。
 
    不知道文件夹在哪：进游戏按 Esc，依次点“选项”“视频设置”“光影包”，再点“打开光影包文件夹”，打开的就是 `shaderpacks`，`mods` 在它旁边。
 2. 重开游戏，模组要重开才会生效。
-3. 进存档，按 Esc，依次点“选项”“视频设置”“光影包”，选中 `GTNH-Lumen-0.1.zip`，点“应用”。等几秒，天上的云变成立体的，就装好了。
+3. 进存档，按 Esc，依次点“选项”“视频设置”“光影包”，选中 `GTNH-Lumen-Shaders-0.1.zip`，点“应用”。等几秒，天上的云变成立体的，就装好了。
 
 只装光影包也能用，但少了 GTNH Lumen Fix，帧数会低三到四成，有些物品和机器的特效也不对，所以建议两个都装。
 
