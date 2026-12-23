@@ -38,7 +38,7 @@ void main() {
     vec3 lit = lightSurface(albedo, n, lm, mat, 0.6, shadow, 1.0, dir, Sun(lightDir, lightColor, skyLight, bounce, plainLamp()));
     float f = 0.03 + 0.97 * pow(saturate(1.0 + dot(dir, n)), 5.0);
     vec3 r = reflect(dir, n);
-    vec3 mirror = skyColorAt(colortex6, vec3(r.x, abs(r.y), r.z), sunDir) * lm.y * lm.y * (r.y > 0.0 ? 1.0 : 0.3) + lightColor * specular(n, dir, lightDir, 0.12) * shadow * 0.2;
+    vec3 mirror = skyColorAt(colortex6, vec3(r.x, abs(r.y), r.z), sunDir) * lm.y * lm.y * mix(0.3, 1.0, smoothstep(-0.15, 0.15, r.y)) + lightColor * specular(n, dir, lightDir, 0.12) * shadow * 0.2;
     float a = c.a;
     vec3 sum = lit * a + mirror * f;
     a = saturate(a + f * 0.6);

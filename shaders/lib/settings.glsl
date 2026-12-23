@@ -48,6 +48,7 @@
 #define FLICKER 0.0                     // [0.0 0.5 1.0 1.5 2.0] 火光摇曳
 #define HAND_LIGHT 1.0                  // [0.0 0.5 0.75 1.0 1.25 1.5] 手持光源
 #define COLORED_LIGHT                   // 彩色灯光
+#define LAMP_RANGE 0                    // [0 1] 彩色灯光范围
 #define LAMP_SATURATION 1.0             // [0.25 0.5 0.75 1.0 1.25 1.5] 彩灯浓度
 #define GLASS_LIGHT                     // 染色玻璃透光
 #define GLASS_TINT 1.0                  // [0.25 0.5 0.75 1.0 1.25 1.5] 玻璃染色浓度
@@ -56,18 +57,19 @@
 // ---------- 影子 ----------
 #define SHADOWS                         // 太阳和月亮的影子
 #define CONTACT_SHADOWS                 // 近处的细小影子
-const int shadowMapResolution = 2048;   // [1024 1536 2048 3072 4096] 影子清晰度
-const float shadowDistance = 112.0;     // [64.0 80.0 96.0 112.0 128.0 160.0 192.0] 影子距离
-#define SHADOW_SAMPLES 4                // [2 3 4 6 8] 影子边缘取样次数
+const int shadowMapResolution = 2048;   // [1024 1536 2048 3072 4096 6144 8192] 影子清晰度
+const float shadowDistance = 112.0;     // [64.0 80.0 96.0 112.0 128.0 160.0 192.0 256.0 320.0] 影子距离
+#define SHADOW_SAMPLES 4                // [2 3 4 6 8 12 16] 影子边缘取样次数
 #define SHADOW_SOFTNESS 1.0             // [0.25 0.5 0.75 1.0 1.5 2.0 3.0 4.0] 影子柔和度
 //#define CREATURE_SHADOWS              // 生物的影子
 //#define MACHINE_SHADOWS               // 特殊机器的影子
 #define PLANT_SHADOWS                   // 花草的影子
 #define CLOUD_SHADOWS                   // 云的影子
 #define CLOUD_SHADOW_DARK 1.0           // [0.25 0.5 0.75 1.0 1.3] 云影深浅
-#define AO_SAMPLES 5                    // [0 4 5 6 8 12] 角落阴影取样次数
+#define AO_SAMPLES 5                    // [0 4 5 6 8 12 16 24] 角落阴影取样次数
 #define AO_STRENGTH 1.0                 // [0.5 0.75 1.0 1.25 1.5 2.0 3.0] 角落阴影强度
 #define AO_RADIUS 1.0                   // [0.5 0.75 1.0 1.5 2.0] 角落阴影范围
+//#define FINE_EFFECTS                  // 特效按全分辨率算
 
 // ---------- 天空 ----------
 #define SKY_DEPTH 1.0                   // [0.0 0.5 1.0 1.5 2.0 3.0] 天空蓝的深浅
@@ -85,6 +87,7 @@ const float shadowDistance = 112.0;     // [64.0 80.0 96.0 112.0 128.0 160.0 192
 #define RAINBOW 1                       // [0 1 2] 彩虹
 
 // ---------- 云 ----------
+#define CLOUD_TYPE 0                    // [0 1 2 3 4 5 6 7] 云的种类
 #define CLOUDS                          // 立体云
 #define CLOUD_COVER 1.0                 // [0.2 0.4 0.6 0.8 1.0 1.2 1.4 1.7 2.0 2.5] 云量
 #define CLOUD_SIZE 1.0                  // [0.5 0.75 1.0 1.4 2.0 3.0] 云朵大小
@@ -94,9 +97,10 @@ const float shadowDistance = 112.0;     // [64.0 80.0 96.0 112.0 128.0 160.0 192
 #define CLOUD_DETAIL 1.0                // [0.0 0.5 0.75 1.0 1.3 1.6 2.0] 云边细节
 #define CLOUD_BRIGHTNESS 1.0            // [0.5 0.75 1.0 1.25 1.5] 云的亮度
 #define CLOUD_SHADE 1.0                 // [0.25 0.5 1.0 1.5 2.0 3.0] 云的明暗对比
-#define CLOUD_SPEED 1.0                 // [0.0 0.5 1.0 2.0 4.0 8.0 16.0] 云飘的速度
+#define CLOUD_SPEED 1.0                 // [0.0 0.5 1.0 2.0 4.0 8.0 16.0] 风速
+#define CLOUD_CHANGE 1.0                // [0.0 0.5 1.0 2.0 4.0 8.0] 云形变化
 #define HIGH_CLOUDS 1.0                 // [0.0 0.5 1.0 1.5 2.0] 高空薄云
-#define CLOUD_STEPS 12                  // [6 8 10 12 16 20 28] 云的精细度
+#define CLOUD_STEPS 12                  // [6 8 10 12 16 20 28 40 56] 云的精细度
 
 // ---------- 雾和光柱 ----------
 #define FOG_AMOUNT 1.0                  // [0.0 0.5 0.75 1.0 1.5 2.0 3.0 5.0] 空气感
@@ -108,7 +112,7 @@ const float shadowDistance = 112.0;     // [64.0 80.0 96.0 112.0 128.0 160.0 192
 #define CAVE_FOG 0.0                    // [0.0 0.5 1.0 2.0 3.0] 洞里的黑雾
 #define LIGHT_SHAFTS                    // 光柱
 #define SHAFT_STRENGTH 1.0              // [0.25 0.5 0.75 1.0 1.5 2.0 3.0 5.0] 光柱强度
-#define SHAFT_STEPS 5                   // [4 5 6 8 12 16] 光柱精细度
+#define SHAFT_STEPS 5                   // [4 5 6 8 12 16 24 32] 光柱精细度
 
 // ---------- 水 ----------
 #define WATER_COLOR 0                   // [0 1 2 3 4 5] 水的颜色
@@ -119,7 +123,7 @@ const float shadowDistance = 112.0;     // [64.0 80.0 96.0 112.0 128.0 160.0 192
 #define WAVE_SIZE 1.0                   // [0.5 0.75 1.0 1.5 2.0 3.0] 水波大小
 #define WATER_REFLECTIONS               // 水面倒影
 #define REFLECTION_STRENGTH 1.0         // [0.0 0.5 0.75 1.0 1.5 2.0 3.0] 倒影强度
-#define REFLECTION_STEPS 10             // [6 8 10 14 20 28] 倒影精细度
+#define REFLECTION_STEPS 10             // [6 8 10 14 20 28 40 56] 倒影精细度
 #define REFRACTION 1.0                  // [0.0 0.5 1.0 1.5 2.0 3.0] 水底扭曲
 #define CAUSTICS                        // 水底光纹
 #define CAUSTICS_STRENGTH 1.0           // [0.25 0.5 1.0 1.5 2.0 3.0] 光纹强度
@@ -138,9 +142,11 @@ const float shadowDistance = 112.0;     // [64.0 80.0 96.0 112.0 128.0 160.0 192
 // ---------- 方块质感 ----------
 #define RELIEF 0.6                      // [0.0 0.3 0.45 0.6 0.8 1.0 1.5 2.0] 贴图凹凸
 #define CARVE 1.0                       // [0.0 0.5 1.0 1.5 2.0] 立体贴图
+#define CARVE_RANGE 32.0                // [16.0 24.0 32.0 48.0 64.0 96.0 128.0 192.0] 立体贴图的距离
 //#define PBR_PACK                      // 使用 PBR 材质包
 #define METAL_SHINE                     // 金属光泽
 #define METAL_STRENGTH 1.0              // [0.25 0.5 1.0 1.5 2.0 3.0] 金属光泽强度
+//#define GLOSSY_REFLECTIONS            // 光滑方块的倒影
 #define WET_SURFACES 1.0                // [0.0 0.5 1.0 1.5 2.0] 雨天湿地面
 #define PUDDLES 1.0                     // [0.0 0.5 1.0 1.5 2.0] 积水
 //#define GLOWING_ORES                  // 矿石发光
@@ -200,6 +206,8 @@ const float shadowDistance = 112.0;     // [64.0 80.0 96.0 112.0 128.0 160.0 192
 #endif
 #ifdef CLOUD_SHADOWS
 #endif
+#ifdef FINE_EFFECTS
+#endif
 #ifdef CLOUDS
 #endif
 #ifdef LIGHT_SHAFTS
@@ -215,6 +223,8 @@ const float shadowDistance = 112.0;     // [64.0 80.0 96.0 112.0 128.0 160.0 192
 #ifdef PBR_PACK
 #endif
 #ifdef METAL_SHINE
+#endif
+#ifdef GLOSSY_REFLECTIONS
 #endif
 #ifdef GLOWING_ORES
 #endif

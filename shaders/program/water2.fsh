@@ -59,41 +59,7 @@ float solidBehind(vec2 at) {
     return max(max(z.x, z.y), max(z.z, z.w));
 }
 
-/** 在画面里找反射到的东西。找到返回 1。up 是朝上的方向，low 是最低多高才算：平的水面只会倒映比它高的东西，
-    不比它高的是水面自己（远处几乎贴着水面看，差半个像素就会撞上），算进去的话会把水底当成倒影，还会一闪一闪。 */
-float traceScreen(vec3 view, vec3 dir, float noise, vec3 up, float low, out vec2 hit) {
-    float len = 0.35, t = len * (0.4 + noise * 0.6);
-    vec2 shake = jitter() * 0.5;                // 深度图是抖动着画的，取的时候要跟着挪
-    for (int i = 0; i < REFLECTION_STEPS; i++) {
-        vec3 p = view + dir * t;
-        if (p.z > -near) return 0.0;
-        vec3 s = screenFromView(p);
-        if (abs(s.x - 0.5) > 0.5 || abs(s.y - 0.5) > 0.5) return 0.0;
-        float z = textureLod(depthtex0, s.xy + shake, 0.0).r;
-        vec3 q = viewFromScreen(vec3(s.xy, z));
-        float gap = q.z - p.z;                                                          // 大于 0：走到东西后面了
-        if (gap > 0.0 && z > 0.56 && dot(q, up) > low) {
-            if (gap > len * 1.6 + 0.6 || z >= 1.0) { if (z >= 1.0) return 0.0; }
-            else {
-                float a = t - len, b = t;                                               // 对半找准
-                for (int k = 0; k < 4; k++) {
-                    float m = (a + b) * 0.5;
-                    s = screenFromView(view + dir * m);
-                    q = viewFromScreen(vec3(s.xy, textureLod(depthtex0, s.xy + shake, 0.0).r));
-                    if (q.z > (view + dir * m).z && dot(q, up) > low) b = m; else a = m;
-                }
-                s = screenFromView(view + dir * b);
-                hit = s.xy + shake;
-                vec2 e = min(s.xy, 1.0 - s.xy);
-                return smoothstep(0.0, 0.06, min(e.x, e.y * 1.5));
-            }
-        }
-        len *= 1.62;
-        t += len;
-    }
-    return 0.0;
-}
-
+#include "/lib/trace.glsl"
 #ifdef DISTANT_HORIZONS
 /** 倒影里的远山：近处没找到，就到远景的深度里接着找。 */
 float traceDistant(vec3 view, vec3 dir, float noise, vec3 up, float low, out vec2 hit) {
@@ -178,8 +144,12 @@ void main() {
         float open = lm.y * lm.y;
         vec3 fill = (skyLight * 0.62 * open + lightColor * 0.30 * open * saturate(lightDir.y) + torchLight(lm.x, plainLamp()) * 0.25 + caveLight()) * WATER_TINT * 3.4;
 #ifdef CAUSTICS
-        float ripple = 1.5 * CAUSTICS_STRENGTH * saturate(through * 0.8) * exp(-through * 0.10) * open * saturate(luma(lightColor) * 1.5) * saturate(lightDir.y * 3.0);       // 阳光穿过水波，在水底晃动的光纹
-        if (ripple > 0.03) behind *= dapple((world * beyond + cameraPosition).xz + lightDir.xz / max(lightDir.y, 0.25) * through * 0.7, ripple);
+        if (!under) {                                                                    // 阳光穿过水波，在水底晃动的光纹
+            vec3 ray = viewFromScreen(vec3(to - jitter() * 0.5, front)), ground = worldFromView(ray * (bottom / max(-ray.z, 0.01)));        // 这个像素看到的是水底哪一点
+            float deep = max(world.y - ground.y, 0.0);                                  // 要用竖直的深度。用视线在水里走的长度的话，人一跳、一走近，光纹就跟着滑
+            float ripple = 1.5 * CAUSTICS_STRENGTH * saturate(deep * 0.8) * exp(-through * 0.10) * open * saturate(luma(lightColor) * 1.5) * saturate(lightDir.y * 3.0);
+            if (ripple > 0.03) behind *= dapple((ground + cameraPosition).xz + lightDir.xz / max(lightDir.y, 0.25) * deep * 0.7, ripple);
+        }
 #endif
         if (!under) {
             vec3 lose = exp(-WATER_LOSE / WATER_CLARITY * min(through, 60.0) * 1.25);

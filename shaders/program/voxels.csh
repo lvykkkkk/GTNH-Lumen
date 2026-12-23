@@ -8,7 +8,11 @@ void main() { }
 #else
 #include "/lib/voxel.glsl"
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 8) in;
+#if LAMP_RANGE == 1
+const ivec3 workGroups = ivec3(32, 16, 32);
+#else
 const ivec3 workGroups = ivec3(16, 8, 16);
+#endif
 layout(r32ui) uniform uimage3D voxel_img;
 layout(r11f_g11f_b10f) uniform image3D glow_img;
 layout(r32ui) uniform uimage2D glass_img;

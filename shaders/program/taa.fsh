@@ -1,7 +1,7 @@
 // 时域抗锯齿：把前面许多帧叠在一起，抹平锯齿和噪点
 #include "/lib/common.glsl"
 #include "/lib/distant.glsl"
-uniform sampler2D colortex0, colortex2, depthtex0;
+uniform sampler2D colortex0, colortex1, colortex2, colortex4, depthtex0;
 uniform mat4 gbufferPreviousProjection, gbufferPreviousModelView;
 uniform vec3 previousCameraPosition;
 in vec2 uv;
@@ -37,15 +37,17 @@ void main() {
     vec3 c0 = toYcc(squeeze(now)), sum = c0, sq = c0 * c0, lo = c0, hi = c0;
     ivec2 best = px;
     float closest = texelFetch(depthtex0, px, 0).r;
+    ivec2 last = ivec2(viewWidth, viewHeight) - 1;
     const ivec2 AROUND[4] = ivec2[4](ivec2(-1, 0), ivec2(1, 0), ivec2(0, -1), ivec2(0, 1));
     const ivec2 CORNER[4] = ivec2[4](ivec2(-1, -1), ivec2(1, -1), ivec2(-1, 1), ivec2(1, 1));
     for (int i = 0; i < 4; i++) {
-        vec3 c = toYcc(squeeze(texelFetch(colortex0, px + AROUND[i], 0).rgb));
+        vec3 c = toYcc(squeeze(texelFetch(colortex0, clamp(px + AROUND[i], ivec2(0), last), 0).rgb));
         sum += c; sq += c * c; lo = min(lo, c); hi = max(hi, c);
-        c = toYcc(squeeze(texelFetch(colortex0, px + CORNER[i], 0).rgb));
+        ivec2 at_ = clamp(px + CORNER[i], ivec2(0), last);
+        c = toYcc(squeeze(texelFetch(colortex0, at_, 0).rgb));
         sum += c; sq += c * c;
-        float d = texelFetch(depthtex0, px + CORNER[i], 0).r;
-        if (d < closest) { closest = d; best = px + CORNER[i]; }
+        float d = texelFetch(depthtex0, at_, 0).r;
+        if (d < closest) { closest = d; best = at_; }
     }
     vec3 mean = sum / 9.0, dev = sqrt(max(sq / 9.0 - mean * mean, vec3(0.0)));
 
@@ -54,6 +56,11 @@ void main() {
         vec2 at = (vec2(best) + 0.5) / vec2(viewWidth, viewHeight) - jitter() * 0.5;
         bool sky = closest >= 1.0;
         vec3 view = viewFromScreen(vec3(at, closest));
+        float down = -dot(normalize(view), gbufferModelView[1].xyz);                     // 低头看水，看到的是水底：上一帧要到水底那一点原来的地方去找，不然人一动，水底就糊成一片、跟着拖
+        if (down > 0.25 && cameraPosition != previousCameraPosition && (int(texelFetch(colortex1, best, 0).z * 65535.0 + 0.5) & 15) == M_WATER) {
+            float ground = textureLod(colortex4, at, 0.0).z;
+            if (ground > -view.z) view *= mix(1.0, min(ground / -view.z, 4.0), smoothstep(0.25, 0.55, down));
+        }
 #ifdef DISTANT_HORIZONS
         if (sky) { float d = texelFetch(dhDepthTex0, best, 0).r; if (d < 1.0) { sky = false; view = viewFromDistant(vec3(at, d)); } }
 #endif

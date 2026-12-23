@@ -20,6 +20,7 @@ float shaftStrength(float y, float outside) {
     return s;
 }
 
+const float SOFT_TO = SHADOW_SAMPLES >= 12 ? 16384.0 : 2304.0;              // 多远以内算影子有多虚（距离的平方）：48 格，取样多的 128 格
 float behindBy = 0.0;                   // 上一次 sunShadow 查到的：挡光的东西在前面多少格
 
 /** 这一点有没有太阳照到，0 到 1。noise 是这一帧这个像素的噪声。thick 大的时候（树叶花草）不挑剔，也量一量前面隔着多厚。 */
@@ -38,14 +39,14 @@ float sunShadow(vec3 world, vec3 normal, float NoL, float noise, float thick) {
     vec2 spin = vec2(cos(turn), sin(turn));
     float scale = 0.5 / (shadowDistance * shrink);                     // 世界里一格等于影子图里多少
 
-    // 挡住光的东西离得越远，影子边缘越虚。48 格以外看不出来，不找了
+    // 挡住光的东西离得越远，影子边缘越虚。太远的看不出来，不找了
     float gap = 2.0;
-    if (dist2 < 2304.0 || thick > 0.5) {
+    if (dist2 < SOFT_TO || thick > 0.5) {
         vec2 look = spin * 0.55 * scale;
         float d1 = s.z - textureLod(shadowtex0, s.xy + look, 0.0).r, d2 = s.z - textureLod(shadowtex0, s.xy - look * 0.5, 0.0).r;
         gap = max(max(d1, d2), 0.0) * 2.0 / 0.2 / abs(shadowProjection[2].z);           // 换成格
         behindBy = gap;
-        if (dist2 >= 2304.0) gap = 2.0;
+        if (dist2 >= SOFT_TO) gap = 2.0;
     }
     float radius = (0.022 + min(gap * 0.022, 0.30)) * SHADOW_SOFTNESS * scale;
     radius = max(radius, 0.7 / float(shadowMapResolution));

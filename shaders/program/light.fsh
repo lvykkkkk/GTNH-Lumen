@@ -3,6 +3,7 @@
 #include "/lib/atmosphere.glsl"
 #include "/lib/sky.glsl"
 #include "/lib/shadow.glsl"
+#define WEATHER_GIVEN
 #include "/lib/clouds.glsl"
 #include "/lib/light.glsl"
 #include "/lib/fog.glsl"
@@ -30,6 +31,40 @@ flat in vec3 sunDir, lightDir, lightColor, skyLight, bounce, sunShine, moonShine
 flat in float outside, glassTop;
 /* RENDERTARGETS: 0 */
 layout(location = 0) out vec4 color;
+
+#ifdef GLOSSY_REFLECTIONS
+const float SHINE_MOST = 0.9;                  // 两面亮的东西对着照，每一轮都要暗一点，不然一帧比一帧亮
+#else
+const float SHINE_MOST = 4.0;
+#endif
+#ifdef GLOSSY_REFLECTIONS
+uniform sampler2D colortex2;                    // 上一帧的画面
+uniform mat4 gbufferPreviousProjection, gbufferPreviousModelView;
+#include "/lib/trace.glsl"
+/** 光滑的表面映出画面里的东西：沿着反射的方向找过去，找到了就用上一帧那里的颜色。越粗糙偏得越乱，叠上许多帧就是糊的。最后一个数是找到没有。 */
+vec4 sceneIn(vec3 view, vec3 r, vec3 n, float rough) {
+    float noise = ign(gl_FragCoord.xy + 7.0, frameCounter), turn = noise * 6.2831853, loose = rough * rough * 0.55 * sqrt(fract(noise * 43.7));
+    vec3 side = normalize(cross(r, abs(r.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+    r = normalize(r + (side * cos(turn) + cross(side, r) * sin(turn)) * loose);
+    if (dot(r, n) < 0.02) return vec4(0.0);
+    vec2 hit;
+    float got = traceScreen(view + mat3(gbufferModelView) * n * (0.01 - 0.002 * view.z), mat3(gbufferModelView) * r, noise, vec3(0.0), -1.0, hit);
+    if (got <= 0.0) return vec4(0.0);
+    vec3 spot = worldFromView(viewFromScreen(vec3(hit - jitter() * 0.5, textureLod(depthtex0, hit, 0.0).r))) + cameraPosition - previousCameraPosition;
+    vec4 q = gbufferPreviousProjection * (gbufferPreviousModelView * vec4(spot, 1.0));
+    vec2 was = q.xy / max(q.w, 1e-3) * 0.5 + 0.5;
+    if (q.w < 1e-3 || abs(was.x - 0.5) > 0.5 || abs(was.y - 0.5) > 0.5) return vec4(0.0);                     // 上一帧还没在画面里
+    vec3 c = textureLod(colortex2, was, 0.0).rgb;
+    return dot(c, c) < 1e8 ? vec4(min(c, vec3(12.0)), got) : vec4(0.0);
+}
+#endif
+
+/** 表面映出来的周围，rough 越大越糊。粗糙的东西映不出地平线，只是上面亮、下面暗，慢慢过渡；一刀切的话，墙上会有一条和眼睛一样高的色带，人一跳它就跟着跑。 */
+vec3 around(vec3 r, float rough) {
+    float wide = 0.12 + 0.90 * rough;
+    vec3 up = vec3(r.x, abs(r.y) * (1.0 - rough) + wide * 0.5, r.z);                  // 往上偏一点取，躲开地平线上那条亮带
+    return mix(skyColorAt(colortex6, normalize(up), sunDir), skyLight, saturate(rough * 1.3)) * mix(0.35, 1.0, smoothstep(-wide, wide, r.y));
+}
 
 /** open 是这个方向的云能透过来多少光。 */
 vec3 skyPicture(vec3 dir, vec3 drawn, float open) {
@@ -65,8 +100,10 @@ vec3 skyPicture(vec3 dir, vec3 drawn, float open) {
 #endif
 #ifdef CLOUDS
     if (dir.y > 0.03) {
-        float thin = highClouds(feather, dir) * clear, mu = dot(dir, lightDir);
-        c = mix(c, lightColor * (0.17 + 0.8 * phaseMie(mu, 0.6)) + skyLight * 0.5, thin * 0.50);
+        Weather w = weatherNow();
+        vec2 thin = highClouds(feather, dir, lightDir, w) * vec2(clear, 1.0);
+        c = mix(c, (lightColor * (0.17 + 0.8 * phaseMie(dot(dir, lightDir), 0.6)) + skyLight * 0.5 + duskGlow(dir, sunDir)) * thin.y, min(thin.x * 0.50, 0.85));
+        if (w.veil > 0.01) c += lightColor * iceHalo(dir, lightDir, w) * 0.050 * clear;
     }
 #endif
     return c;
@@ -141,8 +178,8 @@ void paint() {
     float param;
     bool mine = readSurface(data, n, lm, mat, param);
 #if DEBUG_VIEW == 1                              // 材质编号，每种一个颜色；不认识的闪白
-    vec3 paint[10] = vec3[10](vec3(1.0, 0.0, 1.0), vec3(0.25), vec3(0.1, 0.7, 0.1), vec3(0.0, 0.35, 0.05), vec3(1.0, 0.85, 0.2), vec3(0.2, 0.5, 1.0), vec3(0.9, 0.35, 0.1), vec3(1.0), vec3(0.0, 0.8, 0.9), vec3(1.0, 0.1, 0.0));
-    color = vec4(mine && mat < 10 ? paint[mat] * (0.4 + 0.6 * param) : vec3(4.0), 1.0); return;
+    vec3 paint[11] = vec3[11](vec3(1.0, 0.0, 1.0), vec3(0.25), vec3(0.1, 0.7, 0.1), vec3(0.0, 0.35, 0.05), vec3(1.0, 0.85, 0.2), vec3(0.2, 0.5, 1.0), vec3(0.9, 0.35, 0.1), vec3(1.0), vec3(0.0, 0.8, 0.9), vec3(1.0, 0.1, 0.0), vec3(0.6, 0.6, 1.0));
+    color = vec4(mine && mat < 11 ? paint[mat] * (0.4 + 0.6 * param) : vec3(4.0), 1.0); return;
 #elif DEBUG_VIEW == 2                            // 法线
     color = vec4(pow(n * 0.5 + 0.5, vec3(2.2)), 1.0); return;
 #elif DEBUG_VIEW == 3                            // 方块光、天光
@@ -198,7 +235,7 @@ void paint() {
 #else
         shadow = smoothstep(0.82, 0.94, open);
 #endif
-        cloudy = cloudShadow(world + cameraPosition, lightDir, rainStrength);
+        if (shadow > 0.0 || mat == M_LEAF) cloudy = cloudShadow(world + cameraPosition, lightDir, rainStrength);            // 本来就晒不到太阳的，不用再看天上
         shadow *= cloudy * unpackCarve(data.a);
     }
     if (mat == M_LEAF) param = exp(-behindBy * 0.62) * open * open * cloudy * (away ? 0.4 : 1.0);                 // 树叶没有光泽，这一格拿来记光还剩多少
@@ -209,8 +246,30 @@ void paint() {
     if (mat == M_METAL) {
         vec3 r = reflect(dir, n);
         float f = min((0.04 + param * 0.30 + (0.96 - param * 0.30) * pow(saturate(1.0 + dot(dir, n)), 5.0) * 0.5) * METAL_STRENGTH, 0.95), rough = mix(0.50, 0.26, param);
-        vec3 mirror = skyColorAt(colortex6, vec3(r.x, abs(r.y), r.z), sunDir) * (r.y > 0.0 ? 1.0 : 0.35) * lm.y * lm.y + torchLight(lm.x, lamp) * 0.25;
-        c = mix(c, mirror * mix(vec3(1.0), albedo * 2.2, 0.6), f * ao) + lightColor * specular(n, dir, lightDir, rough) * shadow * 0.64 * METAL_STRENGTH * param * param * mix(vec3(1.0), albedo * 2.0, 0.7);          // 机器外壳只是微微有光泽，太强的话深色的机器顶会被太阳晃成一片白
+        vec3 mirror = around(r, rough) * lm.y * lm.y + torchLight(lm.x, lamp) * 0.25;
+#ifdef GLOSSY_REFLECTIONS
+        if (param > 0.45 && !hand) { vec4 s = sceneIn(view, r, n, 0.35); mirror = mix(mirror, s.rgb, s.a); }                // 只有金属块这样亮的才映得出东西，机器外壳太糙
+#endif
+        c = mix(c, mirror * min(mix(vec3(1.0), albedo * 2.2, 0.6), vec3(SHINE_MOST)), f * ao) + lightColor * glass * specular(n, dir, lightDir, rough) * shadow * 0.64 * METAL_STRENGTH * param * param * mix(vec3(1.0), albedo * 2.0, 0.7);          // 机器外壳只是微微有光泽，太强的话深色的机器顶会被太阳晃成一片白
+    }
+#endif
+#ifdef PBR_PACK
+    if (mat == M_PBR) {                         // 材质包里写了这一点有多光滑、是不是金属
+        float v = floor(param * 31.0 + 0.5);
+        bool metal = v > 15.5;
+        float smooth_ = (metal ? v - 16.0 : v) / 15.0;
+        if (metal || smooth_ > 0.20) {                          // 石头、砖、泥土这些粗糙的不反光
+            vec3 r = reflect(dir, n), f0 = metal ? albedo * 0.92 + 0.03 : vec3(0.04);                          // 金属的反光带着自己的颜色
+            vec3 f = f0 + (max(vec3(smooth_), f0) - f0) * pow(saturate(1.0 + dot(dir, n)), 5.0) * (0.25 + 0.75 * smooth_);
+            vec3 mirror = around(r, 1.0 - smooth_) * lm.y * lm.y + torchLight(lm.x, lamp) * 0.30 + caveLight();
+#ifdef GLOSSY_REFLECTIONS
+            float clear = smoothstep(0.50, 0.72, smooth_);
+            if (clear * f.g > 0.02 && !hand) { vec4 s = sceneIn(view, r, n, 1.0 - smooth_); mirror = mix(mirror, s.rgb, s.a * clear); }
+#endif
+            float keep = metal ? mix(0.70, 0.36, smooth_) : 1.0 - f.g;                                          // 越亮的金属，自己的底色越少，主要靠反光
+            c = c * mix(1.0, keep, min(METAL_STRENGTH, 1.0)) + mirror * min(f * ao * (0.35 + 0.65 * smooth_) * METAL_STRENGTH, vec3(SHINE_MOST));
+            c += lightColor * glass * specular(n, dir, lightDir, mix(0.60, 0.16, smooth_)) * shadow * METAL_STRENGTH * (metal ? f0 * 0.60 : vec3(0.08) + f) * smooth_;
+        }
     }
 #endif
     if (wetness > 0.01 && n.y > 0.7 && lm.y > 0.85 && !leafy && !hand && mat != M_LAVA && mat != M_GLOW) {                       // 下雨时地面积水反光
@@ -218,7 +277,11 @@ void paint() {
         float puddle = saturate(PUDDLES * smoothstep(0.45 - 0.10 * PUDDLES + 0.10, 0.72, textureLod(noisetex, where / 46.0, 0.0).b)) * smoothstep(0.85, 0.95, lm.y) * wetness;
         vec3 r = reflect(dir, vec3(0.0, 1.0, 0.0));
         float f = 0.02 + 0.98 * pow(saturate(1.0 + dir.y), 5.0);
-        c = mix(c * (1.0 - (1.0 - exp(-0.40 * WET_SURFACES)) * wetness), skyColorAt(colortex6, r, sunDir), saturate(f * (0.25 * WET_SURFACES + 0.75 * puddle) + 0.10 * puddle * PUDDLES) * wetness);
+        vec3 above = skyColorAt(colortex6, r, sunDir);
+#ifdef GLOSSY_REFLECTIONS
+        if (puddle > 0.1) { vec4 s = sceneIn(view, r, vec3(0.0, 1.0, 0.0), 0.05); above = mix(above, s.rgb, s.a); }
+#endif
+        c = mix(c * (1.0 - (1.0 - exp(-0.40 * WET_SURFACES)) * wetness), above, saturate(f * (0.25 * WET_SURFACES + 0.75 * puddle) + 0.10 * puddle * PUDDLES) * wetness);
     }
 
     if (!hand && isEyeInWater == 0) {

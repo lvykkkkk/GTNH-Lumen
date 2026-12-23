@@ -1,15 +1,17 @@
 #include "/lib/common.glsl"
 #include "/lib/atmosphere.glsl"
 #include "/lib/shadow.glsl"
+#define WEATHER_GIVEN
 #include "/lib/clouds.glsl"
 #include "/lib/distant.glsl"
 uniform sampler2D depthtex0, colortex1, colortex3;
 uniform mat4 gbufferPreviousProjection, gbufferPreviousModelView;
 uniform vec3 previousCameraPosition;
 uniform int isEyeInWater;
+uniform float frameTime;
 in vec2 uv;
 flat in vec3 sunDir, lightDir, lightColor, skyLight, bounce;
-flat in float glassTop, shaftPower;
+flat in float glassTop, shaftPower, gapHere;
 /* RENDERTARGETS: 3,4,10 */
 layout(location = 0) out vec4 cloud;
 layout(location = 1) out vec4 extra;            // 角落变暗、光柱、线性深度
@@ -57,16 +59,18 @@ float cornerShade(vec3 view, vec3 n, float noise) {
 #endif
 }
 
+const int CLOSE_STEPS = AO_SAMPLES >= 16 ? 16 : 8;
+const float CLOSE_TO = AO_SAMPLES >= 16 ? 80.0 : 40.0, CORNER_TO = AO_SAMPLES >= 16 ? 160.0 : 72.0;            // 做到多远。取样次数调得很高的，也顺便看远一点
 /** 从这一点朝太阳走一小段，看画面里有没有东西挡着。影子图里没有生物和箱子，它们的影子靠这个。 */
 float nearShadow(vec3 view, vec3 n, float noise) {
 #if defined CONTACT_SHADOWS && defined SHADOWS
     vec3 l = mat3(gbufferModelView) * lightDir;
     float z = -view.z;
-    if (dot(n, l) < 0.02 || z > 40.0 || dot(lightColor, vec3(1.0)) < 1e-4) return 1.0;
+    if (dot(n, l) < 0.02 || z > CLOSE_TO || dot(lightColor, vec3(1.0)) < 1e-4) return 1.0;
     float reach = 1.5 + z * 0.02, thick = 0.35 + z * 0.025;
     vec3 from = view + n * (0.012 + z * 0.0025);
-    for (int i = 0; i < 8; i++) {
-        float t = (float(i) + noise) / 8.0;
+    for (int i = 0; i < CLOSE_STEPS; i++) {
+        float t = (float(i) + noise) / float(CLOSE_STEPS);
         vec3 p = from + l * (reach * t * t + 0.03);
         if (p.z > -0.2) break;
         vec3 s = screenFromView(p);
@@ -76,7 +80,7 @@ float nearShadow(vec3 view, vec3 n, float noise) {
         float gap = viewFromScreen(vec3(s.xy, d)).z - p.z;              // 大于 0：走到东西后面了
         if (gap < 0.02 + z * 0.002 || gap > thick) continue;
         uint what = uint(texelFetch(colortex1, ivec2(s.xy * vec2(viewWidth, viewHeight)), 0).z * 65535.0 + 0.5) & 15u;
-        if (what == uint(M_ENTITY)) return max(smoothstep(0.75, 1.0, t), smoothstep(20.0, 40.0, z));
+        if (what == uint(M_ENTITY)) return max(smoothstep(0.75, 1.0, t), smoothstep(CLOSE_TO * 0.5, CLOSE_TO, z));
     }
 #endif
     return 1.0;
@@ -97,7 +101,7 @@ float shafts(vec3 dir, float dist, float noise, int steps) {
     }
     sum *= (1.0 - exp(-reach * 0.013)) / float(steps);
 #ifdef CLOUD_BEAMS
-    sum *= cloudGap(cameraPosition + dir * reach * 0.4, lightDir, rainStrength);
+    sum *= gapHere;
 #endif
     return sum;
 #else
@@ -126,7 +130,6 @@ vec3 beams(vec3 dir, float noise) {
 #endif
 
 #if AURORA > 0 && !defined OTHER && !defined END && !defined NETHER
-uniform int worldDay;
 /** 极光：很高的地方挂着的一道道光幕。沿着视线走几步，光幕薄，所以下边亮、往上散开。 */
 vec3 aurora(vec3 dir, float noise) {
     float amount = smoothstep(-0.10, -0.28, sunDir.y) * (1.0 - rainStrength) * smoothstep(0.03, 0.22, dir.y);
@@ -136,13 +139,13 @@ vec3 aurora(vec3 dir, float noise) {
     if (amount <= 0.0) return vec3(0.0);
     vec3 sum = vec3(0.0);
     const int STEPS = 14;
-    float t = frameTimeCounter;
+    float t = frameTimeCounter;                                                          // 每小时归零，所以下面都取整数圈
     for (int i = 0; i < STEPS; i++) {
         float h = (float(i) + noise) / float(STEPS), high = 1.0 + h * 0.62;
         vec2 p = dir.xz / (dir.y + 0.10) * high;
-        float bend = textureLod(cloud_noise, vec3(p.x * 0.055 + t * 0.0011, 0.21, p.y * 0.055), 0.0).r;
-        float n = textureLod(cloud_noise, vec3(p.x * 0.10 + bend * 0.55, 0.52 + t * 0.0016, p.y * 0.035 + bend * 0.3), 0.0).r;
-        float sheet = saturate(1.0 - abs(n - 0.5) * 8.5), ray = 0.30 + 1.05 * smoothstep(0.30, 0.75, textureLod(cloud_noise, vec3(p.x * 1.3 + bend * 2.0, 0.8, p.y * 1.3 + t * 0.007), 0.0).g);           // 一根一根竖着的光丝
+        float bend = textureLod(cloud_noise, vec3(p.x * 0.055 + fract(t * 4.0 / 3600.0), 0.21, p.y * 0.055), 0.0).r;
+        float n = textureLod(cloud_noise, vec3(p.x * 0.10 + bend * 0.55, 0.52 + fract(t * 6.0 / 3600.0), p.y * 0.035 + bend * 0.3), 0.0).r;
+        float sheet = saturate(1.0 - abs(n - 0.5) * 8.5), ray = 0.30 + 1.05 * smoothstep(0.30, 0.75, textureLod(cloud_noise, vec3(p.x * 1.3 + bend * 2.0, 0.8, p.y * 1.3 + fract(t * 25.0 / 3600.0)), 0.0).g);           // 一根一根竖着的光丝
         float glow = sheet * sheet * sheet * ray * exp(-h * 3.2) * smoothstep(0.0, 0.05, h + 0.02);
 #if AURORA_COLOR == 1
         vec3 c = mix(vec3(0.10, 0.95, 0.90), vec3(0.12, 0.30, 1.00), smoothstep(0.0, 0.7, h));
@@ -159,21 +162,25 @@ vec3 aurora(vec3 dir, float noise) {
 }
 #endif
 
-/** 云。每帧只补一点，和前面许多帧叠在一起，几步就够干净。被地形挡住的地方不算新的，留着以前的：一露出来就有，水面反射也用得上。 */
+/** 云、天上的光柱和极光。每帧只补一点，和前面许多帧叠在一起，几步就够干净。被地形挡住的地方不算新的，留着以前的：一露出来就有，水面反射也用得上。 */
 vec4 clouds(vec2 at, bool open) {
     vec4 none = vec4(0.0, 0.0, 0.0, 1.0);
 #ifdef SKY_LAYER
     vec3 dir = normalize(worldFromView(viewFromScreen(vec3(at, 1.0))) - gbufferModelViewInverse[3].xyz);
-    if (dir.y < 0.015) return none;
+    if (dir.y < 0.015 && cameraPosition.y < CLOUD_LOW) return none;
+    if (abs(dir.y) < 1e-4) dir.y = 1e-4;                                                  // 站得比云底高，平着看、往下看也有云。正平着看会除以零
     // 这块云上一帧在画面的哪里
     vec3 spot = dir * clamp((CLOUD_LOW + 40.0 - cameraPosition.y) / dir.y, 80.0, 3000.0) + gbufferModelViewInverse[3].xyz + cameraPosition - previousCameraPosition;
+    spot.xz += CLOUD_WIND * frameTime;                                      // 云自己也在走
     vec4 q = gbufferPreviousProjection * (gbufferPreviousModelView * vec4(spot, 1.0));
     vec2 was = q.xy / q.w * 0.5 + 0.5 + jitterAt(frameCounter - 1) * 0.5;
     bool seen = q.w > 0.0 && abs(was.x - 0.5) < 0.5 && abs(was.y - 0.5) < 0.5;
     vec4 old = seen ? textureLod(colortex3, was, 0.0) : none;
     if (!(old.a >= 0.0 && old.a <= 1.0 && dot(old.rgb, old.rgb) < 1e6)) { old = none; seen = false; }
-    if (!open) return old;
-    float dither = fract(ign(gl_FragCoord.xy, 0) + float(frameCounter & 1023) * 0.6180340);
+    // 像棋盘那样每帧只算一半，两帧轮完。格子不能小，显卡是一小片一小片干活的，隔一个像素算一个省不下来
+    bool rest = ((int(gl_FragCoord.x) >> 3) + (int(gl_FragCoord.y) >> 3) + frameCounter & 1) == 0;
+    if (!open || rest && seen) return old;
+    float dither = fract(ign(gl_FragCoord.xy, 0) + float(frameCounter >> 1 & 1023) * 0.6180340);
     vec4 now = none;
 #ifdef CLOUDS
     // 太阳贴着地平线的那一阵，光从下面照上来，云底发红
@@ -186,7 +193,7 @@ vec4 clouds(vec2 at, bool open) {
 #if AURORA > 0 && !defined OTHER && !defined END && !defined NETHER
     now.rgb += aurora(dir, dither) * now.a;                               // 极光比云高，被云挡住
 #endif
-    return seen ? mix(old, now, mix(0.09, 0.22, saturate(length((was - uv) * vec2(viewWidth, viewHeight)) * 0.1))) : now;
+    return seen ? mix(old, now, mix(0.17, 0.38, saturate(length((was - uv) * vec2(viewWidth, viewHeight)) * 0.1))) : now;
 #else
     return none;
 #endif
@@ -194,13 +201,21 @@ vec4 clouds(vec2 at, bool open) {
 
 void main() {
     float noise = ign(gl_FragCoord.xy, frameCounter);
+#ifdef FINE_EFFECTS
+    vec4 four = vec4(texelFetch(depthtex0, ivec2(gl_FragCoord.xy), 0).r);
+#else
     vec4 four = textureGather(depthtex0, uv);
+#endif
     float depth = min(min(four.x, four.y), min(four.z, four.w));
     bool sky = any(greaterThanEqual(four, vec4(1.0))), away = false;             // 四个像素里有没有天空；是不是 Distant Horizons 画的远景
     vec2 at = uv - jitter() * 0.5;
     vec3 view = viewFromScreen(vec3(at, depth)), world = worldFromView(view);
 #ifdef DISTANT_HORIZONS
+#ifdef FINE_EFFECTS
+    vec4 there = vec4(texelFetch(dhDepthTex0, ivec2(gl_FragCoord.xy), 0).r);
+#else
     vec4 there = textureGather(dhDepthTex0, uv);
+#endif
     sky = any(greaterThanEqual(min(four, there), vec4(1.0)));
     there.x = min(min(there.x, there.y), min(there.z, there.w));
     if (depth >= 1.0 && there.x < 1.0) { away = true; world = worldFromView(viewFromDistant(vec3(at, there.x))); }
@@ -219,8 +234,12 @@ void main() {
     if (away) extra.y += farAir(world / dist, dist, noise, 3);
 #endif
     if (depth < 1.0) {
+#ifdef FINE_EFFECTS
+        ivec2 px = ivec2(gl_FragCoord.xy);
+#else
         // 法线是打包过的，不能让显卡混合相邻像素，取四个里离得最近的那个
         ivec2 px = ivec2(gl_FragCoord.xy) * 2 + (four.w == depth ? ivec2(0, 0) : four.z == depth ? ivec2(1, 0) : four.x == depth ? ivec2(0, 1) : ivec2(1, 1));
+#endif
         vec3 n = octDecode(unpack2(texelFetch(colortex1, px, 0).r));
 #if defined COLORED_LIGHT && defined GLASS_LIGHT
         if (world.y + cameraPosition.y < glassTop + 1.0 && dist < 60.0) {
@@ -230,7 +249,7 @@ void main() {
         }
 #endif
         n = mat3(gbufferModelView) * n;
-        extra.x = view.z > -72.0 ? cornerShade(view, n, noise) : 1.0;
+        extra.x = view.z > -CORNER_TO ? cornerShade(view, n, noise) : 1.0;
         extra.z = -view.z;
         extra.w = nearShadow(view, n, ign(gl_FragCoord.yx + 31.0, frameCounter));
     } else extra.z = 9999.0;

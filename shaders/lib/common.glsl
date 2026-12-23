@@ -103,3 +103,4 @@ vec2 jitter() { return jitterAt(frameCounter); }
 #define M_LIT 7             // 已经算好颜色，原样显示
 #define M_WATER 8
 #define M_LAVA 9
+#define M_PBR 10            // 材质包里画了反光的：param 前一半是普通东西的光滑度，后一半是金属的

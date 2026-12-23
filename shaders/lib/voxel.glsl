@@ -1,8 +1,12 @@
-// 彩色灯光。人周围 128×64×128 格，每格记着有没有方块、亮什么颜色的灯，光每帧往旁边传一格。
+// 彩色灯光。人周围 128×64×128 格（“彩色灯光范围”调大就是 256×128×256），每格记着有没有方块、亮什么颜色的灯，光每帧往旁边传一格。
 // 只管颜色：有多亮还是看游戏自己的方块光，所以不会漏光，模组的灯也不会对不上。
 // 格子跟着世界坐标走（取余数），人走动时不用搬数据。
 
+#if LAMP_RANGE == 1
+const ivec3 VOX = ivec3(256, 128, 256);
+#else
 const ivec3 VOX = ivec3(128, 64, 128);
+#endif
 
 bool nearEnough(vec3 p) { return all(lessThan(abs(p), vec3(VOX) * 0.5 - 1.5)); }                    // p 以人为原点
 ivec3 voxelCell(vec3 p) { return ivec3(floor(p + cameraPosition)) & (VOX - 1); }

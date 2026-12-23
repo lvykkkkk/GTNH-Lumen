@@ -96,11 +96,23 @@ put(10001, exact("Botania:flower  Botania:shinyFlower  Botany:flower  Natura:N C
 
 # ---------- 金属 ----------
 POLISHED = r"gt\.blockmetal\d+|^miscutils:blockBlock|gt\.sheetmetal|bw\.sheetmetal|^minecraft:(iron|gold|diamond|emerald|lapis)_block|^chisel:(gold|iron|copper|bronze|silver|steel|tin|titanium|platinum|aluminum|tungstensteel|stainlesssteel|castiron|lead|cobalt|electrum|invar|uranium|nickel|ardite|manyullyn|brass|sheetmetal|gold2|iron2|gold_block|iron_block).*|metalblock|metalsblock|blockmetalstorage|werkstoffblocks\.|^etfuturum:.*copper_block|ingotstorage|blockingot"
-put(10040, lambda n, r: re.search(POLISHED, n, re.I) and not re.search(r"ore|bars|door", n, re.I))
+# 名字像金属、贴图画的其实不是的（焦炉砖、木板、瓷砖、蜂箱……）：方块名和哪几个子项，* 是全部。由每张贴图的材质倒推出来，不要手改
+NOT = dict(x.split("\t") for x in (HERE / "notmetal.tsv").read_text("utf-8").splitlines())
+
+
+def shiny(block, rule):
+    for name, r in names.items():
+        if name in taken or not rule(name, r): continue
+        which = NOT.get(name)
+        if which is None: taken[name] = block
+        elif which != "*": some(block, name, *[m for m in range(16) if str(m) not in which.split(",")])
+
+
+shiny(10040, lambda n, r: re.search(POLISHED, n, re.I) and not re.search(r"ore|bars|door", n, re.I))
 MACHINE = r"casing|gt\.blockmachines|blockmachine|gt\.blockframes|bw\.frames|blockframegt|coil|hull|gt\.blockfencemetal|gt\.blockreinforced|machin"
-put(10041, lambda n, r: re.search(MACHINE, n, re.I) and not re.search(r"glass|ore", n, re.I) and r["材质"] != WOOD)
+shiny(10041, lambda n, r: re.search(MACHINE, n, re.I) and not re.search(r"glass|ore", n, re.I) and r["材质"] != WOOD)
 NOT_METAL = r"glass|bars|pane|lamp|light|rail|wire|cable|pipe|conduit|rune|marking|stone|brick|concrete|plank|wood|crystal|quartz|obsidian|painting|book|desk|table|shelf|chair|carpet|wool|sign|button|lever|glow|torch|totem|altar|jar|flower|grass|hay|thatch|canvas|tank"
-put(10041, lambda n, r: r["材质"] == IRON and light(r) == 0 and not re.search(NOT_METAL, n, re.I))
+shiny(10041, lambda n, r: r["材质"] == IRON and light(r) == 0 and not re.search(NOT_METAL, n, re.I))
 
 # ---------- 矿石 ----------
 put(10030, lambda n, r: re.search(r"(^|[^a-z])ores?([^a-z]|$)|blockores|Ore(s|[A-Z0-9_.]|$)", n) and not re.search(r"core|store|ore\.berries|berry", n, re.I) and light(r) == 0)

@@ -98,6 +98,7 @@ PAGES = [
         P("FLICKER", "0.0", "0.0 0.5 1.0 1.5 2.0", "火光摇曳", "灯光轻轻忽明忽暗，像真的火", "Flickering"),
         P("HAND_LIGHT", "1.0", "0.0 0.5 0.75 1.0 1.25 1.5", "手持光源", "手里拿着火把、灯时照亮四周的范围", "Held light"),
         B("COLORED_LIGHT", True, "彩色灯光", "灯照在周围的光带颜色：火把偏橙、荧石偏黄、红石灯偏红，模组的灯按它自己的贴图颜色。关掉就全部当成火把的颜色", "Coloured light"),
+        E("LAMP_RANGE", "0", [("0", "64 格", "64 blocks"), ("1", "128 格", "128 blocks")], "彩色灯光范围", "离你多远以内的灯有自己的颜色，再远的都按火把的颜色。128 格给高配显卡用", "Coloured light range"),
         P("LAMP_SATURATION", "1.0", "0.25 0.5 0.75 1.0 1.25 1.5", "彩灯浓度", "彩色灯光的颜色有多浓", "Coloured light strength"),
         B("GLASS_LIGHT", True, "染色玻璃透光", "阳光穿过染色玻璃，照到地上带着玻璃的颜色。要开着“彩色灯光”才有用；附近没有染色玻璃时不占性能", "Stained glass light"),
         P("GLASS_TINT", "1.0", "0.25 0.5 0.75 1.0 1.25 1.5", "玻璃染色浓度", "隔着染色玻璃看出去、照进来的颜色有多浓", "Glass tint"),
@@ -106,18 +107,19 @@ PAGES = [
     ("SHADOW", "影子", "Shadows", "太阳、月亮照出来的影子，和墙角的暗部", [
         B("SHADOWS", True, "太阳和月亮的影子", "最影响画面的一项，也占不少显卡。关掉以后露天的地方一律当作照得到太阳", "Sun and moon shadows"),
         B("CONTACT_SHADOWS", True, "近处的细小影子", "生物、箱子、机器脚下的影子。从画面里直接算出来，不费处理器，但只能算到 1 到 2 格远", "Contact shadows"),
-        N("shadowMapResolution", "2048", "1024 1536 2048 3072 4096", "影子清晰度", "影子图的边长（像素）。越大影子边缘越清楚，占的显存和显卡越多", "Shadow sharpness", const="int"),
-        N("shadowDistance", "112.0", "64.0 80.0 96.0 112.0 128.0 160.0 192.0", "影子距离", "离你多少格以内有影子。越远越费处理器和显卡，而且同样清晰度下会变模糊一点", "Shadow distance", GRID, "float"),
-        N("SHADOW_SAMPLES", "4", "2 3 4 6 8", "影子边缘取样次数", "次数越多，影子的虚边越干净", "Shadow edge samples"),
+        N("shadowMapResolution", "2048", "1024 1536 2048 3072 4096 6144 8192", "影子清晰度", "影子图的边长（像素）。越大影子边缘越清楚，占的显存和显卡越多", "Shadow sharpness", const="int"),
+        N("shadowDistance", "112.0", "64.0 80.0 96.0 112.0 128.0 160.0 192.0 256.0 320.0", "影子距离", "离你多少格以内有影子。越远越费处理器和显卡，而且同样清晰度下会变模糊一点", "Shadow distance", GRID, "float"),
+        N("SHADOW_SAMPLES", "4", "2 3 4 6 8 12 16", "影子边缘取样次数", "次数越多，影子的虚边越干净", "Shadow edge samples"),
         P("SHADOW_SOFTNESS", "1.0", "0.25 0.5 0.75 1.0 1.5 2.0 3.0 4.0", "影子柔和度", "越大边缘越虚。挡光的东西离得越远，影子本来就越虚", "Shadow softness"),
         B("CREATURE_SHADOWS", False, "生物的影子", "要把附近每只生物多画一遍，生物多的时候很费处理器。关着时你自己仍然有影子", "Creature shadows"),
         B("MACHINE_SHADOWS", False, "特殊机器的影子", "箱子、管道里的物品、部分机器是游戏单独画的，开了才有影子。机器多的基地里非常费处理器，普通方块和格雷机器的影子不受影响", "Shadows of special machines"),
         B("PLANT_SHADOWS", True, "花草的影子", "关掉后草和花不再投影，草地看起来更干净，也省一点显卡。树叶的影子不受影响", "Plant shadows"),
         B("CLOUD_SHADOWS", True, "云的影子", "云飘过去时地面会暗下来，几乎不费性能", "Cloud shadows"),
         P("CLOUD_SHADOW_DARK", "1.0", "0.25 0.5 0.75 1.0 1.3", "云影深浅", "云飘过时地面暗下去多少", "Cloud shadow strength"),
-        N("AO_SAMPLES", "5", "0 4 5 6 8 12", "角落阴影取样次数", "墙角、方块接缝处会自然变暗。次数越多越细腻", "Corner shading samples", zero=("0", "关", "Off")),
+        N("AO_SAMPLES", "5", "0 4 5 6 8 12 16 24", "角落阴影取样次数", "墙角、方块接缝处会自然变暗。次数越多越细腻", "Corner shading samples", zero=("0", "关", "Off")),
         P("AO_STRENGTH", "1.0", "0.5 0.75 1.0 1.25 1.5 2.0 3.0", "角落阴影强度", "越大越有立体感，太大会显脏", "Corner shading strength"),
         P("AO_RADIUS", "1.0", "0.5 0.75 1.0 1.5 2.0", "角落阴影范围", "从墙角往外暗多远", "Corner shading radius"),
+        B("FINE_EFFECTS", False, "特效按全分辨率算", "角落阴影、近处的细小影子、光柱和云，平时按一半的分辨率算再放大。打开后更细腻，显卡在这几样上的负担变成四倍，给高配显卡用", "Full-resolution effects"),
     ]),
     ("SKY", "天空", "Sky", "天空的颜色、太阳月亮、星星、极光、彩虹", [
         P("SKY_DEPTH", "1.0", "0.0 0.5 1.0 1.5 2.0 3.0", "天空蓝的深浅", "越大头顶的蓝越深，像高原上的天", "Sky depth"),
@@ -135,6 +137,7 @@ PAGES = [
         E("RAINBOW", "1", [("0", "关", "Off"), ("1", "雨后", "After rain"), ("2", "晴天也有", "Always")], "彩虹", "背对太阳看，太阳不太高的时候才有", "Rainbow"),
     ]),
     ("CLOUD", "云", "Clouds", "云的样子、多少、高低、快慢", [
+        E("CLOUD_TYPE", "0", [("0", "自动变换", "Changing"), ("1", "晴空小云", "Fair"), ("2", "棉花云", "Cotton"), ("3", "高耸云山", "Towering"), ("4", "成片云海", "Broken sheets"), ("5", "鱼鳞天", "Mackerel sky"), ("6", "丝状卷云", "Wispy"), ("7", "薄云日晕", "Veil and halo")], "云的种类", "自动变换：每过三分之一天（六七分钟）慢慢换成另一种，同一个服务器里大家看到的一样。也可以固定成喜欢的一种", "Cloud type"),
         B("CLOUDS", True, "立体云", "关掉就用游戏自带的方块云", "Volumetric clouds"),
         P("CLOUD_COVER", "1.0", "0.2 0.4 0.6 0.8 1.0 1.2 1.4 1.7 2.0 2.5", "云量", "越大云越多，最大接近阴天", "Cloud cover"),
         P("CLOUD_SIZE", "1.0", "0.5 0.75 1.0 1.4 2.0 3.0", "云朵大小", "调小是一朵一朵的小云，调大是大片大片的云团", "Cloud size"),
@@ -144,9 +147,10 @@ PAGES = [
         P("CLOUD_DETAIL", "1.0", "0.0 0.5 0.75 1.0 1.3 1.6 2.0", "云边细节", "越大边缘越碎，越小越圆滑", "Cloud detail"),
         P("CLOUD_BRIGHTNESS", "1.0", "0.5 0.75 1.0 1.25 1.5", "云的亮度", "调小像要下雨的灰云，调大更白", "Cloud brightness"),
         P("CLOUD_SHADE", "1.0", "0.25 0.5 1.0 1.5 2.0 3.0", "云的明暗对比", "越大背光面越黑，越有立体感", "Cloud shading"),
-        P("CLOUD_SPEED", "1.0", "0.0 0.5 1.0 2.0 4.0 8.0 16.0", "云飘的速度", "调很大可以看延时摄影的效果", "Cloud speed"),
+        P("CLOUD_SPEED", "1.0", "0.0 0.5 1.0 2.0 4.0 8.0 16.0", "风速", "云飘得多快。调很大可以看延时摄影的效果", "Wind speed"),
+        P("CLOUD_CHANGE", "1.0", "0.0 0.5 1.0 2.0 4.0 8.0", "云形变化", "云自己鼓起来、散开、翻卷得多快。关掉就只飘，形状不变", "Cloud evolution"),
         P("HIGH_CLOUDS", "1.0", "0.0 0.5 1.0 1.5 2.0", "高空薄云", "很高处一丝一丝的卷云", "High clouds"),
-        N("CLOUD_STEPS", "12", "6 8 10 12 16 20 28", "云的精细度", "越大云的边缘和明暗越细，越费显卡", "Cloud quality"),
+        N("CLOUD_STEPS", "12", "6 8 10 12 16 20 28 40 56", "云的精细度", "越大云的边缘和明暗越细，越费显卡", "Cloud quality"),
     ]),
     ("AIR", "雾和光柱", "Fog and light shafts", "远处发白的空气、清晨的薄雾、从缝隙里照进来的光", [
         P("FOG_AMOUNT", "1.0", "0.0 0.5 0.75 1.0 1.5 2.0 3.0 5.0", "空气感", "远处景物发白的程度。关就只留视野尽头的过渡", "Air haze"),
@@ -158,7 +162,7 @@ PAGES = [
         P("CAVE_FOG", "0.0", "0.0 0.5 1.0 2.0 3.0", "洞里的黑雾", "在地下时，远处逐渐没入黑暗，更有探险的感觉", "Cave darkness"),
         B("LIGHT_SHAFTS", True, "光柱", "阳光从树叶、窗户、云的缝里照进来的光束", "Light shafts"),
         P("SHAFT_STRENGTH", "1.0", "0.25 0.5 0.75 1.0 1.5 2.0 3.0 5.0", "光柱强度", "光束有多明显。清晨、傍晚和屋里看窗外时最好看", "Light shaft strength"),
-        N("SHAFT_STEPS", "5", "4 5 6 8 12 16", "光柱精细度", "越大光束越细腻、噪点越少，越费显卡", "Light shaft quality"),
+        N("SHAFT_STEPS", "5", "4 5 6 8 12 16 24 32", "光柱精细度", "越大光束越细腻、噪点越少，越费显卡", "Light shaft quality"),
     ]),
     ("WATER", "水", "Water", "水的颜色、波浪、倒影", [
         E("WATER_COLOR", "0", [("0", "清澈青绿", "Clear teal"), ("1", "深海蓝", "Deep blue"), ("2", "热带浅蓝", "Tropical"), ("3", "翡翠绿", "Emerald"), ("4", "原版蓝", "Classic blue"), ("5", "浑浊河水", "Muddy")], "水的颜色", "同时改变水面、水底和潜到水下时的颜色", "Water colour"),
@@ -169,7 +173,7 @@ PAGES = [
         P("WAVE_SIZE", "1.0", "0.5 0.75 1.0 1.5 2.0 3.0", "水波大小", "越小越像细碎的涟漪，越大越像缓缓的浪", "Wave size"),
         B("WATER_REFLECTIONS", True, "水面倒影", "水面映出岸边的树和房子。关掉就只映天空", "Water reflections"),
         P("REFLECTION_STRENGTH", "1.0", "0.0 0.5 0.75 1.0 1.5 2.0 3.0", "倒影强度", "越大越像镜子，越小越能看见水底", "Reflection strength"),
-        N("REFLECTION_STEPS", "10", "6 8 10 14 20 28", "倒影精细度", "越大倒影越完整、断开的地方越少，越费显卡", "Reflection quality"),
+        N("REFLECTION_STEPS", "10", "6 8 10 14 20 28 40 56", "倒影精细度", "越大倒影越完整、断开的地方越少，越费显卡", "Reflection quality"),
         P("REFRACTION", "1.0", "0.0 0.5 1.0 1.5 2.0 3.0", "水底扭曲", "透过水面看水底时晃动的程度", "Refraction"),
         B("CAUSTICS", True, "水底光纹", "阳光透过水面，在水底晃动的亮纹", "Caustics"),
         P("CAUSTICS_STRENGTH", "1.0", "0.25 0.5 1.0 1.5 2.0 3.0", "光纹强度", "水底那些晃动的亮纹有多亮", "Caustics strength"),
@@ -187,10 +191,12 @@ PAGES = [
     ]),
     ("SURFACE", "方块质感", "Materials", "金属的光泽、砖缝的凹凸、下雨时的积水", [
         P("RELIEF", "0.6", "0.0 0.3 0.45 0.6 0.8 1.0 1.5 2.0", "贴图凹凸", "只改明暗，没有厚度，更省。开着“立体贴图”时，它只管那些很小的部件", "Surface relief"),
-        P("CARVE", "1.0", "0.0 0.5 1.0 1.5 2.0", "立体贴图", "砖缝、木板缝、机器接缝真的陷下去，侧着看有厚度，太阳斜照时还有影子。只算近处的方块", "3D textures"),
+        P("CARVE", "1.0", "0.0 0.5 1.0 1.5 2.0", "立体贴图", "砖缝、木板缝、机器接缝真的陷下去，侧着看有厚度，太阳斜照时还有影子。做到多远看下一项", "3D textures"),
+        N("CARVE_RANGE", "32.0", "16.0 24.0 32.0 48.0 64.0 96.0 128.0 192.0", "立体贴图的距离", "离你多少格以内的方块有立体效果，远处慢慢变平。越远越费显卡；屏幕分辨率越高，调远越看得出来", "3D texture distance", GRID),
         B("PBR_PACK", False, "使用 PBR 材质包", "先装上带 PBR 的材质包再打开，用包里画好的凹凸和反光；包里没有的方块还是自动推算。没装就别开，会白占显存", "Use PBR resource pack"),
         B("METAL_SHINE", True, "金属光泽", "机器外壳、金属块会反射天空和阳光", "Metal shine"),
         P("METAL_STRENGTH", "1.0", "0.25 0.5 1.0 1.5 2.0 3.0", "金属光泽强度", "越大越像抛光的金属，越小越像磨砂", "Metal shine strength"),
+        B("GLOSSY_REFLECTIONS", False, "光滑方块的倒影", "金属块、磨光的石头、雨天的积水会映出周围的东西，不只是天空。配合 PBR 材质包效果最好。光滑方块多的地方很费显卡", "Reflections on smooth blocks"),
         P("WET_SURFACES", "1.0", "0.0 0.5 1.0 1.5 2.0", "雨天湿地面", "下雨时地面变深、反光", "Wet ground"),
         P("PUDDLES", "1.0", "0.0 0.5 1.0 1.5 2.0", "积水", "下雨时地上一滩滩能照见天空的水洼", "Puddles"),
         B("GLOWING_ORES", False, "矿石发光", "矿石的矿点微微发亮，挖矿时更好认", "Glowing ores"),
@@ -232,12 +238,13 @@ PAGES = [
 ]
 
 PROFILES = {
-    "FAST": ("流畅", "Fast", "!CREATURE_SHADOWS !MACHINE_SHADOWS shadowMapResolution=1536 shadowDistance=80.0 SHADOW_SAMPLES=3 AO_SAMPLES=4 CLOUD_STEPS=8 SHAFT_STEPS=4 REFLECTION_STEPS=8 CARVE=0.0 LIGHT_SHAFTS WATER_REFLECTIONS CLOUDS TAA BLOOM"),
-    "BALANCED": ("均衡", "Balanced", "!CREATURE_SHADOWS !MACHINE_SHADOWS shadowMapResolution=2048 shadowDistance=112.0 SHADOW_SAMPLES=4 AO_SAMPLES=5 CLOUD_STEPS=12 SHAFT_STEPS=5 REFLECTION_STEPS=10 CARVE=1.0 LIGHT_SHAFTS WATER_REFLECTIONS CLOUDS TAA BLOOM"),
-    "BEAUTY": ("精美", "Beauty", "CREATURE_SHADOWS !MACHINE_SHADOWS shadowMapResolution=3072 shadowDistance=128.0 SHADOW_SAMPLES=6 AO_SAMPLES=8 CLOUD_STEPS=16 SHAFT_STEPS=8 REFLECTION_STEPS=14 CARVE=1.0 LIGHT_SHAFTS WATER_REFLECTIONS CLOUDS TAA BLOOM"),
-    "EXTREME": ("极致", "Extreme", "CREATURE_SHADOWS MACHINE_SHADOWS shadowMapResolution=4096 shadowDistance=160.0 SHADOW_SAMPLES=8 AO_SAMPLES=12 CLOUD_STEPS=20 SHAFT_STEPS=12 REFLECTION_STEPS=20 CARVE=1.0 LIGHT_SHAFTS WATER_REFLECTIONS CLOUDS TAA BLOOM"),
+    "FAST": ("流畅", "Fast", "!CREATURE_SHADOWS !MACHINE_SHADOWS shadowMapResolution=1536 shadowDistance=80.0 SHADOW_SAMPLES=3 AO_SAMPLES=4 CLOUD_STEPS=8 SHAFT_STEPS=4 REFLECTION_STEPS=8 CARVE=0.0 CARVE_RANGE=32.0 !FINE_EFFECTS !GLOSSY_REFLECTIONS LAMP_RANGE=0 LIGHT_SHAFTS WATER_REFLECTIONS CLOUDS TAA BLOOM"),
+    "BALANCED": ("均衡", "Balanced", "!CREATURE_SHADOWS !MACHINE_SHADOWS shadowMapResolution=2048 shadowDistance=112.0 SHADOW_SAMPLES=4 AO_SAMPLES=5 CLOUD_STEPS=12 SHAFT_STEPS=5 REFLECTION_STEPS=10 CARVE=1.0 CARVE_RANGE=32.0 !FINE_EFFECTS !GLOSSY_REFLECTIONS LAMP_RANGE=0 LIGHT_SHAFTS WATER_REFLECTIONS CLOUDS TAA BLOOM"),
+    "BEAUTY": ("精美", "Beauty", "CREATURE_SHADOWS !MACHINE_SHADOWS shadowMapResolution=3072 shadowDistance=128.0 SHADOW_SAMPLES=6 AO_SAMPLES=8 CLOUD_STEPS=16 SHAFT_STEPS=8 REFLECTION_STEPS=14 CARVE=1.0 CARVE_RANGE=48.0 !FINE_EFFECTS !GLOSSY_REFLECTIONS LAMP_RANGE=0 LIGHT_SHAFTS WATER_REFLECTIONS CLOUDS TAA BLOOM"),
+    "EXTREME": ("极致", "Extreme", "CREATURE_SHADOWS MACHINE_SHADOWS shadowMapResolution=4096 shadowDistance=160.0 SHADOW_SAMPLES=8 AO_SAMPLES=12 CLOUD_STEPS=20 SHAFT_STEPS=12 REFLECTION_STEPS=14 CARVE=1.0 CARVE_RANGE=48.0 !FINE_EFFECTS !GLOSSY_REFLECTIONS LAMP_RANGE=0 LIGHT_SHAFTS WATER_REFLECTIONS CLOUDS TAA BLOOM"),
+    "ULTIMATE": ("旗舰", "Ultimate", "CREATURE_SHADOWS MACHINE_SHADOWS shadowMapResolution=8192 shadowDistance=256.0 SHADOW_SAMPLES=16 AO_SAMPLES=24 CLOUD_STEPS=40 SHAFT_STEPS=24 REFLECTION_STEPS=40 CARVE=1.0 CARVE_RANGE=128.0 FINE_EFFECTS GLOSSY_REFLECTIONS LAMP_RANGE=1 LIGHT_SHAFTS WATER_REFLECTIONS CLOUDS TAA BLOOM"),
 }
-NAMES = {"zh": "画质", "zh_note": "一键切换整套画质，只影响精细程度和帧数，不改风格。默认“均衡”。只改里面某一项也可以，改完会显示“自定义”", "en_note": "Switches the whole quality preset"}
+NAMES = {"zh": "画质", "zh_note": "一键切换整套画质，只影响精细程度和帧数，不改风格。默认“均衡”，“旗舰”给高配显卡用。只改里面某一项也可以，改完会显示“自定义”", "en_note": "Switches the whole quality preset"}
 
 
 

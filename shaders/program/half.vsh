@@ -5,13 +5,17 @@
 #include "/lib/env.glsl"
 #include "/lib/shadow.glsl"
 #include "/lib/voxel.glsl"
+#include "/lib/clouds.glsl"
 uniform sampler2D colortex6;
+flat out vec4 skyKind;               // 今天是哪种天，给云用
+flat out float skyVeil;
 #if defined COLORED_LIGHT && defined GLASS_LIGHT
 uniform usampler2D glass_at;
 #endif
 out vec2 uv;
 flat out vec3 sunDir, lightDir, lightColor, skyLight, bounce;
 flat out float shaftPower;
+flat out float gapHere;              // 头顶有没有云挡着太阳。近处的光柱都在几十格以内，整个画面用一个数就够
 flat out float glassTop;             // 附近最高的染色玻璃在多高，没有就省掉那一步
 void main() {
     uv = gl_MultiTexCoord0.xy;
@@ -24,6 +28,13 @@ void main() {
 #endif
 #if defined COLORED_LIGHT && defined GLASS_LIGHT
     glassTop = highestGlass(glass_at, lightColor);
+#endif
+    Weather w = weatherNow();
+    skyKind = vec4(w.cover, w.kind, w.wisps, w.scales);
+    skyVeil = w.veil;
+    gapHere = 1.0;
+#ifdef CLOUD_BEAMS
+    gapHere = cloudGap(cameraPosition, lightDir, rainStrength);
 #endif
     gl_Position = ftransform();
 }

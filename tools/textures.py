@@ -94,15 +94,15 @@ def puffs(size=96):
 
 
 def feathers(size=1024):
-    """高空的薄云：像被风扯开的羽毛，头上浓、尾巴越拖越淡，一片一片的。四边能接上。做一次要一分钟。"""
-    rng = np.random.default_rng(7)
+    """高空的薄云：一缕一缕被风拉开，粗细不一、有浓有淡，边上带着更细的丝。四边能接上。做一次半分钟左右。"""
+    rng = np.random.default_rng(11)
     f = np.fft.fftfreq(size) * size
     k = np.hypot(f[:, None], f[None])
     k[0, 0] = 1
     ease = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 
     def field(lo, hi, fall):
-        """波长在 size/hi 到 size/lo 之间的随机起伏，平均 0，标准差 1。"""
+        """波长在 size/hi 到 size/lo 之间的随机起伏，平均 0，标准差 1。fall 越大，大的越多、小的越少。"""
         keep = k ** (-fall / 2) / (1 + np.exp(np.clip((lo - k) * 4 / lo, -50, 50))) / (1 + np.exp(np.clip((k - hi) * 4 / hi, -50, 50)))
         a = np.fft.ifft2(np.fft.fft2(rng.standard_normal((size, size))) * keep).real
         return ((a - a.mean()) / a.std()).astype(np.float32)
@@ -114,11 +114,12 @@ def feathers(size=1024):
         y1, x1 = (y0 + 1) % size, (x0 + 1) % size
         return (a[y0, x0] * (1 - u) + a[y0, x1] * u) * (1 - v) + (a[y1, x0] * (1 - u) + a[y1, x1] * u) * v
 
-    turn = field(1, 4, 3.0) * 0.42                  # 风大致沿着竖直方向吹，慢慢拐弯
+    # 风大致往一个方向，但到处有弯、有涡，丝才不会排得像梳子
+    turn = field(1, 4, 3.0) * 0.55 + field(4, 14, 2.6) * 0.34 + field(14, 50, 2.4) * 0.14
     way = np.cos(turn), np.sin(turn)
 
-    def drag(a, steps, fade, hop=1.5):
-        """顺着风把噪声拖长。"""
+    def drag(a, steps, fade, hop=1.6):
+        """顺着风把噪声拖长，头上浓、尾巴淡。"""
         y, x = np.mgrid[0:size, 0:size].astype(np.float32)
         out = np.zeros_like(a)
         for i in range(steps):
@@ -126,10 +127,12 @@ def feathers(size=1024):
             y, x = y - at(way[0], y, x) * hop, x - at(way[1], y, x) * hop
         return (out - out.mean()) / out.std()
 
-    big, mid, fine = drag(field(10, 40, 1.5), 170, 110), drag(field(40, 130, 1.2), 120, 70), drag(field(110, 260, 0.8), 70, 34)
-    where = field(1, 5, 2.6) * 0.62 + field(3, 12, 2.4) * 0.30
-    d = ease(-0.15, 1.9, where + big * 0.42) * (0.34 + 0.66 * ease(-1.4, 1.9, big * 0.45 + mid * 0.42 + fine * 0.26)) + 0.16 * ease(-0.4, 2.0, where)
-    d = np.clip(d / np.quantile(d, 0.997), 0, 1)
+    # 每一层自己就是从粗到细都有的，不是只有一种粗细
+    wide, thread, hair = drag(field(5, 160, 2.1), 90, 80), drag(field(14, 260, 1.7), 60, 46), drag(field(40, 420, 1.3), 30, 20)
+    where = field(1, 6, 2.6) * 0.75 + field(5, 20, 2.4) * 0.35
+    body = ease(-0.2, 2.3, where + wide * 0.62)
+    d = body * (0.30 + 0.70 * ease(-1.7, 2.2, wide * 0.35 + thread * 0.50 + hair * 0.22)) + 0.10 * ease(-0.2, 2.2, where)
+    d = np.clip(d / np.quantile(d, 0.998), 0, 1)
     (ROOT / "tex/feather.bin").write_bytes((d * 255 + 0.5).astype(np.uint8).tobytes())
     (ROOT / "tex/feather.bin.mcmeta").write_text('{"texture": {"blur": true, "clamp": false}}\n', "utf-8", newline="\n")
 

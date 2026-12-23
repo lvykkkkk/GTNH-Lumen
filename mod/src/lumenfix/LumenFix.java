@@ -16,7 +16,7 @@ import org.apache.logging.log4j.Logger;
  * 它们画的半透明部分另外放一层，不然会变成一块黑（Later）。
  * 另外给 GTNH-Lumen 省时间（Fast、Calm、Thrift、Order），再补几处小毛病（Quirks、Steady）。
  */
-@Mod(modid = "gtnhlumenfix", name = "GTNH Lumen Fix", version = "0.2", acceptableRemoteVersions = "*", dependencies = "after:angelica")
+@Mod(modid = "gtnhlumenfix", name = "GTNH Lumen Fix", version = "0.3", acceptableRemoteVersions = "*", dependencies = "after:angelica")
 public final class LumenFix {
     static final Logger LOG = LogManager.getLogger("GTNH Lumen Fix");
 

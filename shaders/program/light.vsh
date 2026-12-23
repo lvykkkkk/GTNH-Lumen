@@ -3,7 +3,10 @@
 #include "/lib/sky.glsl"
 #include "/lib/env.glsl"
 #include "/lib/voxel.glsl"
+#include "/lib/clouds.glsl"
 uniform sampler2D colortex6;
+flat out vec4 skyKind;               // 今天是哪种天，给云用
+flat out float skyVeil;
 #if defined COLORED_LIGHT && defined GLASS_LIGHT
 uniform usampler2D glass_at;
 #endif
@@ -22,5 +25,8 @@ void main() {
 #if defined COLORED_LIGHT && defined GLASS_LIGHT
     glassTop = highestGlass(glass_at, lightColor);
 #endif
+    Weather w = weatherNow();
+    skyKind = vec4(w.cover, w.kind, w.wisps, w.scales);
+    skyVeil = w.veil;
     gl_Position = ftransform();
 }

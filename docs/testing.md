@@ -4,20 +4,33 @@
 
 [Back to the README](../README.md)
 
-Results for version 0.2: RTX 3060 (laptop), 2560×1440, render distance 10, GTNH 2.9.3 in single player. Your frame rates will differ, but the gaps between the columns should be a useful guide.
+RTX 3060 (laptop), 2560×1440, render distance 10, GTNH 2.9.3 in single player. Your frame rates will differ, but the gaps between the columns should be a useful guide.
+
+The first section is for version 0.3. The others were measured with 0.2 unless they say otherwise.
 
 ## Compared with shaders off
 
 The same four places, averages while turning the camera:
 
-| Place | Shaders off | Fast | Balanced (default) | Beauty | Extreme |
-|---|---|---|---|---|---|
-| Village | 617 | 269 | 256 | 244 | 227 |
-| Base, day | 790 | 294 | 268 | 262 | 247 |
-| Flower field | 704 | 274 | 261 | 250 | 234 |
-| Lake | 683 | 259 | 249 | 234 | 224 |
+| Place | Shaders off | Fast | Balanced (default) | Beauty | Extreme | Ultimate |
+|---|---|---|---|---|---|---|
+| Village | 570 | 231 | 211 | 203 | 190 | 98 |
+| Base, day | 719 | 249 | 225 | 213 | 200 | 99 |
+| Flower field | 607 | 234 | 215 | 207 | 195 | 102 |
+| Lake | 585 | 221 | 204 | 194 | 186 | 102 |
 
-Fast is only about 5% faster than Balanced, because it leaves out the 3D textures. It also uses a little less video memory.
+With the PBR pack installed, Extreme stays within 4% of these numbers and uses about 0.6 GB more video memory.
+
+**Compared with 0.2.** The graphics card was held to about 100 watts while this table was measured. Even the "shaders off" column is lower than in the sections below, so do not compare the two. 0.2 was measured again on the same evening:
+
+| Place | 0.2 Balanced | 0.3 Balanced | 0.2 Extreme | 0.3 Extreme |
+|---|---|---|---|---|
+| Village | 220 | 211 | 202 | 190 |
+| Base, day | 239 | 225 | 218 | 200 |
+| Flower field | 219 | 215 | 201 | 195 |
+| Lake | 215 | 204 | 192 | 186 |
+
+0.3 is 2 to 8% slower. That pays for the new clouds and for 3D textures that reach further.
 
 ## With and without GTNH Lumen Fix
 
@@ -109,13 +122,15 @@ Average brightness of the lower half of the picture, out of 255, with no lamps a
 
 ## What was checked
 
+Flicker and settings were checked with 0.3, the rest with the two earlier versions.
+
 - **Blocks:** 3,990 kinds, compared one by one with shaders on and off.
 - **Machines:** the 890 in the factory above, looked at while filled and running.
 - **Items in hand:** all 12,541 photographed and compared by a script; the 160 that differed most were then checked by eye.
 - **Creatures, projectiles and vehicles:** 781 kinds, every picture checked.
 - **Armour:** 160 sets, compared while worn.
 - **Particles:** 158 of 224 kinds; the rest only appear in special situations.
-- **Flicker:** bursts of frames from 15 scenes, searched for anything that blinks.
+- **Flicker:** bursts of frames from 16 scenes, searched for anything that blinks.
 - **Settings:** every value of every setting was compiled, and every setting was looked at in the game.
 - **Worlds:** 52 of the 55 that GTNH registers, compared by day and at midnight. They include 33 planets and moons, 3 asteroid belts, 4 gas giants (no ground, so only the sky), the Nether, End, Twilight Forest and Underdark.
 
