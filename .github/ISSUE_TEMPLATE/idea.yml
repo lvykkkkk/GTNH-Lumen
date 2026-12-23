@@ -1,0 +1,10 @@
+name: 提问或建议 / Question or idea
+description: 不会用、想问点什么、想要新效果 / How to use something, or an effect you would like
+body:
+  - type: textarea
+    id: text
+    attributes:
+      label: 想问什么，或者想要什么 / Your question or idea
+      description: 想要某种效果的话，附一张参考图最好 / For an effect, a reference picture helps
+    validations:
+      required: true
