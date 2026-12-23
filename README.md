@@ -13,7 +13,7 @@ A shader pack written from scratch for [GT New Horizons](https://www.gtnewhorizo
 
 > **0.1 is an early release.** See [Testing](docs/testing.md) for frame rates and for what has and has not been checked.
 >
-> **The code and documentation were written by AI.** A person decided what it should do and whether the result was good enough.
+> **The code and documentation were written by AI (Claude Opus 5.6).** A person decided what it should do and whether the result was good enough.
 >
 > This is a fan project. It is not affiliated with the GTNH team or Mojang.
 
@@ -27,14 +27,22 @@ The same spots, with shaders off on the left and on on the right. The right side
 | ![Village, shaders off](docs/images/compare/village-off.jpg) | ![Village, shaders on](docs/images/compare/village-on.jpg) |
 | ![Sunset, shaders off](docs/images/compare/sunset-off.jpg) | ![Sunset, shaders on](docs/images/compare/sunset-on.jpg) |
 
+Other worlds:
+
+| Enceladus, with Saturn in the sky | Night on Titan |
+|---|---|
+| ![Enceladus](docs/images/planets/enceladus.jpg) | ![Titan](docs/images/planets/titan.jpg) |
+| **Horus and its giant sun** | **Sunset on Mars** |
+| ![Horus](docs/images/planets/horus.jpg) | ![Mars](docs/images/planets/mars.jpg) |
+
 - **Sky:** volumetric clouds, feathery high clouds, sunsets, the Milky Way, aurora, shooting stars and rainbows.
 - **Light:** light shafts are worked out from what actually blocks the sun, so light falls through leaves, windows and gaps in the clouds. Sunlight picks up the colour of stained glass.
 - **Lamps:** each lamp's colour comes from its own texture, modded lamps included.
 - **Water and rain:** reflections, refraction and caustics. The ground gets wet and puddles form when it rains.
 - **GTNH blocks:** 1,418 of 4,293 are sorted into material classes (plants, leaves, lamps, molten metals, machine casings, ores, metal blocks and so on). The rest are drawn as ordinary blocks, and the ones that give off light still glow.
 - **GTNH items and machines:** the ones with their own effects, such as Universium and the Eye of Harmony, show the right colours (needs GTNH Lumen Fix).
-- **Dimensions:** the Overworld, Nether, End, Twilight Forest and other worlds each have their own sky and lighting.
-- **Settings:** 133 of them, plus ten one-click looks. Setting names are in English; the longer explanations are only in Chinese for now.
+- **Dimensions:** the Overworld, Nether, End and Twilight Forest each have their own sky and lighting. Forty planets, moons and asteroid belts were checked one by one: Saturn in the sky, the thick fog on Venus and the dim days on Pluto all follow what the mods intend.
+- **Settings:** 145 of them, plus ten one-click looks. Each dimension can also be tuned on its own. Setting names are in English; the longer explanations are only in Chinese for now.
 
 ## Install
 
@@ -102,6 +110,8 @@ Click Shader Pack Settings on the same screen. You don't need to go through ever
 | Seeing well at night and in mines | Night brightness 200%, Darkest cave light 200%, Shadow lift +50, Glowing ores on |
 | A blood moon | Moonlight colour: Blood moon. Night brightness 200%, Moon size 300% |
 
+**4. Tune one dimension on its own.** Under Dimensions, the Nether, End, Twilight Forest, and planets and space each have a page with their own look, brightness and fog. Nothing there affects the Overworld.
+
 To start over, hold Shift and click Reset at the top right. The two small buttons next to it save your settings to a file and load them again, which is handy for another PC or for sharing.
 
 ## GTNH Lumen Fix
@@ -158,6 +168,7 @@ To see about two thousand blocks away, you can add Distant Horizons. Install the
 
 - AMD and Intel graphics and playing on a server are untested.
 - On Fast and Balanced, other creatures cast no long shadows. Use Beauty or Extreme, or turn on Creature shadows.
+- Only the Overworld has volumetric clouds. A few planets have blocky vanilla clouds, which are hidden while the shaders are on.
 - Blocks added by later modpack updates are drawn as ordinary blocks. They display fine but have no special material.
 
 ## Building

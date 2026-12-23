@@ -146,12 +146,32 @@ const float shadowDistance = 112.0;     // [64.0 80.0 96.0 112.0 128.0 160.0 192
 #define LAVA_BRIGHTNESS 1.0             // [0.5 0.75 1.0 1.25 1.5 2.0] 岩浆亮度
 
 // ---------- 各个维度 ----------
-#define NETHER_BRIGHTNESS 1.0           // [0.4 0.6 0.8 1.0 1.25 1.5 2.0 3.0] 下界亮度
-#define NETHER_FOG 1.0                  // [0.0 0.25 0.5 0.75 1.0 1.5 2.0] 下界的雾
-#define END_BRIGHTNESS 1.0              // [0.4 0.6 0.8 1.0 1.25 1.5 2.0] 末地亮度
-#define END_NEBULA 1.0                  // [0.0 0.5 1.0 1.5 2.0 3.0] 末地星云
-#define TWILIGHT_BRIGHTNESS 1.0         // [0.4 0.6 0.8 1.0 1.25 1.5 2.0] 暮色森林亮度
-#define SPACE_BRIGHTNESS 1.0            // [0.4 0.6 0.8 1.0 1.25 1.5 2.0] 外星亮度
+
+// ---------- 下界 ----------
+#define NETHER_LOOK -1                  // [-1 0 1 2 3 4 5 6 7 8 9] 画面风格
+#define NETHER_BRIGHTNESS 1.0           // [0.4 0.6 0.8 1.0 1.25 1.5 2.0 3.0] 亮度
+#define NETHER_FOG 1.0                  // [0.0 0.25 0.5 0.75 1.0 1.5 2.0] 雾
+#define NETHER_RED 1.0                  // [0.0 0.25 0.5 0.75 1.0 1.5 2.0] 红光
+
+// ---------- 末地 ----------
+#define END_LOOK -1                     // [-1 0 1 2 3 4 5 6 7 8 9] 画面风格
+#define END_BRIGHTNESS 1.0              // [0.4 0.6 0.8 1.0 1.25 1.5 2.0 3.0] 亮度
+#define END_FOG 1.0                     // [0.0 0.5 1.0 1.5 2.0 2.5 3.0] 雾
+#define END_NEBULA 1.0                  // [0.0 0.5 1.0 1.5 2.0 3.0] 星云
+
+// ---------- 暮色森林 ----------
+#define TWILIGHT_LOOK -1                // [-1 0 1 2 3 4 5 6 7 8 9] 画面风格
+#define TWILIGHT_BRIGHTNESS 1.0         // [0.4 0.6 0.8 1.0 1.25 1.5 2.0 3.0] 亮度
+#define TWILIGHT_FOG 1.0                // [0.0 0.5 1.0 1.5 2.0 2.5 3.0] 雾
+
+// ---------- 星球和太空 ----------
+#define SPACE_LOOK -1                   // [-1 0 1 2 3 4 5 6 7 8 9] 画面风格
+#define SPACE_BRIGHTNESS 1.0            // [0.4 0.6 0.8 1.0 1.25 1.5 2.0 3.0] 亮度
+#define SPACE_SHADE 1.0                 // [0.25 0.5 0.75 1.0 1.5 2.0 3.0] 背光面有多亮
+#define SPACE_FAR_SUN 1.0               // [0.0 0.25 0.5 0.75 1.0] 离太阳远就暗
+#define SPACE_FOG 1.0                   // [0.0 0.5 1.0 1.5 2.0 2.5 3.0] 雾
+#define SPACE_THICK_FOG 1.0             // [0.0 0.25 0.5 0.75 1.0] 模组设定的浓雾
+#define SPACE_STARS 1.0                 // [0.0 0.5 1.0 1.5 2.0 3.0] 星星亮度
 
 // ---------- 其他 ----------
 #define OUTLINE_COLOR 0                 // [0 1 2 3 4] 选中方块的线框
@@ -197,40 +217,65 @@ const float shadowDistance = 112.0;     // [64.0 80.0 96.0 112.0 128.0 160.0 192
 // >>> 选项结束
 const float DUSK = SUNSET < 1.0 ? SUNSET * 1.7 : 0.8 + SUNSET * 0.9;          // 菜单里的 100% 就已经比较浓
 
-#if defined CLOUDS || AURORA > 0
+#if defined NETHER || defined END || defined OTHER
+#undef CLOUDS               // 云和极光只有主世界有。要先关掉，再看下面几样要不要开
+#undef CLOUD_SHADOWS
+#elif defined CLOUDS || AURORA > 0
 #define SKY_LAYER           // 有云或极光，天空要叠一层
 #endif
-#if defined LIGHT_SHAFTS && defined SHADOWS && defined CLOUDS && !defined NETHER && !defined END
+#if defined LIGHT_SHAFTS && defined SHADOWS && defined CLOUDS
 #define CLOUD_BEAMS              // 天空里的光柱和云一起算，也管云缝里漏下来的光
+#endif
+
+// ---------- 各个维度自己的 ----------
+#if defined NETHER && NETHER_LOOK >= 0
+#define STYLE NETHER_LOOK
+#elif defined END && END_LOOK >= 0
+#define STYLE END_LOOK
+#elif defined TWILIGHT && TWILIGHT_LOOK >= 0
+#define STYLE TWILIGHT_LOOK
+#elif defined OTHER && !defined TWILIGHT && SPACE_LOOK >= 0
+#define STYLE SPACE_LOOK
+#else
+#define STYLE LOOK
+#endif
+#if defined END
+#define WORLD_HAZE pow(END_FOG, 2.7)
+#elif defined TWILIGHT
+#define WORLD_HAZE pow(TWILIGHT_FOG, 2.7)
+#elif defined OTHER
+#define WORLD_HAZE pow(SPACE_FOG, 2.7)
+#else
+#define WORLD_HAZE 1.0
 #endif
 
 // ---------- 画面风格 ----------
 // 每种风格是一组数：对比、鲜艳、亮度、暗部提亮、雾、泛光、阳光偏暖、天空变深、亮部颜色、暗部颜色
-#if LOOK == 1                       // 胶片：对比强、颜色淡一点，亮部偏暖、暗部偏青
+#if STYLE == 1                      // 胶片：对比强、颜色淡一点，亮部偏暖、暗部偏青
 const float LOOK_CONTRAST = 1.20, LOOK_SATURATION = 0.76, LOOK_EXPOSURE = 1.02, LOOK_LIFT = 0.12, LOOK_FOG = 1.0, LOOK_BLOOM = 1.25, LOOK_SUN = 0.25, LOOK_SKY = 1.15;
 const vec3 LOOK_LIGHT = vec3(1.060, 1.000, 0.890), LOOK_DARK = vec3(0.860, 1.010, 1.110);
-#elif LOOK == 2                     // 鲜艳
+#elif STYLE == 2                     // 鲜艳
 const float LOOK_CONTRAST = 1.08, LOOK_SATURATION = 1.34, LOOK_EXPOSURE = 1.06, LOOK_LIFT = 0.0, LOOK_FOG = 0.7, LOOK_BLOOM = 1.1, LOOK_SUN = 0.10, LOOK_SKY = 1.45;
 const vec3 LOOK_LIGHT = vec3(1.0), LOOK_DARK = vec3(1.0);
-#elif LOOK == 3                     // 清新：亮、淡、通透
+#elif STYLE == 3                     // 清新：亮、淡、通透
 const float LOOK_CONTRAST = 0.90, LOOK_SATURATION = 1.08, LOOK_EXPOSURE = 1.16, LOOK_LIFT = 0.30, LOOK_FOG = 0.6, LOOK_BLOOM = 1.2, LOOK_SUN = -0.25, LOOK_SKY = 0.65;
 const vec3 LOOK_LIGHT = vec3(0.985, 1.005, 1.015), LOOK_DARK = vec3(0.985, 1.010, 1.040);
-#elif LOOK == 4                     // 暖阳：一直像下午四五点
+#elif STYLE == 4                     // 暖阳：一直像下午四五点
 const float LOOK_CONTRAST = 1.04, LOOK_SATURATION = 1.06, LOOK_EXPOSURE = 1.04, LOOK_LIFT = 0.10, LOOK_FOG = 1.6, LOOK_BLOOM = 1.6, LOOK_SUN = 1.0, LOOK_SKY = 0.85;
 const vec3 LOOK_LIGHT = vec3(1.065, 1.005, 0.875), LOOK_DARK = vec3(1.030, 0.985, 0.950);
-#elif LOOK == 5                     // 冷峻：偏蓝、偏灰
+#elif STYLE == 5                     // 冷峻：偏蓝、偏灰
 const float LOOK_CONTRAST = 1.16, LOOK_SATURATION = 0.62, LOOK_EXPOSURE = 0.92, LOOK_LIFT = 0.0, LOOK_FOG = 1.5, LOOK_BLOOM = 0.9, LOOK_SUN = -0.7, LOOK_SKY = 1.2;
 const vec3 LOOK_LIGHT = vec3(0.900, 0.985, 1.080), LOOK_DARK = vec3(0.800, 0.960, 1.170);
-#elif LOOK == 6                     // 复古：褪色、发黄
+#elif STYLE == 6                     // 复古：褪色、发黄
 const float LOOK_CONTRAST = 0.93, LOOK_SATURATION = 0.68, LOOK_EXPOSURE = 1.04, LOOK_LIFT = 0.55, LOOK_FOG = 1.2, LOOK_BLOOM = 1.3, LOOK_SUN = 0.6, LOOK_SKY = 0.7;
 const vec3 LOOK_LIGHT = vec3(1.060, 1.010, 0.860), LOOK_DARK = vec3(1.030, 1.000, 0.930);
-#elif LOOK == 7                     // 梦幻：柔光、偏粉紫
+#elif STYLE == 7                     // 梦幻：柔光、偏粉紫
 const float LOOK_CONTRAST = 0.92, LOOK_SATURATION = 1.12, LOOK_EXPOSURE = 1.08, LOOK_LIFT = 0.45, LOOK_FOG = 2.4, LOOK_BLOOM = 5.5, LOOK_SUN = 0.2, LOOK_SKY = 0.8;
 const vec3 LOOK_LIGHT = vec3(1.060, 0.965, 1.045), LOOK_DARK = vec3(1.050, 0.900, 1.140);
-#elif LOOK == 8                     // 黑白
+#elif STYLE == 8                     // 黑白
 const float LOOK_CONTRAST = 1.18, LOOK_SATURATION = 0.0, LOOK_EXPOSURE = 1.04, LOOK_LIFT = 0.0, LOOK_FOG = 1.0, LOOK_BLOOM = 1.2, LOOK_SUN = 0.0, LOOK_SKY = 1.8;
 const vec3 LOOK_LIGHT = vec3(1.0), LOOK_DARK = vec3(1.0);
-#elif LOOK == 9                     // 原味：少加工，贴近贴图本来的颜色
+#elif STYLE == 9                     // 原味：少加工，贴近贴图本来的颜色
 const float LOOK_CONTRAST = 0.90, LOOK_SATURATION = 1.02, LOOK_EXPOSURE = 1.06, LOOK_LIFT = 0.25, LOOK_FOG = 0.5, LOOK_BLOOM = 0.6, LOOK_SUN = -0.2, LOOK_SKY = 0.6;
 const vec3 LOOK_LIGHT = vec3(1.0), LOOK_DARK = vec3(1.0);
 #else                               // 电影（默认）
@@ -239,14 +284,11 @@ const vec3 LOOK_LIGHT = vec3(1.0), LOOK_DARK = vec3(1.0);
 #endif
 
 // ---------- 固定的 ----------
+const float SKY_DRAWN = 0.0002;          // 模组画了天幕的地方留这么一点点颜色当记号，眼睛看不出来
 #ifdef OTHER
 const float sunPathRotation = 0.0;              // 模组维度的太阳是模组自己画的，影子要对得上
 #else
 const float sunPathRotation = SUN_TILT;
-#endif
-#if defined NETHER || defined END || defined OTHER
-#undef CLOUDS
-#undef CLOUD_SHADOWS
 #endif
 #ifdef NETHER
 #undef SHADOWS

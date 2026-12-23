@@ -3,8 +3,11 @@ uniform vec3 sunPosition, shadowLightPosition;
 uniform ivec2 eyeBrightnessSmooth;
 uniform int moonPhase;
 #ifdef OTHER
-uniform vec3 skyColor;
+uniform vec3 skyColor, fogColor;
 uniform bool hasSkylight;
+
+/** 有多少大气，0 是真空。模组给的天色、雾色亮，就是有大气；有的模组夜里会给出负数。 */
+float atmosphere() { return saturate(max(luma(max(skyColor, 0.0)), luma(max(fogColor, 0.0))) * 5.0); }
 #endif
 
 /** 阳光偏暖（正）还是偏冷（负）。 */
@@ -26,9 +29,10 @@ void frameLight(sampler2D lut, out vec3 sunDir, out vec3 lightDir, out vec3 ligh
     lightColor = dot(lightDir, sunDir) > 0.0 ? sunShine : moonShine;
     lightColor *= smoothstep(0.02, 0.10, lightDir.y) * (1.0 - 0.88 * rainStrength);
 #ifdef OTHER
-    float air = saturate(luma(skyColor) * 5.0);                        // 没有大气的星球，太阳到地平线也不会变红
-    vec3 bare = dot(lightDir, sunDir) > 0.0 ? SUN_POWER * 0.60 : MOON_POWER * 0.9;
-    lightColor = mix(bare * smoothstep(0.0, 0.05, lightDir.y), mix(vec3(luma(lightColor)), lightColor, 0.40), air) * (hasSkylight ? 1.0 : 0.0) * SPACE_BRIGHTNESS;     // 地面本来就有颜色的星球，阳光别再染一遍
+    float air = atmosphere();                                          // 没有大气的星球，太阳到地平线也不会变红
+    float sunny = mix(1.0, mix(0.16, 1.0, pow(texelFetch(lut, ivec2(95, 0), 0).r, 0.7)), SPACE_FAR_SUN);              // 离太阳远的星球，白天也昏暗，但总比夜里亮
+    vec3 bare = dot(lightDir, sunDir) > 0.0 ? SUN_POWER * 0.60 : MOON_POWER * 0.55;
+    lightColor = mix(bare * smoothstep(0.0, 0.05, lightDir.y), mix(vec3(luma(lightColor)), lightColor, 0.40), air) * (hasSkylight ? 1.0 : 0.0) * SPACE_BRIGHTNESS * (dot(lightDir, sunDir) > 0.0 ? sunny : 1.0);     // 地面本来就有颜色的星球，阳光别再染一遍
 #ifdef TWILIGHT
     lightColor = vec3(0.76, 0.88, 0.80) * 1.60 * TWILIGHT_BRIGHTNESS;                       // 暮色森林一直是黄昏，没有太阳，只有一层清冷的微光
 #endif
@@ -44,13 +48,13 @@ void frameLight(sampler2D lut, out vec3 sunDir, out vec3 lightDir, out vec3 ligh
     skyLight = mix(skyLight, vec3(luma(skyLight)), 0.74);                                              // 天光只留一点点蓝，不然灰色的机器外壳会发蓝
 #endif
 #ifdef OTHER
-    skyLight = max(skyLight, vec3(0.93, 0.98, 1.12) * mix(0.130, 0.078, smoothstep(-0.05, 0.10, sunDir.y)));                                          // 太空里影子和夜里也得看得见路
+    skyLight = max(skyLight * mix(0.5, 1.0, sunny), vec3(0.93, 0.98, 1.12) * mix(0.090, 0.105 * mix(0.6, 1.0, sunny), smoothstep(-0.05, 0.10, sunDir.y)) * SPACE_SHADE);              // 太空里影子和夜里也得看得见路
 #endif
 #ifdef TWILIGHT
     skyLight = (skyLight * 0.7 + vec3(0.390, 0.490, 0.430)) * TWILIGHT_BRIGHTNESS;
 #endif
 #ifdef NETHER
-    skyLight = (skyLight * 0.4 + vec3(0.250, 0.205, 0.190)) * NETHER_BRIGHTNESS;                       // 下界没有太阳，到处是岩浆映出来的暗红光
+    skyLight = (skyLight * 0.4 + max(mix(vec3(0.212), vec3(0.250, 0.205, 0.190), NETHER_RED), 0.0)) * NETHER_BRIGHTNESS;                       // 下界没有太阳，到处是岩浆映出来的暗红光
 #endif
 #if !defined OTHER && !defined NETHER && !defined END
     skyLight *= 1.0 - 0.06 * smoothstep(0.05, 0.40, sunDir.y) * (1.0 - rainStrength);               // 大晴天影子沉一点，明暗才分明

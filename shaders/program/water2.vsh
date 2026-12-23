@@ -17,5 +17,8 @@ void main() {
     outside = saturate(float(eyeBrightnessSmooth.y) / 240.0);
 #endif
     shaftPower = shaftStrength(lightDir.y, outside);
+#ifdef OTHER
+    shaftPower *= atmosphere();             // 真空里看不见光柱
+#endif
     gl_Position = ftransform();
 }

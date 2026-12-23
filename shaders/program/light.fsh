@@ -35,7 +35,11 @@ layout(location = 0) out vec4 color;
 vec3 skyPicture(vec3 dir, vec3 drawn, float open) {
 #if defined OTHER
     // 底色按模组给的雾和天空颜色做渐变，上面叠模组画的太阳、行星、星星
+#ifndef TWILIGHT
+    if (dir.y > 0.0 && drawn.g < SKY_DRAWN * 0.5) dir = normalize(vec3(dir.x, 0.0, dir.z));               // 这个世界没画天空，原版到处是雾的颜色
+#endif
     vec3 base = skyBase(colortex6, dir, sunDir);
+    drawn *= 1.0 - 0.75 * thickFog(far);                        // 浓雾里太阳和星星只剩一点影子
     float cover = saturate(max(drawn.r, max(drawn.g, drawn.b)) * 1.5);
     return base * (1.0 - cover) + drawn;
 #elif defined END

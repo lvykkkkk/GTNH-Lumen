@@ -211,6 +211,8 @@ void main() {
     cloud = clouds(at, sky);
 #ifdef CLOUD_BEAMS
     if (depth < 1.0 || away || isEyeInWater == 1)               // 天空的已经在云里面了
+#elif defined TWILIGHT
+    if (depth < 1.0)                                            // 暮色森林没有太阳，天空里不该有一团光，只留林子里的光柱
 #endif
     extra.y = shafts(world / max(dist, 1e-3), depth >= 1.0 ? 1e5 : dist, noise, SHAFT_STEPS);
 #ifdef CLOUD_BEAMS

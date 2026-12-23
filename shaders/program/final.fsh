@@ -142,7 +142,7 @@ void main() {
     if (MIDTONE != 1.0) c = pow(c, vec3(1.0 / MIDTONE));
     if (LIFT != 0.0) { vec3 d = 1.0 - c; c = saturate(c + LIFT * 1.15 * c * d * d * d * d + max(LIFT, 0.0) * 0.012); }
     if (HIGHLIGHT_SOFT > 0.0) c -= HIGHLIGHT_SOFT * 0.24 * smoothstep(0.55, 1.0, l) * c;
-#if LOOK > 0
+#if STYLE > 0
     c = saturate(c * mix(LOOK_DARK, LOOK_LIGHT, smoothstep(0.0, 0.85, luma(c))));
 #endif
     if (GRAIN > 0.0) c += (hash12(gl_FragCoord.xy * 0.71 + float(frameCounter & 255) * 3.7) - 0.5) * 0.085 * GRAIN * (1.0 - 0.6 * luma(c));

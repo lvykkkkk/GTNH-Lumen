@@ -7,8 +7,8 @@ First public version, for GTNH 2.9.3 (Angelica 2.2.53).
 
 **Shader pack / 光影包**
 
-- 133 settings on 12 pages, 4 quality profiles and 10 looks. 133 个设置分 12 页，4 档画质，10 种风格。
-- Its own sky and lighting for each dimension. 每个维度有自己的天空和光线。
+- 145 settings, 4 quality profiles and 10 looks. 145 个设置，4 档画质，10 种风格。
+- Its own sky and lighting for each dimension, and a settings page for each. 每个维度有自己的天空和光线，也有单独的设置页。
 - Distant Horizons support. 支持 Distant Horizons。
 
 **GTNH Lumen Fix (companion mod / 配套模组)**

@@ -7,6 +7,9 @@ vec2 skyUv(vec3 dir, vec3 sunDir) {
     vec2 a = dir.xz, b = sunDir.xz;
     float c = dot(a, b) / max(sqrt(dot(a, a) * dot(b, b)), 1e-4);
     vec2 uv = vec2(sqrt(saturate(0.5 - 0.5 * c)), sqrt(saturate(dir.y)));
+#ifdef OTHER
+    uv.x = 0.5;                         // 四面一样，最右边一列另有用处
+#endif
     return (uv * (SKY_SIZE - 1.0) + 0.5) / SKY_SIZE;
 }
 
@@ -21,7 +24,7 @@ vec3 skyBase(sampler2D lut, vec3 dir, vec3 sunDir) {
 #else
     vec3 c = skyColorAt(lut, vec3(dir.x, max(dir.y, 0.0), dir.z), sunDir);
 #ifdef OTHER
-    return dir.y < 0.0 ? c * mix(0.60, 1.0, exp(dir.y * 6.0)) : c;
+    return dir.y < 0.0 ? c * mix(0.80, 1.0, exp(dir.y * 6.0)) : c;
 #else
     return dir.y < 0.0 ? c * mix(vec3(0.30, 0.37, 0.44), vec3(1.0), exp(dir.y * 5.0)) : c;                    // 从高处往下看，越往下越沉，像隔着空气看远处的大地，不是一片白
 #endif

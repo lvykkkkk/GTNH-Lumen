@@ -5,6 +5,22 @@
 in vec2 uv;
 flat in vec3 sunDir;
 uniform vec3 fogColor, skyColor;
+#ifdef OTHER
+uniform sampler2D vanilla_light;        // 原版的光照图：横着是灯光，竖着是天光
+
+/** 这个世界的太阳有多亮，1 和主世界一样。离太阳远的星球，模组会把白天调暗，从原版的光照图里看得出来。 */
+float sunLevel(float y) {
+    // 原版先算出天光有多亮，再按游戏设置里的“亮度”提亮。这里一步步夹逼着倒推回去
+    float seen = (texelFetch(vanilla_light, ivec2(0, 15), 0).b - 0.03) / 0.96, lo = 0.0, hi = 1.0;
+    for (int i = 0; i < 12; i++) {
+        float x = (lo + hi) * 0.5, r = 1.0 - x;
+        if (mix(x, 1.0 - r * r * r * r, screenBrightness) < seen) lo = x;
+        else hi = x;
+    }
+    float now = ((lo - 0.03) / 0.96 - 0.05) / 0.95, usual = saturate(y * 2.0 + 0.2) * 0.8 + 0.2;            // 这个时候主世界该有多亮
+    return usual > 0.3 ? saturate((now - 0.2) / (usual - 0.2)) : 1.0;
+}
+#endif
 /* RENDERTARGETS: 6 */
 layout(location = 0) out vec3 color;
 void main() {
@@ -16,11 +32,15 @@ void main() {
     dir = vec3(dir.x, dir.z, dir.y);
 #if defined NETHER
     color = (toLinear(fogColor) * 0.85 + vec3(0.060, 0.022, 0.015)) * mix(1.0, NETHER_BRIGHTNESS, 0.45);
+    color = max(mix(vec3(luma(color)), color, mix(1.0, NETHER_RED, 0.8)), 0.0);
 #elif defined END
     color = mix(vec3(0.085, 0.050, 0.150), vec3(0.018, 0.012, 0.045), sqrt(y));
 #elif defined OTHER
-    color = mix(toLinear(fogColor), toLinear(skyColor), smoothstep(0.0, 0.30, y)) * 1.25;                // 照着模组给的颜色来，画面压亮部时会显得更艳，先收一点
-    color = mix(vec3(luma(color)), color, 0.80);
+    // 照着模组给的颜色来。原版的天空是头顶 16 格高的一块大平板，越远雾越重：贴着地平线全是雾色，头顶也还剩一点。有的模组夜里会给出负数
+    color = toLinear(mix(max(skyColor, 0.0), max(fogColor, 0.0), 1.0 - exp(-0.20 / max(y, 1e-3))));            // 原版是直接混屏幕上的颜色，不换算成亮度
+    float seen = luma(color);
+    color = max(mix(vec3(seen), color, mix(1.12, 0.90, smoothstep(0.0, 0.25, seen))), 0.0) * (1.25 + 0.9 * exp(-seen * 14.0));             // 亮的颜色在画面里会显得更艳，先收一点；暗的会压得更暗、更灰，先提一点
+    if (gl_FragCoord.x > 95.0) color = vec3(sunLevel(sunDir.y));                          // 这种世界的天空四面一样，最右边一列空着，借来放太阳有多亮
 #else
     vec3 day = scatter(dir, sunDir, 16) * SUN_POWER * 5.4;
     float low = smoothstep(0.32, 0.02, sunDir.y) * smoothstep(-0.14, -0.02, sunDir.y) * DUSK;                // 太阳贴着地平线的时候

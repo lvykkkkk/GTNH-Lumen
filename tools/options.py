@@ -38,9 +38,18 @@ def N(key, default, values, zh, note, en, unit=("", ""), const="", zero=None):
 
 GRID = ("格", " blocks")
 
+LOOKS = [("0", "电影", "Cinematic"), ("1", "胶片", "Film"), ("2", "鲜艳", "Vivid"), ("3", "清新", "Fresh"), ("4", "暖阳", "Golden"), ("5", "冷峻", "Cold"), ("6", "复古", "Vintage"), ("7", "梦幻", "Dreamy"), ("8", "黑白", "Black and white"), ("9", "原味", "Plain")]
+
+
+def look(key, zh):
+    """某个维度单独的风格。"""
+    return E(key, "-1", [("-1", "跟随全局", "Same as global"), *LOOKS], "画面风格", f"只在{zh}用的风格。“跟随全局”就是用首页选的那种", "Look")
+
+
+# 每一页：代号、中文名、英文名、说明、里面的选项。选项的位置也可以放一整页，就是下一级菜单
 PAGES = [
     ("PICTURE", "画面色彩", "Picture", "整体的亮度、颜色、对比。最能改变观感的一页", [
-        E("LOOK", "0", [("0", "电影", "Cinematic"), ("1", "胶片", "Film"), ("2", "鲜艳", "Vivid"), ("3", "清新", "Fresh"), ("4", "暖阳", "Golden"), ("5", "冷峻", "Cold"), ("6", "复古", "Vintage"), ("7", "梦幻", "Dreamy"), ("8", "黑白", "Black and white"), ("9", "原味", "Plain")],
+        E("LOOK", "0", LOOKS,
           "画面风格", "一键换一整套观感，颜色、对比、雾、光晕一起变。下面各项是在它的基础上再微调", "Look"),
         E("TONE_CURVE", "0", [("0", "电影", "Filmic"), ("1", "胶片", "Soft film"), ("2", "柔和", "Gentle"), ("3", "原色", "Neutral")],
           "明暗曲线", "太亮的地方怎么压下来。电影：对比强；胶片：高光发白、过渡柔；柔和：反差最小；原色：最接近贴图本来的颜色", "Tone curve"),
@@ -186,13 +195,33 @@ PAGES = [
         P("ORE_GLOW", "1.0", "0.5 1.0 2.0 3.0 5.0", "矿石多亮", "要先打开“矿石发光”", "Ore glow"),
         P("LAVA_BRIGHTNESS", "1.0", "0.5 0.75 1.0 1.25 1.5 2.0", "岩浆亮度", "岩浆本身有多亮，不影响它照亮四周", "Lava brightness"),
     ]),
-    ("WORLDS", "各个维度", "Dimensions", "下界、末地、暮色森林和外星单独调", [
-        P("NETHER_BRIGHTNESS", "1.0", "0.4 0.6 0.8 1.0 1.25 1.5 2.0 3.0", "下界亮度", "没有灯的地方有多亮。看不清路就调大", "Nether brightness"),
-        P("NETHER_FOG", "1.0", "0.0 0.25 0.5 0.75 1.0 1.5 2.0", "下界的雾", "远处的红雾有多浓。关掉能一直看到视距尽头", "Nether fog"),
-        P("END_BRIGHTNESS", "1.0", "0.4 0.6 0.8 1.0 1.25 1.5 2.0", "末地亮度", "末地的地面有多亮", "End brightness"),
-        P("END_NEBULA", "1.0", "0.0 0.5 1.0 1.5 2.0 3.0", "末地星云", "天上紫色、蓝色的星云有多亮", "End nebula"),
-        P("TWILIGHT_BRIGHTNESS", "1.0", "0.4 0.6 0.8 1.0 1.25 1.5 2.0", "暮色森林亮度", "暮色森林一直是黄昏，觉得暗就调大", "Twilight Forest brightness"),
-        P("SPACE_BRIGHTNESS", "1.0", "0.4 0.6 0.8 1.0 1.25 1.5 2.0", "外星亮度", "月球、火星和其他模组维度", "Other worlds brightness"),
+    ("WORLDS", "各个维度", "Dimensions", "下界、末地、暮色森林、星球各调各的，不影响主世界", [
+        ("IN_NETHER", "下界", "Nether", "只在下界起作用", [
+            look("NETHER_LOOK", "下界"),
+            P("NETHER_BRIGHTNESS", "1.0", "0.4 0.6 0.8 1.0 1.25 1.5 2.0 3.0", "亮度", "没有灯的地方有多亮。看不清路就调大", "Brightness"),
+            P("NETHER_FOG", "1.0", "0.0 0.25 0.5 0.75 1.0 1.5 2.0", "雾", "远处的红雾有多浓。关掉能一直看到视距尽头", "Fog"),
+            P("NETHER_RED", "1.0", "0.0 0.25 0.5 0.75 1.0 1.5 2.0", "红光", "地面和雾里的红色有多重。嫌太红就调小，关就是灰的", "Red glow"),
+        ]),
+        ("IN_END", "末地", "End", "只在末地起作用", [
+            look("END_LOOK", "末地"),
+            P("END_BRIGHTNESS", "1.0", "0.4 0.6 0.8 1.0 1.25 1.5 2.0 3.0", "亮度", "末地的地面有多亮", "Brightness"),
+            P("END_FOG", "1.0", "0.0 0.5 1.0 1.5 2.0 2.5 3.0", "雾", "远处有多朦胧", "Fog"),
+            P("END_NEBULA", "1.0", "0.0 0.5 1.0 1.5 2.0 3.0", "星云", "天上紫色、蓝色的星云有多亮", "Nebula"),
+        ]),
+        ("IN_TWILIGHT", "暮色森林", "Twilight Forest", "只在暮色森林起作用", [
+            look("TWILIGHT_LOOK", "暮色森林"),
+            P("TWILIGHT_BRIGHTNESS", "1.0", "0.4 0.6 0.8 1.0 1.25 1.5 2.0 3.0", "亮度", "暮色森林一直是黄昏，觉得暗就调大", "Brightness"),
+            P("TWILIGHT_FOG", "1.0", "0.0 0.5 1.0 1.5 2.0 2.5 3.0", "雾", "林子里有多朦胧。调大很有童话感", "Fog"),
+        ]),
+        ("IN_SPACE", "星球和太空", "Planets and space", "月球、火星、小行星带，和其他模组的世界", [
+            look("SPACE_LOOK", "星球和太空"),
+            P("SPACE_BRIGHTNESS", "1.0", "0.4 0.6 0.8 1.0 1.25 1.5 2.0 3.0", "亮度", "阳光和影子里一起变亮或变暗", "Brightness"),
+            P("SPACE_SHADE", "1.0", "0.25 0.5 0.75 1.0 1.5 2.0 3.0", "背光面有多亮", "没有大气的星球，背着太阳的一面本来是全黑的。调大看得清，调小更像真的太空", "Shade brightness"),
+            P("SPACE_FAR_SUN", "1.0", "0.0 0.25 0.5 0.75 1.0", "离太阳远就暗", "冥王星、海卫这些离太阳很远，模组设定白天也昏暗。关掉就和地球一样亮", "Dimmer far from the sun"),
+            P("SPACE_FOG", "1.0", "0.0 0.5 1.0 1.5 2.0 2.5 3.0", "雾", "有大气的星球，远处有多朦胧", "Fog"),
+            P("SPACE_THICK_FOG", "1.0", "0.0 0.25 0.5 0.75 1.0", "模组设定的浓雾", "金星本来有一层浓雾，只能看清几十格。嫌碍事就调小", "Thick fog set by mods"),
+            P("SPACE_STARS", "1.0", "0.0 0.5 1.0 1.5 2.0 3.0", "星星亮度", "只管星球和太空里的星星，主世界的在“天空”那页", "Star brightness"),
+        ]),
     ]),
     ("MISC", "其他", "Other", "选中方块的线框，和检查问题用的视图", [
         E("OUTLINE_COLOR", "0", [("0", "原版黑", "Vanilla black"), ("1", "白", "White"), ("2", "青", "Cyan"), ("3", "橙", "Orange"), ("4", "彩虹", "Rainbow")], "选中方块的线框", "准星对着方块时的那圈线", "Block outline"),
@@ -208,16 +237,30 @@ PROFILES = {
 }
 NAMES = {"zh": "画质", "zh_note": "一键切换整套画质，只影响精细程度和帧数，不改风格。默认“均衡”。只改里面某一项也可以，改完会显示“自定义”", "en_note": "Switches the whole quality preset"}
 
-ALL = [o for page in PAGES for o in page[4]]
+
+
+def pages(of=PAGES):
+    """所有的页，包括下一级的。"""
+    for p in of:
+        yield p
+        yield from pages([o for o in p[4] if isinstance(o, tuple)])
+
+
+def own(page):
+    """直接放在这一页的选项。"""
+    return [o for o in page[4] if isinstance(o, dict)]
+
+
+ALL = [o for page in pages() for o in own(page)]
 QUICK = "EXPOSURE SATURATION NIGHT_BRIGHTNESS CLOUD_COVER"           # 首页上直接放的几项
 
 
 def settings():
     """settings.glsl 里的选项部分。"""
     out = []
-    for key, zh, en, note, options in PAGES:
-        out.append(f"// ---------- {zh} ----------")
-        for o in options:
+    for page in pages():
+        out.append(f"// ---------- {page[1]} ----------")
+        for o in own(page):
             if o["kind"] == "B":
                 line = ("" if o["default"] else "//") + f"#define {o['key']}"
             elif o.get("const"):
@@ -237,7 +280,7 @@ def menu():
     out = ["sliders = " + " ".join(o["key"] for o in ALL if o["kind"] in "PN" or o.get("slider")), ""]
     out += [f"profile.{k} = {v[2]}" for k, v in PROFILES.items()]
     out += ["", "screen = <profile> LOOK " + QUICK + " " + " ".join(f"[{p[0]}]" for p in PAGES), "screen.columns = 2"]
-    out += [f"screen.{p[0]} = " + " ".join(o["key"] for o in p[4]) for p in PAGES]
+    out += [f"screen.{p[0]} = " + " ".join(o["key"] if isinstance(o, dict) else f"[{o[0]}]" for o in p[4]) for p in pages()]
     return "\n".join(out) + "\n"
 
 
@@ -246,12 +289,12 @@ def lang(i):
     zh = i == 0
     out = [f"profile.comment={NAMES['zh_note' if zh else 'en_note']}"]
     out += [f"profile.{k}={v[i]}" for k, v in PROFILES.items()] + [""]
-    for key, a, b, note, options in PAGES:
+    for key, a, b, note, _ in pages():
         out.append(f"screen.{key}={a if zh else b}")
         out.append(f"screen.{key}.comment={note if zh else b}")
-    for page in PAGES:
+    for page in pages():
         out.append("")
-        for o in page[4]:
+        for o in own(page):
             out.append(f"option.{o['key']}={o['zh'] if zh else o['en']}")
             out.append(f"option.{o['key']}.comment={o['note'] if zh else o['en']}")              # 不写的话菜单里会露出一串代码
             out += [f"value.{o['key']}.{v}={label[i]}" for v, label in o.get("labels", {}).items()]
@@ -267,7 +310,7 @@ def replace(path, start, end, body):
 def write(root):
     keys = [o["key"] for o in ALL]
     assert len(keys) == len(set(keys)), "选项名字重复了"
-    assert all(o["note"] for o in ALL) and all(p[3] for p in PAGES), "有的选项没写说明"
+    assert all(o["note"] for o in ALL) and all(p[3] for p in pages()), "有的选项没写说明"
     for o in ALL:
         assert o["kind"] == "B" or o["default"] in o["values"], (o["key"], "默认值不在可选的值里")
     replace(root / "lib/settings.glsl", "// <<< 选项由 tools/options.py 生成，别直接改这里", "// >>> 选项结束", settings())

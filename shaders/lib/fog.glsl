@@ -6,14 +6,26 @@ uniform float sunAngle;                 // 0 日出，0.25 正午，0.5 日落�
 uniform sampler2D noisetex;
 #endif
 
+#ifdef OTHER
+uniform float fogStart, fogEnd;
+/** 模组自己设定的浓雾，像金星那种。平常的雾只遮住视距边缘，不算。 */
+float thickFog(float dist) { return fogEnd > 0.0 && fogEnd < far * 0.8 ? smoothstep(min(fogStart, fogEnd * 0.5), fogEnd, dist) * SPACE_THICK_FOG : 0.0; }
+#endif
+
+float airy = 1.0;                       // 有没有空气，真空里不起雾
+
 /** 空气有多浑浊，0 到 1。outside 是人在不在室外（天光 0 到 1）。 */
 float airFog(float dist, float worldY, float outside, float wet) {
 #ifdef NETHER
     return 1.0 - exp(-dist * 0.0085 * NETHER_FOG - pow4(dist / SIGHT) * 3.0 * min(NETHER_FOG * 2.0, 1.0));
 #endif
-    float air = 1.0 - exp(-dist * (0.00050 * FOG_AMOUNT * LOOK_FOG + wet * 0.0024 * RAIN_FOG) * mix(1.0, exp(-max(worldY - 70.0, 0.0) * 0.02), 0.6));
+    float air = 1.0 - exp(-dist * (0.00050 * FOG_AMOUNT * LOOK_FOG * WORLD_HAZE * airy + wet * 0.0024 * RAIN_FOG) * mix(1.0, exp(-max(worldY - 70.0, 0.0) * 0.02), 0.6));
     float edge = EDGE_FOG < 1.0 ? smoothstep(SIGHT * EDGE_FOG, SIGHT, dist) : 0.0;
-    return max(air * (0.35 + 0.65 * outside), edge);
+    float all = max(air * (0.35 + 0.65 * outside), edge);
+#ifdef OTHER
+    all = max(all, thickFog(dist));
+#endif
+    return all;
 }
 
 /** 贴着地面、水面的薄雾：沿 dir 看出去 dist 格，一路上穿过多少，0 到 1。 */
@@ -35,6 +47,9 @@ vec3 mistColor(vec3 dir, vec3 lightDir, vec3 lightColor, vec3 skyLight) { return
 
 /** 所有的雾加在一起，用的时候交给 veil。background 是那个方向的天空，open 是被看的地方露不露天。 */
 vec4 fogAt(vec3 background, float dist, vec3 dir, float outside, float open, float wet, vec3 lightDir, vec3 lightColor, vec3 skyLight) {
+#if defined OTHER && !defined TWILIGHT
+    airy = saturate(luma(background) * 20.0);
+#endif
     vec4 fog = vec4(background * mix(0.12, 1.0, max(outside, open)), airFog(dist, cameraPosition.y + dir.y * dist, outside, wet));
 #if !defined NETHER && !defined END && !defined OTHER
     if (GROUND_FOG > 0.0) {

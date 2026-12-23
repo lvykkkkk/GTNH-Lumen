@@ -90,12 +90,12 @@ def entries():
 
 
 def clash(keys):
-    """变量不能和选项重名：展开后是语法错误，Angelica 碰到不报错，而是一直卡在加载光影。"""
+    """变量不能和选项、和 settings.glsl 里定义的名字重名：展开后是语法错误，Angelica 碰到不报错，而是一直卡在加载光影。"""
     word = re.compile(r"\b(?:float|bool|u?int|[iub]?vec[234]|mat[234])\s+(" + "|".join(keys) + r")\b")
     for f in sorted([*ROOT.glob("lib/*.glsl"), *ROOT.glob("program/*")]):
         for n, line in enumerate(f.read_text("utf-8").split("\n"), 1) if f.name != "settings.glsl" else ():
             if m := word.search(line):
-                raise SystemExit(f"{f.name} 第 {n} 行：变量 {m[1]} 和选项重名，换个名字")
+                raise SystemExit(f"{f.name} 第 {n} 行：变量 {m[1]} 和设置里的名字重名，换一个")
 
 
 def bundle(to, files):
@@ -112,7 +112,7 @@ def bundle(to, files):
 
 def shaders():
     print(options.write(ROOT), "个选项")
-    clash([o["key"] for o in options.ALL])
+    clash({*(o["key"] for o in options.ALL), *re.findall(r"^#define (\w+)", (ROOT / "lib/settings.glsl").read_text("utf-8"), re.M)})
     entries()
     files = {f"shaders/{f.relative_to(ROOT).as_posix()}": f.read_bytes() for f in ROOT.rglob("*") if f.is_file()}
     bundle(DIST / f"GTNH-Lumen-{VERSION}.zip", {**files, "LICENSE": (HOME / "LICENSE").read_bytes(), "THIRD_PARTY.md": (HOME / "THIRD_PARTY.md").read_bytes()})

@@ -93,10 +93,11 @@ Average brightness of the lower half of the picture, out of 255, with no lamps a
 - **Blocks:** 3,990 kinds, compared one by one with shaders on and off.
 - **Items in hand:** 206 of more than 11,000, plus 18 items that have their own special effects.
 - **Settings:** every value of every setting was compiled, and every setting was looked at in the game.
-- **Dimensions:** Overworld, Nether, End, Twilight Forest, Moon and Mars.
+- **Worlds:** 52 of the 55 that GTNH registers, compared by day and at midnight. They include 33 planets and moons, 3 asteroid belts, 4 gas giants (no ground, so only the sky), the Nether, End, Twilight Forest and Underdark.
 
 ## What was not checked
 
 - AMD and Intel graphics.
 - Playing on a server.
+- Space stations and personal dimensions, and three worlds that could not be entered: the Spectre World, the Spirit World and the Outer Lands.
 - Angelica's experimental SDL_GPU backend.

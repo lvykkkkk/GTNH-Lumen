@@ -15,7 +15,7 @@ vec3 shadowSpace(vec3 world) { vec3 v = (shadowModelView * vec4(world, 1.0)).xyz
 float shaftStrength(float y, float outside) {
     float s = mix(0.60, 0.11, smoothstep(0.08, 0.62, y)) * mix(4.8, 1.0, outside) * SHAFT_STRENGTH;
 #ifdef OTHER
-    s *= 0.35;                          // 模组维度的空气不知道有多厚，光柱淡一些
+    s *= 0.35;                          // 模组世界的空气不知道有多厚，光柱淡一些
 #endif
     return s;
 }

@@ -19,6 +19,9 @@ void main() {
     frameLight(colortex6, sunDir, lightDir, lightColor, skyLight, bounce, sunShine, moonShine);
     glassTop = NO_GLASS;
     shaftPower = shaftStrength(lightDir.y, saturate(float(eyeBrightnessSmooth.y) / 240.0));
+#ifdef OTHER
+    shaftPower *= atmosphere();             // 真空里看不见光柱
+#endif
 #if defined COLORED_LIGHT && defined GLASS_LIGHT
     glassTop = highestGlass(glass_at, lightColor);
 #endif
