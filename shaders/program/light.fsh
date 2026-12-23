@@ -199,7 +199,7 @@ void paint() {
         shadow = smoothstep(0.82, 0.94, open);
 #endif
         cloudy = cloudShadow(world + cameraPosition, lightDir, rainStrength);
-        shadow *= cloudy;
+        shadow *= cloudy * unpackCarve(data.a);
     }
     if (mat == M_LEAF) param = exp(-behindBy * 0.62) * open * open * cloudy * (away ? 0.4 : 1.0);                 // 树叶没有光泽，这一格拿来记光还剩多少
     Sun sun = Sun(lightDir, lightColor * glass, skyLight, bounce, lamp);
@@ -210,7 +210,7 @@ void paint() {
         vec3 r = reflect(dir, n);
         float f = min((0.04 + param * 0.30 + (0.96 - param * 0.30) * pow(saturate(1.0 + dot(dir, n)), 5.0) * 0.5) * METAL_STRENGTH, 0.95), rough = mix(0.50, 0.26, param);
         vec3 mirror = skyColorAt(colortex6, vec3(r.x, abs(r.y), r.z), sunDir) * (r.y > 0.0 ? 1.0 : 0.35) * lm.y * lm.y + torchLight(lm.x, lamp) * 0.25;
-        c = mix(c, mirror * mix(vec3(1.0), albedo * 2.2, 0.6), f * ao) + lightColor * specular(n, dir, lightDir, rough) * shadow * 0.35 * METAL_STRENGTH * param * mix(vec3(1.0), albedo * 2.0, 0.5);
+        c = mix(c, mirror * mix(vec3(1.0), albedo * 2.2, 0.6), f * ao) + lightColor * specular(n, dir, lightDir, rough) * shadow * 0.64 * METAL_STRENGTH * param * param * mix(vec3(1.0), albedo * 2.0, 0.7);          // 机器外壳只是微微有光泽，太强的话深色的机器顶会被太阳晃成一片白
     }
 #endif
     if (wetness > 0.01 && n.y > 0.7 && lm.y > 0.85 && !leafy && !hand && mat != M_LAVA && mat != M_GLOW) {                       // 下雨时地面积水反光

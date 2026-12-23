@@ -137,6 +137,8 @@ const float shadowDistance = 112.0;     // [64.0 80.0 96.0 112.0 128.0 160.0 192
 
 // ---------- 方块质感 ----------
 #define RELIEF 0.6                      // [0.0 0.3 0.45 0.6 0.8 1.0 1.5 2.0] 贴图凹凸
+#define CARVE 1.0                       // [0.0 0.5 1.0 1.5 2.0] 立体贴图
+//#define PBR_PACK                      // 使用 PBR 材质包
 #define METAL_SHINE                     // 金属光泽
 #define METAL_STRENGTH 1.0              // [0.25 0.5 1.0 1.5 2.0 3.0] 金属光泽强度
 #define WET_SURFACES 1.0                // [0.0 0.5 1.0 1.5 2.0] 雨天湿地面
@@ -209,6 +211,8 @@ const float shadowDistance = 112.0;     // [64.0 80.0 96.0 112.0 128.0 160.0 192
 #ifdef WAVING_PLANTS
 #endif
 #ifdef WAVING_LEAVES
+#endif
+#ifdef PBR_PACK
 #endif
 #ifdef METAL_SHINE
 #endif

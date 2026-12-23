@@ -11,7 +11,7 @@ A shader pack written from scratch for [GT New Horizons](https://www.gtnewhorizo
 
 [Looks](#what-it-looks-like) | [Install](#install) | [Effects on your game](#what-it-changes-in-your-game) | [Settings](#settings) | [GTNH Lumen Fix](#gtnh-lumen-fix) | [Distant Horizons](#distant-horizons) | [Troubleshooting](#troubleshooting) | [Building](#building)
 
-> **0.1 is an early release.** See [Testing](docs/testing.md) for frame rates and for what has and has not been checked.
+> **0.2 is an early release.** See [Testing](docs/testing.md) for frame rates and for what has and has not been checked.
 >
 > **The code and documentation were written by AI (Claude Opus 5.6).** A person decided what it should do and whether the result was good enough.
 >
@@ -27,6 +27,13 @@ The same spots, with shaders off on the left and on on the right. The right side
 | ![Village, shaders off](docs/images/compare/village-off.jpg) | ![Village, shaders on](docs/images/compare/village-on.jpg) |
 | ![Sunset, shaders off](docs/images/compare/sunset-off.jpg) | ![Sunset, shaders on](docs/images/compare/sunset-on.jpg) |
 
+Brick walls, planks, and GregTech casings and grilles have real depth:
+
+| 3D textures off | Default |
+|---|---|
+| ![Brick wall, 3D textures off](docs/images/compare/carve-off.jpg) | ![Brick wall, default](docs/images/compare/carve-on.jpg) |
+| ![Planks and casings, 3D textures off](docs/images/compare/casing-off.jpg) | ![Planks and casings, default](docs/images/compare/casing-on.jpg) |
+
 Other worlds:
 
 | Enceladus, with Saturn in the sky | Night on Titan |
@@ -39,10 +46,11 @@ Other worlds:
 - **Light:** light shafts are worked out from what actually blocks the sun, so light falls through leaves, windows and gaps in the clouds. Sunlight picks up the colour of stained glass.
 - **Lamps:** each lamp's colour comes from its own texture, modded lamps included.
 - **Water and rain:** reflections, refraction and caustics. The ground gets wet and puddles form when it rains.
+- **3D textures:** gaps between bricks and planks, and the seams and grilles of machines, are really recessed. They have depth when seen from the side and cast shadows in low sunlight. This is worked out for every block, with no resource pack needed; PBR resource packs work too.
 - **GTNH blocks:** 1,418 of 4,293 are sorted into material classes (plants, leaves, lamps, molten metals, machine casings, ores, metal blocks and so on). The rest are drawn as ordinary blocks, and the ones that give off light still glow.
 - **GTNH items and machines:** the ones with their own effects, such as Universium and the Eye of Harmony, show the right colours (needs GTNH Lumen Fix).
 - **Dimensions:** the Overworld, Nether, End and Twilight Forest each have their own sky and lighting. Forty planets, moons and asteroid belts were checked one by one: Saturn in the sky, the thick fog on Venus and the dim days on Pluto all follow what the mods intend.
-- **Settings:** 145 of them, plus ten one-click looks. Each dimension can also be tuned on its own. Setting names are in English; the longer explanations are only in Chinese for now.
+- **Settings:** 147 of them, plus ten one-click looks. Each dimension can also be tuned on its own. Setting names are in English; the longer explanations are only in Chinese for now.
 
 ## Install
 
@@ -57,14 +65,14 @@ Other worlds:
 
    | File | Put it in |
    |---|---|
-   | `GTNH-Lumen-Shaders-0.1.zip`, the shader pack | `.minecraft/shaderpacks` |
-   | `gtnh-lumen-fix-0.1.jar`, the GTNH Lumen Fix mod | `.minecraft/mods` |
+   | `GTNH-Lumen-Shaders-0.2.zip`, the shader pack | `.minecraft/shaderpacks` |
+   | `gtnh-lumen-fix-0.2.jar`, the GTNH Lumen Fix mod | `.minecraft/mods` |
 
    Keep the zip's name starting with `GTNH-Lumen`. GTNH Lumen Fix recognises the pack by it, and the speed-up is lost under any other name.
 
    Can't find the folders? In the game, go to Esc, Options, Video Settings, Shader Packs and click Open Shader Pack Folder. That opens `shaderpacks`; `mods` is right next to it.
 2. Restart the game so that the mod loads.
-3. Enter a world, go to Esc, Options, Video Settings, Shader Packs, select `GTNH-Lumen-Shaders-0.1.zip` and click Apply. After a few seconds the clouds turn three-dimensional, and you are done.
+3. Enter a world, go to Esc, Options, Video Settings, Shader Packs, select `GTNH-Lumen-Shaders-0.2.zip` and click Apply. After a few seconds the clouds turn three-dimensional, and you are done.
 
 The shader pack works on its own, but without GTNH Lumen Fix frame rates are 30 to 40% lower and some items and machines look wrong, so we recommend both.
 
@@ -72,7 +80,7 @@ To switch the shaders on and off quickly, go to Options, Controls, Iris Keybinds
 
 **Updating:** delete the old jar before adding the new one, because the game will not start with both. Your settings are stored in `shaderpacks`, in a `.txt` file named after the zip. Rename it to match the new zip and your settings carry over.
 
-**Moving to a new modpack version:** copy the `shaderpacks` folder and `gtnh-lumen-fix-0.1.jar` over.
+**Moving to a new modpack version:** copy the `shaderpacks` folder and `gtnh-lumen-fix-0.2.jar` over.
 
 **Uninstalling:** delete both files.
 
@@ -80,7 +88,7 @@ To switch the shaders on and off quickly, go to Options, Controls, Iris Keybinds
 
 | Area | Effect |
 |---|---|
-| Frame rate | Lower. If you get several hundred fps without shaders, expect about 40% of that on the default profile and about 35% on Extreme; weaker cards lose more. **Install GTNH Lumen Fix as well**: without it you lose a further 30% on the default profile and 40% on Extreme. See the [measured frame rates](docs/testing.md) |
+| Frame rate | Lower. If you get several hundred fps without shaders, expect 35 to 40% of that on the default profile and a little over 30% on Extreme; weaker cards lose more. A factory packed with machines is limited by the processor: about 100 fps even without shaders, and 20 to 30% less with them. **Install GTNH Lumen Fix as well**: without it you lose a further 30% on the default profile and 40% on Extreme. See the [measured frame rates](docs/testing.md) |
 | Memory | At 1440p, about 0.5 GB more video memory on the default profile and 0.9 GB on Extreme. System memory barely changes, so there is no need to give the game more |
 | Heat and fan noise | With no frame rate limit the graphics card runs at full load. If it gets too hot or loud, cap the frame rate at 60 in Video Settings; in our test the card was then about a quarter busy |
 | Nights and caves | **Easier to see in.** Darkerer, which comes with the modpack, makes every unlit place pitch black. With the shaders on, moonlight shows the ground at night and caves show faint outlines. To keep the original difficulty, set Darkest cave light to 0 and Night brightness to its lowest value |
@@ -101,7 +109,18 @@ Click Shader Pack Settings on the same screen. You don't need to go through ever
 
 ![The ten looks](docs/images/looks.en.jpg)
 
-**3. Combine a few options for a specific mood:**
+**3. Combine a few options for a specific mood.** Settings are only half of a good screenshot; time of day and framing matter just as much. This is the same lake, with one change per step:
+
+![Building up a good screenshot step by step](docs/images/steps.jpg)
+
+1. Noon, Extreme profile, nothing else changed.
+2. Only the time: just after sunrise. Dusk works too. Low sunlight is where shaders look best.
+3. Some fog and light: Ground fog 100%, Ground fog time All day, Light shaft strength 200%.
+4. Colour. Look: Film.
+5. Framing: get lower, and reduce the FOV in the game's Video Settings so the subject fills the picture.
+6. Lens effects last. Depth of field: Blur distance only. Sun starburst: 100%. Letterbox: 2.35:1.
+
+Some other moods:
 
 | For | Set |
 |---|---|
@@ -127,10 +146,12 @@ A shader pack decides how things are drawn, but it cannot change game code. Some
 | Fixes | Helps other shader packs too? |
 |---|---|
 | Time wasted on redrawing the shadow map every frame and on switching between buffers. The fix makes the default profile 40% faster and Extreme 70% faster | GTNH-Lumen only |
+| Starting the game with shaders already on made places with many leaves and plants slower for the whole session, even after turning shaders off. The fix makes them about 15% faster | GTNH-Lumen only |
 | Items and machines with their own effects (Universium, the Eye of Harmony, antimatter and so on) losing them or showing the wrong colours | Yes |
 | Bose-Einstein Condensate Cells and similar items turning into a white blob | Yes |
 | A grey grid over the screen underwater | Yes, if the pack asks for the overlay to be off |
 | Rings and beams of large machines such as the Forge of the Gods turning into flat grey or black | GTNH-Lumen only |
+| A crash when holding an item that was never registered. Only one is known, and it cannot be obtained in normal play | Yes |
 | A crash with Distant Horizons when a Lapis Lamp from Random Things is nearby | Not related to shaders; always active |
 
 It never goes online, reads or writes no files, and does not touch your saves. If a fix does not match your version of Angelica, that fix alone turns itself off. To see which ones are active, search `logs/fml-client-latest.log` for `GTNH Lumen Fix`. The messages are in Chinese; 已启用 means enabled.
@@ -157,9 +178,10 @@ To see about two thousand blocks away, you can add Distant Horizons. Install the
 |---|---|
 | The game does not start and reports a duplicate mod | There are two versions of GTNH Lumen Fix in `mods`. Delete the old one |
 | Unusually low frame rates | Turn off Windows energy saver. If you stream with Sunshine or Apollo, turn off "Present OpenGL/Vulkan on top of DXGI"; it cost nearly half the frame rate in our test |
-| Still too slow | Check that GTNH Lumen Fix is installed, then turn off Depth of field. If that is not enough, turn off Anti-aliasing and Sun and moon shadows; together they give over 30% more. Changing the quality profile helps little: Extreme is about 10% slower than the default, and Fast runs at about the same speed |
+| Still too slow | Check that GTNH Lumen Fix is installed, then turn off Depth of field. If that is not enough, turn off Anti-aliasing and Sun and moon shadows; together they give over 30% more. Changing the quality profile helps little: Extreme is about 10% slower than the default, and Fast is only about 5% faster |
 | Too bright or too dark | Change Exposure. If only nights or mines are too dark, change Night brightness and Darkest cave light |
 | The picture is a little soft | Raise Sharpen |
+| Using a PBR resource pack | Enable the pack under Options, Resource Packs, then turn on Use PBR resource pack on the Materials page. Blocks the pack does not cover are still worked out automatically. It takes a lot of extra video memory, so leave it off if you have no such pack |
 | GTNH-Lumen is not in the list | The zip has to sit directly in `shaderpacks`. Open the Shader Packs screen again after adding it |
 | An item or machine looks wrong | Check that GTNH Lumen Fix is installed. If it is, please open an issue |
 | Stuck while loading the shaders | Restart the game. If you edited the shader files, there is probably a mistake in them: Angelica does not report code it cannot parse, it just hangs. Run `parse.py` (see below) first |
@@ -170,6 +192,7 @@ To see about two thousand blocks away, you can add Distant Horizons. Install the
 
 - AMD and Intel graphics and playing on a server are untested.
 - On Fast and Balanced, other creatures cast no long shadows. Use Beauty or Extreme, or turn on Creature shadows.
+- PBR support was tested with a small home-made pack only, not with published ones.
 - Only the Overworld has volumetric clouds. A few planets have blocky vanilla clouds, which are hidden while the shaders are on.
 - Blocks added by later modpack updates are drawn as ordinary blocks. They display fine but have no special material.
 

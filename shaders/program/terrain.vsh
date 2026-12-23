@@ -4,8 +4,8 @@
 #ifdef COLORED_LIGHT
 #include "/lib/voxel.glsl"
 layout(r32ui) uniform writeonly uimage3D voxel_img;
-uniform sampler2D gtexture;
 #endif
+uniform sampler2D gtexture;
 
 attribute vec4 mc_Entity;
 attribute vec2 mc_midTexCoord;
@@ -16,6 +16,8 @@ out vec3 tint;
 flat out vec2 surface;              // 打包好的法线、材质
 flat out vec4 sprite;               // 贴图在图集里的中心、半宽
 out vec3 place;
+flat out vec4 light;                // 太阳或月亮的方向，立体贴图算凹处的影子用；最后一个数是贴图缩小了几级
+uniform vec3 shadowLightPosition;
 
 void main() {
     uv = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;
@@ -63,6 +65,7 @@ void main() {
     sprite = vec4(mc_midTexCoord, abs(uv - mc_midTexCoord));
     if (mat != M_BLOCK && mat != M_METAL) sprite.z = 0.0;                         // 只有普通方块和金属做凹凸
     place = world;
+    light = vec4(normalize(mat3(gbufferModelViewInverse) * shadowLightPosition), float(textureQueryLevels(gtexture) - 1));
     surface.x = pack2(octEncode(n));
     surface.y = surfaceTag(surface.x, mat, param);
     gl_Position = gl_ProjectionMatrix * (view + vec4(mat3(gbufferModelView) * move, 0.0));

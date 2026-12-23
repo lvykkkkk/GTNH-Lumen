@@ -4,7 +4,7 @@
 
 [Back to the README](../README.md)
 
-Results for version 0.1: RTX 3060 (laptop), 2560×1440, render distance 10, GTNH 2.9.3 in single player. Your frame rates will differ, but the gaps between the columns should be a useful guide.
+Results for version 0.2: RTX 3060 (laptop), 2560×1440, render distance 10, GTNH 2.9.3 in single player. Your frame rates will differ, but the gaps between the columns should be a useful guide.
 
 ## Compared with shaders off
 
@@ -12,21 +12,51 @@ The same four places, averages while turning the camera:
 
 | Place | Shaders off | Fast | Balanced (default) | Beauty | Extreme |
 |---|---|---|---|---|---|
-| Village | 632 | 266 | 264 | 251 | 241 |
-| Base, day | 737 | 293 | 288 | 273 | 254 |
-| Flower field | 718 | 274 | 272 | 256 | 244 |
-| Lake | 631 | 252 | 249 | 234 | 219 |
+| Village | 617 | 269 | 256 | 244 | 227 |
+| Base, day | 790 | 294 | 268 | 262 | 247 |
+| Flower field | 704 | 274 | 261 | 250 | 234 |
+| Lake | 683 | 259 | 249 | 234 | 224 |
 
-Fast and Balanced run at nearly the same speed. Fast only uses a little less video memory.
+Fast is only about 5% faster than Balanced, because it leaves out the 3D textures. It also uses a little less video memory.
 
 ## With and without GTNH Lumen Fix
 
 | Place | Balanced, with | Balanced, without | Extreme, with | Extreme, without |
 |---|---|---|---|---|
-| Village | 264 | 180 | 241 | 138 |
-| Base, day | 288 | 216 | 254 | 166 |
-| Flower field | 272 | 195 | 244 | 147 |
-| Lake | 249 | 174 | 219 | 114 |
+| Village | 256 | 180 | 227 | 138 |
+| Base, day | 268 | 216 | 247 | 166 |
+| Flower field | 261 | 195 | 234 | 147 |
+| Lake | 249 | 174 | 224 | 114 |
+
+The two "without" columns were measured with 0.1, before 3D textures were added, so the real gap is a little larger.
+
+## A factory full of machines
+
+890 machines from GregTech, AE2 and 113 other mods, filled with items and liquids, with the GregTech machines running:
+
+| Place | Shaders off | Fast | Balanced (default) | Extreme |
+|---|---|---|---|---|
+| Looking over the whole hall, all 890 in view | 108 | 85 | 78 | 75 |
+| Only the rows of GregTech machines | 676 | not measured | 207 | 190 |
+
+GregTech machines are cheap to draw. The cost comes from animated blocks, which the processor draws one at a time, with or without shaders.
+
+## Other places
+
+Extreme:
+
+| Base, night | Base, rain | Forest | Night sky | Nether |
+|---|---|---|---|---|
+| 244 | 214 | 252 | 346 | 346 |
+
+## Starting the game with shaders on
+
+In 0.1, starting the game with shaders already on made the whole session slower, even after turning them off. GTNH Lumen Fix 0.2 fixes this:
+
+| Balanced, village | fps |
+|---|---|
+| Before | 221 |
+| After | 257 |
 
 ## Which settings cost the most
 
@@ -41,20 +71,9 @@ At the lake, starting from the default settings at 242 fps:
 
 Turning off volumetric clouds, light shafts, water reflections, coloured light or caustics on their own makes no clear difference.
 
-## After a long session
+## With Distant Horizons
 
-Measured after running for a long time, with the graphics card at its hottest. Frame rates are somewhat lower than above:
-
-| Place | Extreme | Balanced |
-|---|---|---|
-| Village | 205 | 228 |
-| Base, day / rain | 225 / 208 | 262 / 225 |
-| Flower field | 219 | 240 |
-| Lake | 216 | 241 |
-| Night sky with aurora | 288 | 331 |
-| Nether / End / Twilight Forest | 311 / 310 / 222 | not measured |
-
-With Distant Horizons, using the settings recommended in the README and a normal render distance of 8:
+Measured with 0.1, using the settings recommended in the README and a normal render distance of 8:
 
 | Quality | Village | Lake | Flower field |
 |---|---|---|---|
@@ -91,12 +110,18 @@ Average brightness of the lower half of the picture, out of 255, with no lamps a
 ## What was checked
 
 - **Blocks:** 3,990 kinds, compared one by one with shaders on and off.
-- **Items in hand:** 206 of more than 11,000, plus 18 items that have their own special effects.
+- **Machines:** the 890 in the factory above, looked at while filled and running.
+- **Items in hand:** all 12,541 photographed and compared by a script; the 160 that differed most were then checked by eye.
+- **Creatures, projectiles and vehicles:** 781 kinds, every picture checked.
+- **Armour:** 160 sets, compared while worn.
+- **Particles:** 158 of 224 kinds; the rest only appear in special situations.
+- **Flicker:** bursts of frames from 15 scenes, searched for anything that blinks.
 - **Settings:** every value of every setting was compiled, and every setting was looked at in the game.
 - **Worlds:** 52 of the 55 that GTNH registers, compared by day and at midnight. They include 33 planets and moons, 3 asteroid belts, 4 gas giants (no ground, so only the sky), the Nether, End, Twilight Forest and Underdark.
 
 ## What was not checked
 
+- Guide lines and markers that about forty mods draw in the world. Only the GregTech wrench grid and the block outline were checked.
 - AMD and Intel graphics.
 - Playing on a server.
 - Space stations and personal dimensions, and three worlds that could not be entered: the Spectre World, the Spirit World and the Outer Lands.

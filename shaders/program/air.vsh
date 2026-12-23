@@ -13,7 +13,7 @@ out vec2 uv;
 out vec4 tint, fog;             // fog：雾的颜色和浓度
 out vec3 light;                 // 这里有多亮
 out vec3 place;                 // 以人为原点的位置。距离要到每个像素上再算，大块的云、长长的雨丝中间才不会错
-flat out float glow;            // 自己发光的（火苗、传送门的光点）
+flat out float glow;            // 自己发光的：1 是最亮的（火苗、传送门的光点），0.5 是差一点的（神秘时代、植物魔法的光效）
 void main() {
     uv = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;
     vec2 lm = saturate(((gl_TextureMatrix[1] * gl_MultiTexCoord1).xy - 0.03125) * 1.0667);
@@ -42,7 +42,10 @@ void main() {
     }
 #endif
     light = lightColor * shadow * 0.55 + mix(bounce, skyLight, 0.75) * open * open + torchLight(lm.x, plainLamp()) + caveLight();
-    glow = lm.x > 0.985 ? 1.0 : 0.0;
+    // 真的被照亮的，亮度一定是整数级（0 到 15）。模组写死成 220、200 这种，换算过来是 13.75、12.5 级，也是自己发光的；
+    // 不分出来的话会被当成火把照亮，白的、青的魔法光效全染成米黄色
+    float level = lm.x * 15.0;
+    glow = lm.x > 0.985 ? 1.0 : lm.x > 0.7 && abs(level - floor(level + 0.5)) > 0.06 ? 0.5 : 0.0;
 #endif
     fog = vec4(0.0);
     if (isEyeInWater == 0) fog = fogAt(skyBase(colortex6, dir, sunDir), dist, dir, outside, lm.y, rainStrength, lightDir, lightColor, skyLight);

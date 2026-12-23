@@ -19,7 +19,7 @@ from pathlib import Path
 
 import options
 
-VERSION = "0.1"
+VERSION = "0.2"
 HOME = Path(__file__).resolve().parent.parent
 ROOT, MOD, DIST = HOME / "shaders", HOME / "mod", HOME / "dist"
 GLSL = "#version 430 compatibility"

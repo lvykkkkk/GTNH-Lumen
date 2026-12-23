@@ -186,7 +186,9 @@ PAGES = [
         P("ROOT_SHADE", "1.0", "0.0 0.5 1.0 1.4", "根部变暗", "草和花的根部暗、梢头亮，草地才有层次", "Darker roots"),
     ]),
     ("SURFACE", "方块质感", "Materials", "金属的光泽、砖缝的凹凸、下雨时的积水", [
-        P("RELIEF", "0.6", "0.0 0.3 0.45 0.6 0.8 1.0 1.5 2.0", "贴图凹凸", "按贴图的明暗算出浮雕感，砖缝、机器面板会更立体", "Surface relief"),
+        P("RELIEF", "0.6", "0.0 0.3 0.45 0.6 0.8 1.0 1.5 2.0", "贴图凹凸", "只改明暗，没有厚度，更省。开着“立体贴图”时，它只管那些很小的部件", "Surface relief"),
+        P("CARVE", "1.0", "0.0 0.5 1.0 1.5 2.0", "立体贴图", "砖缝、木板缝、机器接缝真的陷下去，侧着看有厚度，太阳斜照时还有影子。只算近处的方块", "3D textures"),
+        B("PBR_PACK", False, "使用 PBR 材质包", "先装上带 PBR 的材质包再打开，用包里画好的凹凸和反光；包里没有的方块还是自动推算。没装就别开，会白占显存", "Use PBR resource pack"),
         B("METAL_SHINE", True, "金属光泽", "机器外壳、金属块会反射天空和阳光", "Metal shine"),
         P("METAL_STRENGTH", "1.0", "0.25 0.5 1.0 1.5 2.0 3.0", "金属光泽强度", "越大越像抛光的金属，越小越像磨砂", "Metal shine strength"),
         P("WET_SURFACES", "1.0", "0.0 0.5 1.0 1.5 2.0", "雨天湿地面", "下雨时地面变深、反光", "Wet ground"),
@@ -230,10 +232,10 @@ PAGES = [
 ]
 
 PROFILES = {
-    "FAST": ("流畅", "Fast", "!CREATURE_SHADOWS !MACHINE_SHADOWS shadowMapResolution=1536 shadowDistance=80.0 SHADOW_SAMPLES=3 AO_SAMPLES=4 CLOUD_STEPS=8 SHAFT_STEPS=4 REFLECTION_STEPS=8 LIGHT_SHAFTS WATER_REFLECTIONS CLOUDS TAA BLOOM"),
-    "BALANCED": ("均衡", "Balanced", "!CREATURE_SHADOWS !MACHINE_SHADOWS shadowMapResolution=2048 shadowDistance=112.0 SHADOW_SAMPLES=4 AO_SAMPLES=5 CLOUD_STEPS=12 SHAFT_STEPS=5 REFLECTION_STEPS=10 LIGHT_SHAFTS WATER_REFLECTIONS CLOUDS TAA BLOOM"),
-    "BEAUTY": ("精美", "Beauty", "CREATURE_SHADOWS !MACHINE_SHADOWS shadowMapResolution=3072 shadowDistance=128.0 SHADOW_SAMPLES=6 AO_SAMPLES=8 CLOUD_STEPS=16 SHAFT_STEPS=8 REFLECTION_STEPS=14 LIGHT_SHAFTS WATER_REFLECTIONS CLOUDS TAA BLOOM"),
-    "EXTREME": ("极致", "Extreme", "CREATURE_SHADOWS MACHINE_SHADOWS shadowMapResolution=4096 shadowDistance=160.0 SHADOW_SAMPLES=8 AO_SAMPLES=12 CLOUD_STEPS=20 SHAFT_STEPS=12 REFLECTION_STEPS=20 LIGHT_SHAFTS WATER_REFLECTIONS CLOUDS TAA BLOOM"),
+    "FAST": ("流畅", "Fast", "!CREATURE_SHADOWS !MACHINE_SHADOWS shadowMapResolution=1536 shadowDistance=80.0 SHADOW_SAMPLES=3 AO_SAMPLES=4 CLOUD_STEPS=8 SHAFT_STEPS=4 REFLECTION_STEPS=8 CARVE=0.0 LIGHT_SHAFTS WATER_REFLECTIONS CLOUDS TAA BLOOM"),
+    "BALANCED": ("均衡", "Balanced", "!CREATURE_SHADOWS !MACHINE_SHADOWS shadowMapResolution=2048 shadowDistance=112.0 SHADOW_SAMPLES=4 AO_SAMPLES=5 CLOUD_STEPS=12 SHAFT_STEPS=5 REFLECTION_STEPS=10 CARVE=1.0 LIGHT_SHAFTS WATER_REFLECTIONS CLOUDS TAA BLOOM"),
+    "BEAUTY": ("精美", "Beauty", "CREATURE_SHADOWS !MACHINE_SHADOWS shadowMapResolution=3072 shadowDistance=128.0 SHADOW_SAMPLES=6 AO_SAMPLES=8 CLOUD_STEPS=16 SHAFT_STEPS=8 REFLECTION_STEPS=14 CARVE=1.0 LIGHT_SHAFTS WATER_REFLECTIONS CLOUDS TAA BLOOM"),
+    "EXTREME": ("极致", "Extreme", "CREATURE_SHADOWS MACHINE_SHADOWS shadowMapResolution=4096 shadowDistance=160.0 SHADOW_SAMPLES=8 AO_SAMPLES=12 CLOUD_STEPS=20 SHAFT_STEPS=12 REFLECTION_STEPS=20 CARVE=1.0 LIGHT_SHAFTS WATER_REFLECTIONS CLOUDS TAA BLOOM"),
 }
 NAMES = {"zh": "画质", "zh_note": "一键切换整套画质，只影响精细程度和帧数，不改风格。默认“均衡”。只改里面某一项也可以，改完会显示“自定义”", "en_note": "Switches the whole quality preset"}
 

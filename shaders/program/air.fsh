@@ -21,7 +21,10 @@ void main() {
     float a = blendFunc.x == 0 ? 1.0 : c.a;     // 没开混合的就是实心的
     vec3 albedo = toLinear(c.rgb);
     float peak = max(albedo.r, max(albedo.g, albedo.b));
-    vec3 lit = albedo * mix(light, vec3(0.5 + 6.0 * smoothstep(0.10, 0.85, peak) * peak * GLOW_STRENGTH), glow);
-    layer = blendFunc.y == 1 && blendFunc.x != 0 ? vec4(lit * (1.0 - fog.a) * a, 0.0) : vec4(mix(lit, fog.rgb, fog.a) * a, a);       // 叠加发光的只加亮，不挡后面
+    bool adds = blendFunc.y == 1 && blendFunc.x != 0;
+    vec3 shine = adds ? mix(light, vec3(luma(light)), 0.85) : light;                          // 叠加发光的，保持自己的颜色，别染上灯光的暖色
+    if (glow > 0.0) shine = vec3(0.5 + (glow > 0.75 ? 6.0 : 2.8) * smoothstep(0.10, 0.85, peak) * peak * GLOW_STRENGTH);
+    vec3 lit = albedo * shine;
+    layer = adds ? vec4(lit * (1.0 - fog.a) * a, 0.0) : vec4(mix(lit, fog.rgb, fog.a) * a, a);       // 叠加发光的只加亮，不挡后面
 #endif
 }

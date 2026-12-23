@@ -65,6 +65,9 @@ void main() {
     n = dot(n, n) > 1e-12 ? normalize(n) : vec3(0.0, 1.0, 0.0);
     if (!gl_FrontFacing && dot(n, world) > 0.0) n = -n;
     vec3 albedo = toLinear(c.rgb);
+#ifdef BLENDED
+    if (blendFunc.y == 772) c.a = pow(c.a, 1.6);                                // TNT 快爆时一闪一闪的白。原版是在显示用的亮度上加，这里加在材质上，同样的量会亮得多
+#endif
     // 叠加上去的光效、按最亮画的部分，算自己发光
     vec2 at = lm;
     float shine = 0.9;
