@@ -56,7 +56,7 @@ void main() {
     else if (id == 10040) { mat = M_METAL; param = 0.55; }
     else if (id == 10041) { mat = M_METAL; param = 0.30; }
     if (id >= 10020 && id < 10030) { mat = M_GLOW; param = id == 10021 ? 0.8 : id == 10023 ? 0.45 : 1.0; }
-#ifdef GLOWING_ORES
+#if defined GLOWING_ORES || MODE == 1
     else if (id == 10030) { mat = M_GLOW; param = 0.12 * ORE_GLOW; }
 #endif
     else if (shine > 0.05 && mat != M_LAVA && mat != M_PLANT && mat != M_LEAF) { mat = M_GLOW; param = 0.15 + 0.6 * shine; }

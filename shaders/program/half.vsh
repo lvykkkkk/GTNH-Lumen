@@ -7,8 +7,8 @@
 #include "/lib/voxel.glsl"
 #include "/lib/clouds.glsl"
 uniform sampler2D colortex6;
-flat out vec4 skyKind;               // 今天是哪种天，给云用
-flat out float skyVeil;
+flat out vec4 skyA, skyB;            // 今天是哪种天，给云用
+flat out vec2 skyC;
 #if defined COLORED_LIGHT && defined GLASS_LIGHT
 uniform usampler2D glass_at;
 #endif
@@ -30,8 +30,9 @@ void main() {
     glassTop = highestGlass(glass_at, lightColor);
 #endif
     Weather w = weatherNow();
-    skyKind = vec4(w.cover, w.kind, w.wisps, w.scales);
-    skyVeil = w.veil;
+    skyA = vec4(w.cover, w.kind, w.wisps, w.scales);
+    skyB = vec4(w.veil, w.lens, w.bags, w.waves);
+    skyC = vec2(w.storm, w.dark);
     gapHere = 1.0;
 #ifdef CLOUD_BEAMS
     gapHere = cloudGap(cameraPosition, lightDir, rainStrength);

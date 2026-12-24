@@ -27,7 +27,7 @@ uniform sampler2D depthtex0, colortex0, colortex1, colortex3, colortex4, colorte
 uniform sampler2D feather;
 uniform int heldBlockLightValue, heldBlockLightValue2, isEyeInWater, moonPhase;
 in vec2 uv;
-flat in vec3 sunDir, lightDir, lightColor, skyLight, bounce, sunShine, moonShine;
+flat in vec3 sunDir, lightDir, lightColor, skyLight, bounce, sunShine, moonShine, spread;
 flat in float outside, glassTop;
 /* RENDERTARGETS: 0 */
 layout(location = 0) out vec4 color;
@@ -50,7 +50,7 @@ vec4 sceneIn(vec3 view, vec3 r, vec3 n, float rough) {
     vec2 hit;
     float got = traceScreen(view + mat3(gbufferModelView) * n * (0.01 - 0.002 * view.z), mat3(gbufferModelView) * r, noise, vec3(0.0), -1.0, hit);
     if (got <= 0.0) return vec4(0.0);
-    vec3 spot = worldFromView(viewFromScreen(vec3(hit - jitter() * 0.5, textureLod(depthtex0, hit, 0.0).r))) + cameraPosition - previousCameraPosition;
+    vec3 spot = worldFromView(viewFromScreen(vec3(hit - jitter() * 0.5, textureLod(depthtex0, hit, 0.0).r))) + (cameraPosition - previousCameraPosition);
     vec4 q = gbufferPreviousProjection * (gbufferPreviousModelView * vec4(spot, 1.0));
     vec2 was = q.xy / max(q.w, 1e-3) * 0.5 + 0.5;
     if (q.w < 1e-3 || abs(was.x - 0.5) > 0.5 || abs(was.y - 0.5) > 0.5) return vec4(0.0);                     // 上一帧还没在画面里
@@ -110,10 +110,16 @@ vec3 skyPicture(vec3 dir, vec3 drawn, float open) {
 #endif
 }
 
+#ifdef CLOUDS
+#include "/lib/cloudmix.glsl"
+#endif
 vec3 skyBehind(vec3 dir, ivec2 px) {
     vec3 drawn = texelFetch(colortex0, px, 0).rgb;
 #ifdef SKY_LAYER
     vec4 cloud = textureLod(colortex3, uv, 0.0);
+#ifdef CLOUDS
+    if (aboveClouds()) cloud = cloudAt(colortex3, colortex4, colortex10, true, 0.0);
+#endif
     vec3 sky = skyPicture(dir, drawn, cloud.a) * cloud.a + cloud.rgb;
 #else
     vec3 sky = skyPicture(dir, drawn, 1.0);
@@ -163,7 +169,7 @@ void paint() {
         vec3 dir = normalize(worldFromView(viewFromScreen(vec3(at, 1.0))) - eyeOffset);
         color = vec4(skyBehind(dir, px), 1.0);
 #if !defined NETHER && !defined END && !defined OTHER
-        if (GROUND_FOG > 0.0 && dir.y > -0.2) {                                                    // 薄雾也要遮住贴着地平线的天空
+        if (MIST > 0.0 && dir.y > -0.2) {                                                    // 薄雾也要遮住贴着地平线的天空
             float d = min(SIGHT * 2.0, max(GROUND_FOG_TOP + 12.0 - cameraPosition.y, 2.0) / max(dir.y, 0.004));
             color.rgb = mix(color.rgb, mistColor(dir, lightDir, lightColor, skyLight), mist(d, dir) * outside);
         }
@@ -239,7 +245,7 @@ void paint() {
         shadow *= cloudy * unpackCarve(data.a);
     }
     if (mat == M_LEAF) param = exp(-behindBy * 0.62) * open * open * cloudy * (away ? 0.4 : 1.0);                 // 树叶没有光泽，这一格拿来记光还剩多少
-    Sun sun = Sun(lightDir, lightColor * glass, skyLight, bounce, lamp);
+    Sun sun = Sun(lightDir, lightColor * glass, skyLight + spread, bounce, lamp);
     vec3 c = lightSurface(albedo, n, lm, mat, param, shadow, ao, dir, sun);
 
 #ifdef METAL_SHINE
@@ -289,7 +295,7 @@ void paint() {
         if (!away) fog.a = max(fog.a, bareRim(world, px));
         c = veil(c, fog);
 #if !defined NETHER && !defined END
-        if (CAVE_FOG > 0.0) c *= mix(exp(-dist * 0.022 * CAVE_FOG), 1.0, max(outside, lm.y));
+        if (DEEP_FOG > 0.0) c *= mix(exp(-dist * 0.022 * DEEP_FOG), 1.0, max(outside, lm.y));
 #endif
     }
     color = vec4(c, 1.0);

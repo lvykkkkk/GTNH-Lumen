@@ -2,6 +2,7 @@
 #include "/lib/common.glsl"
 #include "/lib/atmosphere.glsl"
 #include "/lib/sky.glsl"
+#include "/lib/clouds.glsl"
 in vec2 uv;
 flat in vec3 sunDir;
 uniform vec3 fogColor, skyColor;
@@ -40,7 +41,7 @@ void main() {
     color = toLinear(mix(max(skyColor, 0.0), max(fogColor, 0.0), 1.0 - exp(-0.20 / max(y, 1e-3))));            // 原版是直接混屏幕上的颜色，不换算成亮度
     float seen = luma(color);
     color = max(mix(vec3(seen), color, mix(1.12, 0.90, smoothstep(0.0, 0.25, seen))), 0.0) * (1.25 + 0.9 * exp(-seen * 14.0));             // 亮的颜色在画面里会显得更艳，先收一点；暗的会压得更暗、更灰，先提一点
-    if (gl_FragCoord.x > 95.0) color = vec3(sunLevel(sunDir.y));                          // 这种世界的天空四面一样，最右边一列空着，借来放太阳有多亮
+    if (gl_FragCoord.x > 95.0) { color = vec3(sunLevel(sunDir.y)); return; }                          // 这种世界的天空四面一样，最右边一列空着，借来放太阳有多亮
 #else
     vec3 day = scatter(dir, sunDir, 16) * SUN_POWER * 5.4;
     float low = smoothstep(0.32, 0.02, sunDir.y) * smoothstep(-0.14, -0.02, sunDir.y) * DUSK;                // 太阳贴着地平线的时候
@@ -51,8 +52,15 @@ void main() {
     float dusk = smoothstep(0.06, -0.05, sunDir.y) * smoothstep(-0.30, -0.06, sunDir.y) * DUSK;               // 太阳刚落下去那一阵
     day = day * (1.0 + 1.3 * dusk) + vec3(0.024, 0.028, 0.062) * dusk * (0.45 + 0.55 * y);
     vec3 night = scatter(dir, -sunDir, 8) * MOON_POWER * 5.0 * smoothstep(-0.12, 0.10, -sunDir.y);
-    color = max(day, vec3(0.0)) + night + vec3(0.0100, 0.0140, 0.0310) * (0.7 + 0.5 * (1.0 - y)) * NIGHT_BRIGHTNESS;
+    color = max(day, vec3(0.0)) + night + vec3(0.0100, 0.0140, 0.0310) * (0.7 + 0.5 * (1.0 - y)) * NIGHT_POWER;
 #endif
-    float grey = luma(color);
-    color = mix(color, vec3(0.86, 0.95, 1.08) * grey * mix(0.40, 0.80, smoothstep(0.0, 0.6, y)), rainStrength * 0.92);                       // 阴天的地平线也是灰的，不能亮成一条
+    float grey = luma(color), grim = rainStrength * 0.92;
+#ifdef CLOUDS
+    grim = max(grim, gloomy(weatherNow()) * mix(0.86, 0.30, smoothstep(0.30, 0.05, sunDir.y) * smoothstep(-0.20, -0.05, sunDir.y)));                              // 整个天都是厚云：远处的雾也得是灰的，不然远处的树淡成亮蓝色，和背后的云对不上
+#endif
+    float dim = mix(0.40, 0.80, smoothstep(0.0, 0.6, y));                                 // 阴天的地平线也是灰的，不能亮成一条
+#if !defined NETHER && !defined END && !defined OTHER
+    dim = mix(dim, 1.10, smoothstep(0.02, -0.12, sunDir.y));                              // 夜里只变灰，不再压暗，不然伸手不见五指
+#endif
+    color = mix(color, vec3(0.86, 0.95, 1.08) * grey * dim, grim);
 }

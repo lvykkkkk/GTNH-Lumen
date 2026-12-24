@@ -14,23 +14,23 @@ The same four places, averages while turning the camera:
 
 | Place | Shaders off | Fast | Balanced (default) | Beauty | Extreme | Ultimate |
 |---|---|---|---|---|---|---|
-| Village | 570 | 231 | 211 | 203 | 190 | 98 |
-| Base, day | 719 | 249 | 225 | 213 | 200 | 99 |
-| Flower field | 607 | 234 | 215 | 207 | 195 | 102 |
-| Lake | 585 | 221 | 204 | 194 | 186 | 102 |
+| Village | 651 | 265 | 244 | 228 | 211 | 101 |
+| Base, day | 779 | 283 | 257 | 241 | 226 | 101 |
+| Flower field | 767 | 266 | 240 | 236 | 214 | 100 |
+| Lake | 588 | 248 | 230 | 216 | 204 | 100 |
 
-With the PBR pack installed, Extreme stays within 4% of these numbers and uses about 0.6 GB more video memory.
+With the PBR pack installed, Extreme stays within 5% of these numbers and uses about 0.6 GB more video memory.
 
-**Compared with 0.2.** The graphics card was held to about 100 watts while this table was measured. Even the "shaders off" column is lower than in the sections below, so do not compare the two. 0.2 was measured again on the same evening:
+**Compared with 0.2,** measured again in the same session:
 
 | Place | 0.2 Balanced | 0.3 Balanced | 0.2 Extreme | 0.3 Extreme |
 |---|---|---|---|---|
-| Village | 220 | 211 | 202 | 190 |
-| Base, day | 239 | 225 | 218 | 200 |
-| Flower field | 219 | 215 | 201 | 195 |
-| Lake | 215 | 204 | 192 | 186 |
+| Village | 263 | 244 | 232 | 211 |
+| Base, day | 284 | 257 | 256 | 226 |
+| Flower field | 262 | 240 | 243 | 214 |
+| Lake | 253 | 230 | 226 | 204 |
 
-0.3 is 2 to 8% slower. That pays for the new clouds and for 3D textures that reach further.
+0.3 is 7 to 12% slower. That pays for the new clouds and for 3D textures that reach further. While thunderstorms or lenticular clouds are in the sky, it can lose about 5% more. A laptop card that runs hot lowers its own power, and then all of these numbers drop by about 10%.
 
 ## With and without GTNH Lumen Fix
 
@@ -130,7 +130,7 @@ Flicker and settings were checked with 0.3, the rest with the two earlier versio
 - **Creatures, projectiles and vehicles:** 781 kinds, every picture checked.
 - **Armour:** 160 sets, compared while worn.
 - **Particles:** 158 of 224 kinds; the rest only appear in special situations.
-- **Flicker:** bursts of frames from 16 scenes, searched for anything that blinks.
+- **Flicker:** bursts of frames from 25 scenes, searched for anything that blinks.
 - **Settings:** every value of every setting was compiled, and every setting was looked at in the game.
 - **Worlds:** 52 of the 55 that GTNH registers, compared by day and at midnight. They include 33 planets and moons, 3 asteroid belts, 4 gas giants (no ground, so only the sky), the Nether, End, Twilight Forest and Underdark.
 

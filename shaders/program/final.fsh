@@ -118,14 +118,14 @@ void main() {
     }
 #ifdef BLOOM
     vec3 glow = textureLod(colortex5, uv, 0.0).rgb;
-    const float SOFT = BLOOM_STRENGTH * LOOK_BLOOM;
+    const float SOFT = BLOOM_STRENGTH * LOOK_BLOOM * MODE_BLOOM;
     c = mix(c, glow, min(0.05 * SOFT * smoothstep(0.35, 2.2, luma(glow)), 0.6)) + glow * glow / (glow + 0.9) * 0.16 * SOFT;      // 四周不够亮就不混，暗的颜色才不会蒙上一层灰
 #endif
     if ((SUN_STAR > 0.0 || LENS_FLARE > 0.0) && sunSpot.z > 0.002) c += sunLens(uv) * 5.0;
     c *= expose;
     if (TEMPERATURE != 0.0 || TINT != 0.0) c *= vec3(1.0 + 0.17 * TEMPERATURE + 0.07 * TINT, 1.0 + 0.02 * TEMPERATURE - 0.09 * TINT, 1.0 - 0.22 * TEMPERATURE + 0.07 * TINT);
     vec2 v = uv - 0.5;
-    c *= max(1.0 - dot(v, v) * 0.55 * VIGNETTE, 0.0);
+    c *= max(1.0 - dot(v, v) * 0.55 * VIGNETTE * MODE_CORNER, 0.0);
     c = tone(c);
 
     // 到这里已经是屏幕上的颜色了，下面都是调味
@@ -137,7 +137,7 @@ void main() {
     c = saturate(c);
     c = mix(c, c * c * (3.0 - 2.0 * c), 0.26);                                                 // 稍微拉开明暗
     c = pow(saturate(c), vec3(1.0 / 2.2));
-    const float K = CONTRAST * LOOK_CONTRAST, LIFT = SHADOW_LIFT + LOOK_LIFT;
+    const float K = CONTRAST * LOOK_CONTRAST, LIFT = SHADOW_LIFT + LOOK_LIFT + MODE_LIFT;
     if (K != 1.0) c = saturate((c - 0.43) * K + 0.43);
     if (MIDTONE != 1.0) c = pow(c, vec3(1.0 / MIDTONE));
     if (LIFT != 0.0) { vec3 d = 1.0 - c; c = saturate(c + LIFT * 1.15 * c * d * d * d * d + max(LIFT, 0.0) * 0.012); }

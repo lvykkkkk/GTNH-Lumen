@@ -58,8 +58,9 @@ WORLD = {
     "gbuffers_water": ("water", "water", ""),
     "dh_terrain": ("distant", "distant", ""),                 # Distant Horizons 的远景，没装它就不会用到
     "dh_water": ("distant", "distant", "WATER"),
-    "deferred": ("half", "half", ""),
-    "deferred1": ("light", "light", ""),
+    "deferred": ("giant", "giant", ""),
+    "deferred1": ("half", "half", ""),
+    "deferred2": ("light", "light", ""),
     "composite": ("water2", "water2", ""),
     "composite1": ("quad", "taa", ""),
     "composite2": ("quad", "bloom1", ""),
@@ -157,8 +158,13 @@ def mod(game, jdk):
     with tempfile.TemporaryDirectory() as tmp:
         stubs, out = Path(tmp) / "stubs", Path(tmp) / "out"
         java(compiler, stubs, (MOD / "stubs").rglob("*.java"))              # 游戏本体只用到几个字段，拿存根代替，不打进包里
-        java(compiler, out, (MOD / "src").rglob("*.java"), [*classpath, stubs])
+        java(compiler, out, (MOD / "src").rglob("*.java"), [stubs, *classpath])
         files = {f.relative_to(out).as_posix(): f.read_bytes() for f in out.rglob("*.class")}
+    pictures = {f"assets/gtnhlumenfix/presets/{f.name}": f.read_bytes() for f in (MOD / "assets/presets").glob("*.jpg")}
+    table = options.table()
+    if missing := [n for n in re.findall(r"\w+\.jpg", table) if f"assets/gtnhlumenfix/presets/{n}" not in pictures]:
+        sys.exit(f"mod/assets/presets 里缺图：{' '.join(missing)}")
+    files |= {**pictures, "assets/gtnhlumenfix/presets/presets.tsv": table.encode("utf-8"), **{f"assets/gtnhlumenfix/lang/{f.name}": f.read_bytes() for f in (MOD / "assets/lang").glob("*.lang")}}
     files |= {f.name: f.read_bytes() for f in (MOD / "src/mcmod.info", MOD / "src/mixins.lumenfix.late.json", HOME / "LICENSE")}
     bundle(DIST / f"gtnh-lumen-fix-{VERSION}.jar", {**files, "META-INF/MANIFEST.MF": b"Manifest-Version: 1.0\r\n\r\n"})
 

@@ -93,6 +93,38 @@ def puffs(size=96):
     (ROOT / "tex/clouds.bin.mcmeta").write_text('{"texture": {"blur": true, "clamp": false}}\n', "utf-8", newline="\n")
 
 
+def undersides(size=512):
+    """厚云的底面。红：乳状云，一个个往下鼓的圆包，1 是最低的地方，0 是包和包之间的缝；绿：波状云，像从水底往上看海面，1 是往下伸的棱。四边能接上。"""
+    y, x = np.mgrid[0:size, 0:size].astype(np.float32) / size
+    ease = lambda t: t * t * (3 - 2 * t)
+
+    def wave(k, seed):
+        """平滑的随机起伏，大约 -1 到 1。"""
+        return smooth(size, k, seed).astype(np.float32) * 2 - 1
+
+    def bags(cells, seed, squash=1.0):
+        """大小不一的圆包挤在一起：每个点管一片，离哪个点最“近”就归谁，中间最低。"""
+        rng = np.random.default_rng(seed)
+        points = (np.stack(np.meshgrid(np.arange(cells), np.arange(cells), indexing="ij"), -1).reshape(-1, 2) + 0.12 + 0.76 * rng.random((cells * cells, 2))) / cells
+        reach = rng.uniform(0.62, 1.12, len(points))
+        u, v = x + 0.030 * wave(5, seed + 1) + 0.004 * wave(41, seed + 2), y + 0.030 * wave(5, seed + 3) + 0.004 * wave(41, seed + 4)
+        out = np.zeros((size, size), np.float32)
+        for (py, px), r in zip(points, reach):
+            dx, dy = np.abs(u - px) % 1, np.abs(v - py) % 1
+            far = np.hypot(np.minimum(dx, 1 - dx), np.minimum(dy, 1 - dy) * squash) * cells / r
+            out = np.maximum(out, np.sqrt(np.clip(1 - far * far, 0, 1)))
+        return out
+
+    pouch = level(bags(27, 200) * 0.84 + bags(55, 210) * 0.16)
+    ripple = np.zeros_like(x)
+    for k, seed, weight in ((9, 230, 0.55), (16, 240, 0.30), (27, 250, 0.15)):
+        phase = k * y + (1 if seed != 240 else -1) * 2 * x + 0.95 * wave(3, seed) + 0.42 * wave(7, seed + 1) + 0.16 * wave(15, seed + 2)
+        ripple += weight * (1 - np.abs(np.sin(np.pi * phase))) ** 1.15 * (0.45 + 0.55 * ease(np.clip(0.5 + 0.7 * wave(5, seed + 3), 0, 1)))
+    ripple = level(ripple)
+    (ROOT / "tex/underside.bin").write_bytes((np.stack([np.clip(pouch, 0, 1), ripple], -1) * 255 + 0.5).astype(np.uint8).tobytes())
+    (ROOT / "tex/underside.bin.mcmeta").write_text('{"texture": {"blur": true, "clamp": false}}\n', "utf-8", newline="\n")
+
+
 def feathers(size=1024):
     """高空的薄云：一缕一缕被风拉开，粗细不一、有浓有淡，边上带着更细的丝。四边能接上。做一次半分钟左右。"""
     rng = np.random.default_rng(11)
@@ -140,4 +172,5 @@ def feathers(size=1024):
 if __name__ == "__main__":
     noise()
     puffs()
+    undersides()
     feathers()

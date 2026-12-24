@@ -42,11 +42,11 @@ Other worlds:
 | **Horus and its giant sun** | **Sunset on Mars** |
 | ![Horus](docs/images/planets/horus.jpg) | ![Mars](docs/images/planets/mars.jpg) |
 
-There are seven kinds of clouds. Six of them:
+The twenty sky presets:
 
-![Six kinds of clouds](docs/images/clouds.en.jpg)
+![Twenty skies](docs/images/clouds.en.jpg)
 
-- **Sky:** seven kinds of clouds that drift and change with the wind, from fair-weather puffs and towering cumulus to a mackerel sky or a thin veil with a halo; sunsets, the Milky Way, aurora, shooting stars and rainbows.
+- **Sky:** a different sky every day. Cotton clouds, towers, mackerel clouds and cirrus come in random mixes, and now and then you get saucer-shaped lenticular clouds, a thunderstorm with a flat anvil top, or a heavy sheet hung with mammatus or waves. Clouds drift, billow and break up by themselves. Plus sunsets, the Milky Way, aurora, shooting stars and rainbows.
 - **Light:** light shafts are worked out from what actually blocks the sun, so light falls through leaves, windows and gaps in the clouds. Sunlight picks up the colour of stained glass.
 - **Lamps:** each lamp's colour comes from its own texture, modded lamps included.
 - **Water and rain:** reflections, refraction and caustics. The ground gets wet and puddles form when it rains.
@@ -54,7 +54,7 @@ There are seven kinds of clouds. Six of them:
 - **GTNH blocks:** 1,418 of 4,293 are sorted into material classes (plants, leaves, lamps, molten metals, machine casings, ores, metal blocks and so on). The rest are drawn as ordinary blocks, and the ones that give off light still glow.
 - **GTNH items and machines:** the ones with their own effects, such as Universium and the Eye of Harmony, show the right colours (needs GTNH Lumen Fix).
 - **Dimensions:** the Overworld, Nether, End and Twilight Forest each have their own sky and lighting. Forty planets, moons and asteroid belts were checked one by one: Saturn in the sky, the thick fog on Venus and the dim days on Pluto all follow what the mods intend.
-- **Settings:** 153 of them, plus ten one-click looks. Each dimension can also be tuned on its own. Setting names are in English; the longer explanations are only in Chinese for now.
+- **Settings:** picture-based presets for the common choices, and 162 settings if you want more. Each dimension can also be tuned on its own. Setting names are in English; the longer explanations are only in Chinese for now.
 
 ## Install
 
@@ -107,35 +107,38 @@ To switch the shaders on and off quickly, go to Options, Controls, Iris Keybinds
 
 Click Shader Pack Settings on the same screen. You don't need to go through every option; try these in order:
 
-**1. Pick a quality profile.** Fast, Balanced (default), Beauty, Extreme or Ultimate. It only changes detail, not the style. With GTNH Lumen Fix installed the first four are close in frame rate: Extreme is only about 10% slower than the default, so unless your card is weak you can simply use it. Ultimate is meant for high-end cards and runs at about half the default frame rate: smooth blocks reflect their surroundings, 3D textures reach 128 blocks, and shadows, clouds and light shafts are far finer.
+**1. Pick a quality profile.** Fast, Balanced (default), Beauty, Extreme or Ultimate. It only changes detail, not the look. With GTNH Lumen Fix installed the first four are close in frame rate: Extreme is only about 10% slower than the default, so unless your card is weak you can simply use it. Ultimate is meant for high-end cards and runs at about 40% of the default frame rate: smooth blocks reflect their surroundings, 3D textures reach 128 blocks, and shadows, clouds and light shafts are far finer.
 
-**2. Pick a look.** Click Look on the first page to cycle through ten styles that change colour, contrast, fog and glow together:
+**2. Pick your presets.** Click Presets on the first page. Click a picture on the left and the game on the right changes at once; drag the right side to look around:
 
-![The ten looks](docs/images/looks.en.jpg)
+![The preset page](docs/images/presets.en.jpg)
 
-**3. Combine a few options for a specific mood.** Settings are only half of a good screenshot; time of day and framing matter just as much. This is the same lake, with one change per step:
+- **Sky:** Always changing by default: every six or seven minutes the sky drifts to a new random mix. You can also settle on one of 20, from a clear sky to a thunderstorm.
+- **Purpose:** See clearly (brighter nights and caves, ores glow faintly), See far (almost no fog), Atmospheric (more fog and light shafts), Truly dark.
+- **Colours:** Default, Vivid, Fresh, Warm, Cool, Plain.
 
-![Building up a good screenshot step by step](docs/images/steps.jpg)
+GTNH Lumen Fix adds the pictures. Without it the page shows three ordinary options with the same choices. If you switch often, give Open shader presets a key under Options, Controls.
 
-1. Noon, Extreme profile, nothing else changed.
-2. Only the time: just after sunrise. Dusk works too. Low sunlight is where shaders look best.
-3. Some fog and light: Ground fog 100%, Ground fog time All day, Light shaft strength 200%.
-4. Colour. Look: Film.
-5. Framing: get lower, and reduce the FOV in the game's Video Settings so the subject fills the picture.
-6. Lens effects last. Depth of field: Blur distance only. Sun starburst: 100%. Letterbox: 2.35:1.
+For most people this is enough. The next steps fine-tune what the presets give you.
 
-Some other moods:
+**3. Change what bothers you.**
 
-| For | Set |
+| Problem | Setting |
 |---|---|
-| A film look | Look: Film. Depth of field: Blur distance only. Letterbox: 2.35:1 |
-| Morning mist on a lake | Ground fog 100%, Light shaft strength 200% |
-| A sky full of stars | Star brightness 200%, Milky Way 200%, Aurora: Every night, Shooting stars: Often |
-| A fairy tale | Look: Dreamy. Ground fog 50%. Water colour: Tropical |
-| Seeing well at night and in mines | Night brightness 200%, Darkest cave light 200%, Shadow lift +50, Glowing ores on |
-| A blood moon | Moonlight colour: Blood moon. Night brightness 200%, Moon size 300% |
+| Nights or caves are too dark | Raise Night brightness and Darkest cave light on the first page |
+| The distance looks hazy | Lower Air haze on the first page. If the edge of the world is too white, change Fog at view distance under Fog and light shafts |
+| The picture is too bright or too dark | Exposure on the first page |
+| Clouds, sand or snow are dazzling | Raise Soften highlights under Picture |
+| Ores are hard to spot | Turn on Glowing ores under Materials |
+| The ground keeps getting brighter and darker | Those are the shadows of passing clouds. Lower Cloud shadow strength under Shadows, or turn Cloud shadows off |
+| Machines are too shiny | Lower Metal shine strength under Materials |
+| You cannot see far under water | Raise Underwater visibility under Water |
+| The picture sways too much under water | Turn off Underwater wobble under Lens |
+| Moving grass and leaves are distracting | Lower Wind strength under Plants and leaves |
 
-**4. Tune one dimension on its own.** Under Dimensions, the Nether, End, Twilight Forest, and planets and space each have a page with their own look, brightness and fog. Nothing there affects the Overworld.
+**4. Mix your own sky.** The Clouds page has a slider each for the shape of low clouds, cirrus, mackerel clouds, veil and halo, lenticular clouds, thunderstorms, mammatus and waves. Combine them however you like; From preset keeps the preset's share. Amount, size, height, thickness and wind speed are there too.
+
+**5. Tune one dimension on its own.** Under Dimensions, the Nether, End, Twilight Forest, and planets and space each have a page with their own colours, brightness and fog. Nothing there affects the Overworld.
 
 To start over, hold Shift and click Reset at the top right. The two small buttons next to it save your settings to a file and load them again, which is handy for another PC or for sharing.
 
@@ -147,7 +150,7 @@ A shader pack decides how things are drawn, but it cannot change game code. Some
 |---|---|
 | ![Without GTNH Lumen Fix: two items are white ghosts, three have lost their starry effect](docs/images/compare/mod-off.jpg) | ![With GTNH Lumen Fix: all correct](docs/images/compare/mod-on.jpg) |
 
-| Fixes | Helps other shader packs too? |
+| What it does | Helps other shader packs too? |
 |---|---|
 | Time wasted on redrawing the shadow map every frame and on switching between buffers. The fix makes the default profile 40% faster and Extreme 70% faster | GTNH-Lumen only |
 | Starting the game with shaders already on made places with many leaves and plants slower for the whole session, even after turning shaders off. The fix makes them about 15% faster | GTNH-Lumen only |
@@ -155,6 +158,7 @@ A shader pack decides how things are drawn, but it cannot change game code. Some
 | Bose-Einstein Condensate Cells and similar items turning into a white blob | Yes |
 | A grey grid over the screen underwater | Yes, if the pack asks for the overlay to be off |
 | Rings and beams of large machines such as the Forge of the Gods turning into flat grey or black | GTNH-Lumen only |
+| Adds pictures to the Presets page of the shader settings; click one and see it at once | GTNH-Lumen only |
 | A crash when holding an item that was never registered. Only one is known, and it cannot be obtained in normal play | Yes |
 | A crash with Distant Horizons when a Lapis Lamp from Random Things is nearby | Not related to shaders; always active |
 
@@ -223,7 +227,7 @@ This repository has the tool, not the finished pack. The pack is worked out from
 - AMD and Intel graphics and playing on a server are untested.
 - On Fast and Balanced, other creatures cast no long shadows. Use Beauty or Extreme, or turn on Creature shadows.
 - The only PBR pack tested is the one made by the tool in this repository, not packs made by others.
-- Only the Overworld has volumetric clouds. A few planets have blocky vanilla clouds, which are hidden while the shaders are on.
+- Only the Overworld has volumetric clouds. While thunderstorms or lenticular clouds are in the sky, the frame rate is about 5% lower. A few planets have blocky vanilla clouds, which are hidden while the shaders are on.
 - Blocks added by later modpack updates are drawn as ordinary blocks. They display fine but have no special material.
 
 ## Building
@@ -252,10 +256,10 @@ python tools/parse.py --game "path to the .minecraft folder of GTNH"
 |---|---|
 | `shaders/program`, `shaders/lib` | The shaders and their shared parts |
 | `shaders/world0`, `world-1`, … | Entry files for each dimension, generated by `build.py`. Do not edit |
-| `tools/options.py` | Every setting, defined once: name, explanation, values and default |
+| `tools/options.py` | Every setting and preset, defined once: name, explanation, values and default |
 | `tools/blockmap.py` | Sorts blocks into classes and writes `block.properties`, using `blocks.tsv` |
 | `tools/pbr.py` | Makes the PBR pack. Materials that names do not reveal are listed in `looks.tsv` |
-| `mod/src` | GTNH Lumen Fix. `mod/stubs` holds empty stand-ins for game classes, used only for compiling |
+| `mod/src` | GTNH Lumen Fix. `mod/stubs` holds empty stand-ins for game classes, used only for compiling; `mod/assets/presets` holds the pictures of the preset page |
 
 Code comments are in Chinese.
 

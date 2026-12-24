@@ -5,12 +5,16 @@
 #include "/lib/shadow.glsl"
 #include "/lib/light.glsl"
 #include "/lib/fog.glsl"
-uniform sampler2D depthtex0, colortex0, colortex1, colortex3, colortex4, colortex6, colortex8, colortex9;
+uniform sampler2D depthtex0, colortex0, colortex1, colortex3, colortex4, colortex6, colortex8, colortex9, colortex10;
+#ifdef CLOUDS
+#include "/lib/cloudmix.glsl"
+#endif
 uniform int isEyeInWater;
 uniform float blindness;
 in vec2 uv;
 flat in vec3 sunDir, lightDir, lightColor, skyLight, bounce;
-flat in float outside, shaftPower;
+flat in float outside, shaftPower, above;
+in float sunny;                      // 云有没有挡住太阳，1 是没有
 /* RENDERTARGETS: 0 */
 layout(location = 0) out vec4 color;
 
@@ -142,12 +146,12 @@ void main() {
 #endif
         float beyond = max(bottom / max(-view.z, 0.01), 1.0), through = length(view) * (beyond - 1.0);
         float open = lm.y * lm.y;
-        vec3 fill = (skyLight * 0.62 * open + lightColor * 0.30 * open * saturate(lightDir.y) + torchLight(lm.x, plainLamp()) * 0.25 + caveLight()) * WATER_TINT * 3.4;
+        vec3 fill = (skyLight * 0.62 * open + lightColor * sunny * 0.30 * open * saturate(lightDir.y) + torchLight(lm.x, plainLamp()) * 0.25 + caveLight()) * WATER_TINT * 3.4;
 #ifdef CAUSTICS
         if (!under) {                                                                    // 阳光穿过水波，在水底晃动的光纹
             vec3 ray = viewFromScreen(vec3(to - jitter() * 0.5, front)), ground = worldFromView(ray * (bottom / max(-ray.z, 0.01)));        // 这个像素看到的是水底哪一点
             float deep = max(world.y - ground.y, 0.0);                                  // 要用竖直的深度。用视线在水里走的长度的话，人一跳、一走近，光纹就跟着滑
-            float ripple = 1.5 * CAUSTICS_STRENGTH * saturate(deep * 0.8) * exp(-through * 0.10) * open * saturate(luma(lightColor) * 1.5) * saturate(lightDir.y * 3.0);
+            float ripple = 1.5 * CAUSTICS_STRENGTH * saturate(deep * 0.8) * exp(-through * 0.10) * open * sunny * saturate(luma(lightColor) * 1.5) * saturate(lightDir.y * 3.0);
             if (ripple > 0.03) behind *= dapple((ground + cameraPosition).xz + lightDir.xz / max(lightDir.y, 0.25) * deep * 0.7, ripple);
         }
 #endif
@@ -171,11 +175,11 @@ void main() {
 #endif
         if (got > 0.0) mirror = mix(mirror, textureLod(colortex0, hit, 0.0).rgb, got * smoothstep(0.055, 0.09, f));
 #endif
-        float shadow = 1.0;
+        float shadow = sunny;
 #ifdef SHADOWS
         if (!under && lm.y > 0.02) {                                                    // 只用来决定有没有太阳的反光，取一次就够
             vec3 p = shadowSpace(world);
-            shadow = max(abs(p.x), abs(p.y)) > 0.97 ? 1.0 : textureLod(shadowtex0HW, shadowDistort(p) * 0.5 + 0.5 - vec3(0.0, 0.0, 0.0004), 0.0);
+            shadow *= max(abs(p.x), abs(p.y)) > 0.97 ? 1.0 : textureLod(shadowtex0HW, shadowDistort(p) * 0.5 + 0.5 - vec3(0.0, 0.0, 0.0004), 0.0);
         }
 #endif
         c = mix(behind, mirror, f);
@@ -185,6 +189,9 @@ void main() {
         if (!under) { vec4 fog = fogAt(skyBase(colortex6, dir, sunDir), dist, dir, outside, lm.y, rainStrength, lightDir, lightColor, skyLight); if (!away) fog.a = max(fog.a, bareRim(world, px)); c = veil(c, fog); }
     } else if (airBehind) c = c * (1.0 - air.a * 0.5) + air.rgb * 0.5;                           // 玻璃、冰：不知道有多透，取一半
 
+#ifdef CLOUDS
+    if (above > 0.5 && front > 0.56 && (front < 1.0 || away)) { vec4 over = cloudAt(colortex3, colortex4, colortex10, false, -view.z); c = c * over.a + over.rgb; }                       // 人在云上面，云盖住下面的地和水
+#endif
 #ifdef CLOUD_BEAMS
     if (isEyeInWater == 0 && (front < 1.0 || away)) {                       // 天空的光柱已经和云一起画了
 #elif defined LIGHT_SHAFTS

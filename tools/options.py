@@ -38,51 +38,52 @@ def N(key, default, values, zh, note, en, unit=("", ""), const="", zero=None):
 
 GRID = ("格", " blocks")
 
-LOOKS = [("0", "电影", "Cinematic"), ("1", "胶片", "Film"), ("2", "鲜艳", "Vivid"), ("3", "清新", "Fresh"), ("4", "暖阳", "Golden"), ("5", "冷峻", "Cold"), ("6", "复古", "Vintage"), ("7", "梦幻", "Dreamy"), ("8", "黑白", "Black and white"), ("9", "原味", "Plain")]
+# 预设页上的两组：编号、中文名、英文名、说明
+MODES = [("0", "平时", "Everyday", "什么都不加"), ("1", "看得清", "See clearly", "夜里和矿洞更亮，雾淡一半，矿石微微发亮"), ("2", "看得远", "See far", "几乎没有雾，远处清清楚楚"),
+         ("3", "有气氛", "Atmospheric", "雾和光柱更浓，早晚有薄雾，矿洞深处没入黑暗"), ("4", "夜里真黑", "Truly dark", "没有灯的地方几乎看不见，想要紧张感的时候用")]
+LOOKS = [("0", "默认", "Default", "自然，明暗分明"), ("2", "鲜艳", "Vivid", "天更蓝，草更绿"), ("3", "清新", "Fresh", "亮、淡、通透"), ("4", "偏暖", "Warm", "一直像下午四五点"), ("5", "偏冷", "Cool", "偏蓝、偏灰"), ("9", "原味", "Plain", "最接近贴图本来的颜色")]
+
+# 天空预设：编号、中文名、英文名、说明、天气（没写的是 0）、别的（和云那一页调的乘在一起，没写的是 1；low 是云底再高多少格）
+SKIES = [
+    (1, "晴空小云", "Fair", "几朵小云，天很蓝", dict(cover=-0.075, kind=0.28, wisps=0.55), {}),
+    (2, "棉花云", "Cotton", "一朵一朵的白云", dict(cover=0.0, kind=0.52, wisps=0.30), {}),
+    (3, "高耸云山", "Towering", "高高堆起来的云", dict(cover=0.02, kind=1.0, wisps=0.15), {}),
+    (4, "大片碎云", "Broken sheets", "云多，铺成一片一片", dict(cover=0.25, kind=0.05), {}),
+    (5, "鱼鳞天", "Mackerel sky", "高处一小块一小块排满天", dict(cover=-0.11, kind=0.30, wisps=0.10, scales=1.0), {}),
+    (6, "丝状卷云", "Wispy", "高处一丝一丝的", dict(cover=-0.15, kind=0.25, wisps=1.25, veil=0.10), {}),
+    (7, "薄云日晕", "Veil and halo", "天上蒙一层薄云，太阳外面一圈光环", dict(cover=-0.095, kind=0.20, wisps=0.35, veil=1.0), {}),
+    (8, "层层叠叠", "Layered", "低处云山，高处鱼鳞云和卷云，一起出现", dict(cover=0.0, kind=0.92, wisps=0.6, scales=0.9), {}),
+    (9, "满天小朵云", "Popcorn", "很多小小的云", dict(cover=0.065, kind=0.52, wisps=0.3), dict(size=0.5, thick=0.43)),
+    (10, "圆滚滚的云", "Smooth", "边缘光滑，像动画里的云", dict(cover=0.0, kind=0.52), dict(size=1.4, detail=0.0, shade=0.5, light=1.25)),
+    (11, "薄纱云", "Gauze", "很淡，像一层纱", dict(cover=0.31, kind=0.05), dict(dense=0.09, detail=2.0, shade=0.25)),
+    (12, "飞碟云", "Lenticular", "荚状云：光滑的一大片，停在天上不动", dict(cover=-0.14, kind=0.28, wisps=0.25, lens=1.0), {}),
+    (13, "雷雨云", "Thunderstorm", "远处的巨大云柱，顶上摊平", dict(cover=-0.06, kind=0.55, wisps=0.2, storm=1.0), {}),
+    (14, "鼓包云", "Mammatus", "乳状云：厚厚一层，底下挂着一个个圆包", dict(cover=0.80, kind=0.38, bags=1.0, dark=0.15), {}),
+    (15, "波浪云", "Wave sky", "厚厚一层，底面像翻着浪的海", dict(cover=0.82, kind=0.42, waves=1.0, dark=0.10), {}),
+    (16, "灰蒙蒙的阴天", "Overcast", "看不见太阳，光线很柔", dict(cover=1.10, kind=0.45, waves=0.35, dark=0.05), dict(detail=0.75)),
+    (17, "暴雨前的黑云", "Before the storm", "又黑又厚，缝里透一点光", dict(cover=0.36, kind=0.05, dark=0.35), dict(thick=2.0, dense=4.0, shade=2.5, light=0.80)),
+    (18, "脚下的云海", "Sea of clouds", "云压得很低，爬上高山能踩在云上", dict(cover=0.41, kind=0.05), dict(low=-60.0, thick=0.43)),
+    (19, "火烧云", "Burning sunset", "平时是鱼鳞云，日出日落时满天通红", dict(cover=-0.11, kind=0.30, wisps=0.5, scales=1.0), dict(high=1.8, dusk=1.7)),
+    (20, "万里无云", "Clear", "什么云都没有", dict(cover=-1.0, kind=0.3), {}),
+]
+ANY_DAY = "每天都不一样：每隔六七分钟随机配一种天，慢慢变过去，同一个服务器里大家看到的一样"
+WEATHER = "cover kind wisps scales veil lens bags waves storm dark".split()
+TUNE = dict(size=1.0, thick=1.0, low=0.0, dense=1.0, detail=1.0, light=1.0, shade=1.0, high=1.0, dusk=1.0)
+GIVEN = {"-1.0": ("跟着预设", "From preset")}
 
 
 def look(key, zh):
     """某个维度单独的风格。"""
-    return E(key, "-1", [("-1", "跟随全局", "Same as global"), *LOOKS], "画面风格", f"只在{zh}用的风格。“跟随全局”就是用首页选的那种", "Look")
+    return E(key, "-1", [("-1", "跟随全局", "Same as global"), *(l[:3] for l in LOOKS)], "颜色", f"只在{zh}用的颜色。“跟随全局”就是用预设页选的那种", "Colours")
 
 
 # 每一页：代号、中文名、英文名、说明、里面的选项。选项的位置也可以放一整页，就是下一级菜单
 PAGES = [
-    ("PICTURE", "画面色彩", "Picture", "整体的亮度、颜色、对比。最能改变观感的一页", [
-        E("LOOK", "0", LOOKS,
-          "画面风格", "一键换一整套观感，颜色、对比、雾、光晕一起变。下面各项是在它的基础上再微调", "Look"),
-        E("TONE_CURVE", "0", [("0", "电影", "Filmic"), ("1", "胶片", "Soft film"), ("2", "柔和", "Gentle"), ("3", "原色", "Neutral")],
-          "明暗曲线", "太亮的地方怎么压下来。电影：对比强；胶片：高光发白、过渡柔；柔和：反差最小；原色：最接近贴图本来的颜色", "Tone curve"),
-        P("EXPOSURE", "1.0", "0.5 0.6 0.7 0.8 0.9 1.0 1.1 1.2 1.35 1.5 1.75 2.0", "画面亮度", "整体调亮或调暗", "Exposure"),
-        P("CONTRAST", "1.0", "0.6 0.7 0.8 0.9 1.0 1.1 1.2 1.3 1.5", "对比度", "越大亮的越亮、暗的越暗；越小画面越平", "Contrast"),
-        P("SATURATION", "1.0", "0.0 0.4 0.6 0.8 0.9 1.0 1.1 1.2 1.35 1.5 2.0", "颜色鲜艳度", "所有颜色一起变浓或变淡。关就是黑白", "Saturation"),
-        S("VIBRANCE", "0.0", "-0.6 -0.3 0.0 0.25 0.5 0.75 1.0 1.5", "自然饱和度", "只让灰淡的颜色变浓，本来就鲜艳的不动，不容易过头", "Vibrance"),
-        S("TEMPERATURE", "0.0", "-1.0 -0.75 -0.5 -0.25 0.0 0.25 0.5 0.75 1.0", "冷暖", "往左偏蓝，往右偏黄", "Temperature"),
-        S("TINT", "0.0", "-1.0 -0.5 -0.25 0.0 0.25 0.5 1.0", "偏绿 / 偏紫", "往左偏绿，往右偏紫红", "Tint"),
-        S("SHADOW_LIFT", "0.0", "-1.0 -0.5 -0.25 0.0 0.25 0.5 0.75 1.0", "暗部", "往右把暗的地方提亮，看得更清；往左压得更黑", "Shadow lift"),
-        P("HIGHLIGHT_SOFT", "0.0", "0.0 0.25 0.5 0.75 1.0", "压低亮部", "云、沙子、雪地太刺眼就调大", "Soften highlights"),
-        P("MIDTONE", "1.0", "0.7 0.8 0.9 1.0 1.1 1.2 1.35", "中间亮度", "不动最亮和最暗的，只调中间", "Midtones"),
-        P("EYE_ADAPT", "1.0", "0.0 0.5 1.0 1.5 2.0", "眼睛适应", "进屋、下矿时慢慢变亮，出门时慢慢变暗。越大变化越明显", "Eye adaptation"),
-        P("VIGNETTE", "0.5", "0.0 0.25 0.5 0.75 1.0 1.5 2.0", "四角变暗", "画面四个角压暗一点，视线会集中到中间，像电影镜头", "Vignette"),
-        P("GRAIN", "0.0", "0.0 0.25 0.5 1.0 1.5 2.0", "胶片颗粒", "画面上一层细小的噪点，像老电影", "Film grain"),
-        E("BLACK_BARS", "0", [("0", "关", "Off"), ("1", "1.85:1", "1.85:1"), ("2", "2:1", "2:1"), ("3", "2.35:1", "2.35:1")], "电影黑边", "上下加黑边，截图、录像时更像电影", "Letterbox"),
-        E("EDGE_LINES", "0", [("0", "关", "Off"), ("1", "黑线", "Dark"), ("2", "亮线", "Light")], "描边", "给物体的轮廓勾线，像漫画", "Outlines"),
-        P("SHARPEN", "0.5", "0.0 0.25 0.5 0.75 1.0 1.5", "锐化", "补回抗锯齿损失的清晰度，只在细节多的地方起作用", "Sharpen"),
-        B("TAA", True, "抗锯齿", "把前后许多帧叠在一起，抹平锯齿和噪点。关掉以后画面更锐，但影子、云会有颗粒", "Anti-aliasing"),
-    ]),
-    ("LENS", "镜头效果", "Lens", "光晕、景深、动态模糊这些像相机拍出来的效果", [
-        B("BLOOM", True, "泛光", "很亮的东西周围有一圈柔和的光晕", "Bloom"),
-        P("BLOOM_STRENGTH", "1.0", "0.25 0.5 0.75 1.0 1.5 2.0 3.0 4.0", "泛光强度", "光晕有多亮。灯、太阳、发光机器周围的那圈光", "Bloom strength"),
-        P("BLOOM_SPREAD", "1.0", "0.5 0.75 1.0 1.5 2.0", "泛光大小", "越大光晕散得越开，画面越朦胧", "Bloom size"),
-        P("SUN_STAR", "0.0", "0.0 0.25 0.5 0.75 1.0 1.5 2.0", "太阳星芒", "像单反缩小光圈拍的太阳，四周有一圈细细的光芒。眼睛直接看是没有的，所以默认关着", "Sun starburst"),
-        P("LENS_FLARE", "0.0", "0.0 0.25 0.5 0.75 1.0 1.5 2.0", "镜头光斑", "看向太阳时，画面里一串彩色光斑", "Lens flare"),
-        E("DOF_MODE", "0", [("0", "关", "Off"), ("1", "准星对焦", "Focus on crosshair"), ("2", "只虚化远处", "Blur distance only")], "景深", "准星对焦：看哪里哪里清楚，其他地方虚掉。截图很好看，平时玩可以只虚化远处", "Depth of field"),
-        P("DOF_STRENGTH", "1.0", "0.25 0.5 0.75 1.0 1.5 2.0 3.0", "虚化程度", "虚得多厉害。截图可以开大，平时玩 50% 到 100% 就够", "Blur amount"),
-        N("DOF_DISTANCE", "48.0", "16.0 24.0 32.0 48.0 64.0 96.0 128.0", "从多远开始虚", "只对“只虚化远处”有用", "Blur starts at", GRID),
-        E("MOTION_BLUR", "0", [("0", "关", "Off"), ("1", "轻微", "Slight"), ("2", "适中", "Medium"), ("3", "明显", "Strong"), ("4", "夸张", "Extreme")], "动态模糊", "快速转头、奔跑时画面带一点拖影，更像电影", "Motion blur", True),
-        P("CHROMA", "0.0", "0.0 0.25 0.5 1.0 1.5 2.0 3.0", "边缘色散", "画面四周红蓝微微错开，像老镜头", "Chromatic aberration"),
-        P("RAIN_LENS", "0.0", "0.0 0.25 0.5 0.75 1.0 1.5", "镜头水珠", "下雨时露天的地方，镜头上挂着往下滑的水珠", "Rain on lens"),
-        P("UNDERWATER_WOBBLE", "0.5", "0.0 0.25 0.5 1.0 1.5 2.0", "水下画面晃动", "潜在水里时画面轻轻起伏。觉得晕就关掉", "Underwater wobble"),
+    ("PRESETS", "预设", "Presets", "想换一种感觉，在这里选就行：天上什么样、拿来干什么、什么颜色。后面各页是在它们的基础上微调", [
+        E("CLOUD_TYPE", "0", [("0", "每天都不一样", "Always changing"), *((str(i), zh, en) for i, zh, en, *_ in SKIES)], "天空",
+          ANY_DAY + "。也可以固定成喜欢的一种", "Sky", True),
+        E("MODE", "0", [m[:3] for m in MODES], "用途", "。".join(f"{m[1]}：{m[3]}" for m in MODES[1:]), "Purpose"),
+        E("LOOK", "0", [l[:3] for l in LOOKS], "颜色", "。".join(f"{l[1]}：{l[3]}" for l in LOOKS[1:]), "Colours"),
     ]),
     ("LIGHT", "光线和灯", "Lighting", "太阳、月亮、火把和各种灯", [
         P("SUN_BRIGHTNESS", "1.0", "0.4 0.6 0.8 1.0 1.2 1.5 2.0", "阳光亮度", "太阳直接照到的地方有多亮。调大更像夏天正午，调小像薄云天", "Sunlight"),
@@ -114,7 +115,7 @@ PAGES = [
         B("CREATURE_SHADOWS", False, "生物的影子", "要把附近每只生物多画一遍，生物多的时候很费处理器。关着时你自己仍然有影子", "Creature shadows"),
         B("MACHINE_SHADOWS", False, "特殊机器的影子", "箱子、管道里的物品、部分机器是游戏单独画的，开了才有影子。机器多的基地里非常费处理器，普通方块和格雷机器的影子不受影响", "Shadows of special machines"),
         B("PLANT_SHADOWS", True, "花草的影子", "关掉后草和花不再投影，草地看起来更干净，也省一点显卡。树叶的影子不受影响", "Plant shadows"),
-        B("CLOUD_SHADOWS", True, "云的影子", "云飘过去时地面会暗下来，几乎不费性能", "Cloud shadows"),
+        B("CLOUD_SHADOWS", True, "云的影子", "云飘过去时，地面和水面会暗下来。整个天都是厚云时，树没有影子。几乎不费性能", "Cloud shadows"),
         P("CLOUD_SHADOW_DARK", "1.0", "0.25 0.5 0.75 1.0 1.3", "云影深浅", "云飘过时地面暗下去多少", "Cloud shadow strength"),
         N("AO_SAMPLES", "5", "0 4 5 6 8 12 16 24", "角落阴影取样次数", "墙角、方块接缝处会自然变暗。次数越多越细腻", "Corner shading samples", zero=("0", "关", "Off")),
         P("AO_STRENGTH", "1.0", "0.5 0.75 1.0 1.25 1.5 2.0 3.0", "角落阴影强度", "越大越有立体感，太大会显脏", "Corner shading strength"),
@@ -126,20 +127,26 @@ PAGES = [
         P("SUNSET", "1.0", "0.0 0.5 1.0 1.5 2.0 3.0", "晚霞浓度", "日出日落时天边有多红", "Sunset strength"),
         P("SUN_SIZE", "1.0", "0.5 0.75 1.0 1.5 2.0 3.0", "太阳大小", "天上那个圆盘有多大，不影响亮度", "Sun size"),
         P("SUN_HALO", "1.0", "0.0 0.5 1.0 2.0 3.0", "太阳光晕", "太阳周围那圈亮光有多大", "Sun halo"),
-        P("MOON_SIZE", "1.0", "0.5 0.75 1.0 1.5 2.0 3.0 4.0", "月亮大小", "调大就是巨大的月亮，拍照很好看", "Moon size"),
+        P("MOON_SIZE", "1.0", "0.5 0.75 1.0 1.5 2.0 3.0 4.0", "月亮大小", "调大就是巨大的月亮", "Moon size"),
         P("STARS", "1.0", "0.0 0.5 1.0 1.5 2.0 3.0", "星星亮度", "调大满天星更清楚", "Star brightness"),
         P("STAR_COUNT", "1.0", "0.5 1.0 1.5 2.0 3.0", "星星数量", "星星有多密", "Star count"),
         P("MILKY_WAY", "1.0", "0.0 0.5 1.0 1.5 2.0 3.0 4.0", "银河亮度", "晴朗的夜里，一条斜着的星河", "Milky Way"),
         E("SHOOTING_STARS", "1", [("0", "关", "Off"), ("1", "偶尔", "Rare"), ("2", "经常", "Often"), ("4", "流星雨", "Meteor shower")], "流星", "夜里偶尔划过一颗。流星雨：几秒钟就有一颗", "Shooting stars", True),
         E("AURORA", "1", [("0", "关", "Off"), ("1", "有些夜晚", "Some nights"), ("2", "每晚", "Every night")], "极光", "夜空里飘动的光带。有些夜晚：大约每四晚出现一次", "Aurora"),
         E("AURORA_COLOR", "0", [("0", "绿紫", "Green and violet"), ("1", "蓝青", "Blue and cyan"), ("2", "粉红", "Pink"), ("3", "彩虹", "Rainbow")], "极光颜色", "极光的颜色。彩虹：不同地方颜色不一样", "Aurora colours"),
-        P("AURORA_BRIGHTNESS", "1.0", "0.5 0.75 1.0 1.5 2.0 3.0", "极光亮度", "极光有多亮。拍照可以开到 200% 以上", "Aurora brightness"),
+        P("AURORA_BRIGHTNESS", "1.0", "0.5 0.75 1.0 1.5 2.0 3.0", "极光亮度", "极光有多亮", "Aurora brightness"),
         E("RAINBOW", "1", [("0", "关", "Off"), ("1", "雨后", "After rain"), ("2", "晴天也有", "Always")], "彩虹", "背对太阳看，太阳不太高的时候才有", "Rainbow"),
     ]),
-    ("CLOUD", "云", "Clouds", "云的样子、多少、高低、快慢", [
-        E("CLOUD_TYPE", "0", [("0", "自动变换", "Changing"), ("1", "晴空小云", "Fair"), ("2", "棉花云", "Cotton"), ("3", "高耸云山", "Towering"), ("4", "成片云海", "Broken sheets"), ("5", "鱼鳞天", "Mackerel sky"), ("6", "丝状卷云", "Wispy"), ("7", "薄云日晕", "Veil and halo")], "云的种类", "自动变换：每过三分之一天（六七分钟）慢慢换成另一种，同一个服务器里大家看到的一样。也可以固定成喜欢的一种", "Cloud type"),
-        B("CLOUDS", True, "立体云", "关掉就用游戏自带的方块云", "Volumetric clouds"),
+    ("CLOUD", "云", "Clouds", "几种云各要多少，想怎么混就怎么混；还有大小、高低、快慢", [
+        E("CLOUD_KIND", "-1.0", [("-1.0", *GIVEN["-1.0"]), ("0.0", "平铺", "Flat"), ("0.25", "偏平", "Low"), ("0.5", "一朵一朵", "Puffy"), ("0.75", "高耸", "Tall"), ("1.0", "云山", "Towering")], "低处云的形状", "从平平的一片到高高堆起来的云山。下面几种云可以和它随便混着来，“跟着预设”就是用“预设”里选的天空那一份", "Low cloud shape", True),
         P("CLOUD_COVER", "1.0", "0.2 0.4 0.6 0.8 1.0 1.2 1.4 1.7 2.0 2.5", "云量", "越大云越多，最大接近阴天", "Cloud cover"),
+        P("CLOUD_WISPS", "-1.0", "-1.0 0.0 0.25 0.5 0.75 1.0 1.5 2.0", "卷云", "高处一丝一丝的云有多少", "Cirrus", GIVEN),
+        P("CLOUD_SCALES", "-1.0", "-1.0 0.0 0.25 0.5 0.75 1.0 1.5", "鱼鳞云", "高处一小块一小块排成片的云有多少", "Mackerel clouds", GIVEN),
+        P("CLOUD_VEIL", "-1.0", "-1.0 0.0 0.25 0.5 0.75 1.0 1.5", "薄云和日晕", "蒙在整个天上的薄云有多厚，越厚太阳外面那圈光环越清楚", "Veil and halo", GIVEN),
+        P("CLOUD_LENS", "-1.0", "-1.0 0.0 0.25 0.5 0.75 1.0", "飞碟云", "荚状云有多少。光滑的一大片，停在天上不动", "Lenticular clouds", GIVEN),
+        P("CLOUD_STORM", "-1.0", "-1.0 0.0 0.25 0.5 0.75 1.0", "雷雨云", "远处那种巨大云柱有多少，顶上是摊平的。有它的时候更费显卡", "Thunderstorms", GIVEN),
+        P("CLOUD_BAGS", "-1.0", "-1.0 0.0 0.5 1.0", "云底的圆包", "低处的云往下鼓出一个个圆包。云多的时候才明显，可以把“云量”调大", "Mammatus", GIVEN),
+        P("CLOUD_WAVES", "-1.0", "-1.0 0.0 0.5 1.0", "云底的波浪", "低处的云底面像翻着浪的海。云多的时候才明显，可以把“云量”调大", "Waves", GIVEN),
         P("CLOUD_SIZE", "1.0", "0.5 0.75 1.0 1.4 2.0 3.0", "云朵大小", "调小是一朵一朵的小云，调大是大片大片的云团", "Cloud size"),
         N("CLOUD_HEIGHT", "190.0", "130.0 160.0 190.0 230.0 280.0 350.0 450.0", "云有多高", "云底的高度。调低可以站在山顶看云海", "Cloud height", GRID),
         N("CLOUD_THICKNESS", "140.0", "60.0 100.0 140.0 200.0 280.0", "云有多厚", "越厚越像高高堆起来的积雨云", "Cloud thickness", GRID),
@@ -147,10 +154,11 @@ PAGES = [
         P("CLOUD_DETAIL", "1.0", "0.0 0.5 0.75 1.0 1.3 1.6 2.0", "云边细节", "越大边缘越碎，越小越圆滑", "Cloud detail"),
         P("CLOUD_BRIGHTNESS", "1.0", "0.5 0.75 1.0 1.25 1.5", "云的亮度", "调小像要下雨的灰云，调大更白", "Cloud brightness"),
         P("CLOUD_SHADE", "1.0", "0.25 0.5 1.0 1.5 2.0 3.0", "云的明暗对比", "越大背光面越黑，越有立体感", "Cloud shading"),
-        P("CLOUD_SPEED", "1.0", "0.0 0.5 1.0 2.0 4.0 8.0 16.0", "风速", "云飘得多快。调很大可以看延时摄影的效果", "Wind speed"),
+        P("CLOUD_SPEED", "1.0", "0.0 0.5 1.0 2.0 4.0 8.0 16.0", "风速", "云飘得多快。调到很大，云会像快进一样", "Wind speed"),
         P("CLOUD_CHANGE", "1.0", "0.0 0.5 1.0 2.0 4.0 8.0", "云形变化", "云自己鼓起来、散开、翻卷得多快。关掉就只飘，形状不变", "Cloud evolution"),
-        P("HIGH_CLOUDS", "1.0", "0.0 0.5 1.0 1.5 2.0", "高空薄云", "很高处一丝一丝的卷云", "High clouds"),
+        P("HIGH_CLOUDS", "1.0", "0.0 0.5 1.0 1.5 2.0", "高处的云有多浓", "卷云、鱼鳞云和薄云一起变浓或变淡", "High cloud strength"),
         N("CLOUD_STEPS", "12", "6 8 10 12 16 20 28 40 56", "云的精细度", "越大云的边缘和明暗越细，越费显卡", "Cloud quality"),
+        B("CLOUDS", True, "立体云", "关掉就用游戏自带的方块云", "Volumetric clouds"),
     ]),
     ("AIR", "雾和光柱", "Fog and light shafts", "远处发白的空气、清晨的薄雾、从缝隙里照进来的光", [
         P("FOG_AMOUNT", "1.0", "0.0 0.5 0.75 1.0 1.5 2.0 3.0 5.0", "空气感", "远处景物发白的程度。关就只留视野尽头的过渡", "Air haze"),
@@ -231,6 +239,40 @@ PAGES = [
             P("SPACE_STARS", "1.0", "0.0 0.5 1.0 1.5 2.0 3.0", "星星亮度", "只管星球和太空里的星星，主世界的在“天空”那页", "Star brightness"),
         ]),
     ]),
+    ("PICTURE", "画面色彩", "Picture", "整体的亮度、颜色、对比", [
+        E("TONE_CURVE", "0", [("0", "电影", "Filmic"), ("1", "胶片", "Soft film"), ("2", "柔和", "Gentle"), ("3", "原色", "Neutral")],
+          "明暗曲线", "太亮的地方怎么压下来。电影：对比强；胶片：高光发白、过渡柔；柔和：反差最小；原色：最接近贴图本来的颜色", "Tone curve"),
+        P("EXPOSURE", "1.0", "0.5 0.6 0.7 0.8 0.9 1.0 1.1 1.2 1.35 1.5 1.75 2.0", "画面亮度", "整体调亮或调暗", "Exposure"),
+        P("CONTRAST", "1.0", "0.6 0.7 0.8 0.9 1.0 1.1 1.2 1.3 1.5", "对比度", "越大亮的越亮、暗的越暗；越小画面越平", "Contrast"),
+        P("SATURATION", "1.0", "0.0 0.4 0.6 0.8 0.9 1.0 1.1 1.2 1.35 1.5 2.0", "颜色鲜艳度", "所有颜色一起变浓或变淡。关就是黑白", "Saturation"),
+        S("VIBRANCE", "0.0", "-0.6 -0.3 0.0 0.25 0.5 0.75 1.0 1.5", "自然饱和度", "只让灰淡的颜色变浓，本来就鲜艳的不动，不容易过头", "Vibrance"),
+        S("TEMPERATURE", "0.0", "-1.0 -0.75 -0.5 -0.25 0.0 0.25 0.5 0.75 1.0", "冷暖", "往左偏蓝，往右偏黄", "Temperature"),
+        S("TINT", "0.0", "-1.0 -0.5 -0.25 0.0 0.25 0.5 1.0", "偏绿 / 偏紫", "往左偏绿，往右偏紫红", "Tint"),
+        S("SHADOW_LIFT", "0.0", "-1.0 -0.5 -0.25 0.0 0.25 0.5 0.75 1.0", "暗部", "往右把暗的地方提亮，看得更清；往左压得更黑", "Shadow lift"),
+        P("HIGHLIGHT_SOFT", "0.0", "0.0 0.25 0.5 0.75 1.0", "压低亮部", "云、沙子、雪地太刺眼就调大", "Soften highlights"),
+        P("MIDTONE", "1.0", "0.7 0.8 0.9 1.0 1.1 1.2 1.35", "中间亮度", "不动最亮和最暗的，只调中间", "Midtones"),
+        P("EYE_ADAPT", "1.0", "0.0 0.5 1.0 1.5 2.0", "眼睛适应", "进屋、下矿时慢慢变亮，出门时慢慢变暗。越大变化越明显", "Eye adaptation"),
+        E("EDGE_LINES", "0", [("0", "关", "Off"), ("1", "黑线", "Dark"), ("2", "亮线", "Light")], "描边", "给物体的轮廓勾线，像漫画", "Outlines"),
+        P("SHARPEN", "0.5", "0.0 0.25 0.5 0.75 1.0 1.5", "锐化", "补回抗锯齿损失的清晰度，只在细节多的地方起作用", "Sharpen"),
+        B("TAA", True, "抗锯齿", "把前后许多帧叠在一起，抹平锯齿和噪点。关掉以后画面更锐，但影子、云会有颗粒", "Anti-aliasing"),
+    ]),
+    ("LENS", "镜头效果", "Lens", "像相机拍出来的效果，大多默认关着，平时玩用不着", [
+        B("BLOOM", True, "泛光", "很亮的东西周围有一圈柔和的光晕", "Bloom"),
+        P("BLOOM_STRENGTH", "1.0", "0.25 0.5 0.75 1.0 1.5 2.0 3.0 4.0", "泛光强度", "光晕有多亮。灯、太阳、发光机器周围的那圈光", "Bloom strength"),
+        P("BLOOM_SPREAD", "1.0", "0.5 0.75 1.0 1.5 2.0", "泛光大小", "越大光晕散得越开，画面越朦胧", "Bloom size"),
+        P("SUN_STAR", "0.0", "0.0 0.25 0.5 0.75 1.0 1.5 2.0", "太阳星芒", "太阳四周一圈细细的光芒，像相机拍的。眼睛直接看是没有的，所以默认关着", "Sun starburst"),
+        P("LENS_FLARE", "0.0", "0.0 0.25 0.5 0.75 1.0 1.5 2.0", "镜头光斑", "看向太阳时，画面里一串彩色光斑", "Lens flare"),
+        E("DOF_MODE", "0", [("0", "关", "Off"), ("1", "准星对焦", "Focus on crosshair"), ("2", "只虚化远处", "Blur distance only")], "景深", "准星对焦：看哪里哪里清楚，其他地方虚掉。平时玩建议关着，会挡视线，也费显卡", "Depth of field"),
+        P("DOF_STRENGTH", "1.0", "0.25 0.5 0.75 1.0 1.5 2.0 3.0", "虚化程度", "虚得多厉害", "Blur amount"),
+        N("DOF_DISTANCE", "48.0", "16.0 24.0 32.0 48.0 64.0 96.0 128.0", "从多远开始虚", "只对“只虚化远处”有用", "Blur starts at", GRID),
+        E("MOTION_BLUR", "0", [("0", "关", "Off"), ("1", "轻微", "Slight"), ("2", "适中", "Medium"), ("3", "明显", "Strong"), ("4", "夸张", "Extreme")], "动态模糊", "快速转头、奔跑时画面带一点拖影，更像电影", "Motion blur", True),
+        P("CHROMA", "0.0", "0.0 0.25 0.5 1.0 1.5 2.0 3.0", "边缘色散", "画面四周红蓝微微错开，像老镜头", "Chromatic aberration"),
+        P("RAIN_LENS", "0.0", "0.0 0.25 0.5 0.75 1.0 1.5", "镜头水珠", "下雨时露天的地方，镜头上挂着往下滑的水珠", "Rain on lens"),
+        P("UNDERWATER_WOBBLE", "0.5", "0.0 0.25 0.5 1.0 1.5 2.0", "水下画面晃动", "潜在水里时画面轻轻起伏。觉得晕就关掉", "Underwater wobble"),
+        P("VIGNETTE", "0.5", "0.0 0.25 0.5 0.75 1.0 1.5 2.0", "四角变暗", "画面四个角压暗一点。嫌挡视线就关掉", "Vignette"),
+        P("GRAIN", "0.0", "0.0 0.25 0.5 1.0 1.5 2.0", "胶片颗粒", "画面上一层细小的噪点，像老电影", "Film grain"),
+        E("BLACK_BARS", "0", [("0", "关", "Off"), ("1", "1.85:1", "1.85:1"), ("2", "2:1", "2:1"), ("3", "2.35:1", "2.35:1")], "电影黑边", "上下加黑边", "Letterbox"),
+    ]),
     ("MISC", "其他", "Other", "选中方块的线框，和检查问题用的视图", [
         E("OUTLINE_COLOR", "0", [("0", "原版黑", "Vanilla black"), ("1", "白", "White"), ("2", "青", "Cyan"), ("3", "橙", "Orange"), ("4", "彩虹", "Rainbow")], "选中方块的线框", "准星对着方块时的那圈线", "Block outline"),
         E("DEBUG_VIEW", "0", [("0", "关", "Off"), ("1", "材质", "Materials"), ("2", "法线", "Normals"), ("3", "光照", "Light"), ("4", "本色", "Albedo")], "开发者视图", "检查问题用的，平时保持关闭", "Debug view"),
@@ -244,7 +286,7 @@ PROFILES = {
     "EXTREME": ("极致", "Extreme", "CREATURE_SHADOWS MACHINE_SHADOWS shadowMapResolution=4096 shadowDistance=160.0 SHADOW_SAMPLES=8 AO_SAMPLES=12 CLOUD_STEPS=20 SHAFT_STEPS=12 REFLECTION_STEPS=14 CARVE=1.0 CARVE_RANGE=48.0 !FINE_EFFECTS !GLOSSY_REFLECTIONS LAMP_RANGE=0 LIGHT_SHAFTS WATER_REFLECTIONS CLOUDS TAA BLOOM"),
     "ULTIMATE": ("旗舰", "Ultimate", "CREATURE_SHADOWS MACHINE_SHADOWS shadowMapResolution=8192 shadowDistance=256.0 SHADOW_SAMPLES=16 AO_SAMPLES=24 CLOUD_STEPS=40 SHAFT_STEPS=24 REFLECTION_STEPS=40 CARVE=1.0 CARVE_RANGE=128.0 FINE_EFFECTS GLOSSY_REFLECTIONS LAMP_RANGE=1 LIGHT_SHAFTS WATER_REFLECTIONS CLOUDS TAA BLOOM"),
 }
-NAMES = {"zh": "画质", "zh_note": "一键切换整套画质，只影响精细程度和帧数，不改风格。默认“均衡”，“旗舰”给高配显卡用。只改里面某一项也可以，改完会显示“自定义”", "en_note": "Switches the whole quality preset"}
+NAMES = {"zh": "画质", "zh_note": "一键切换整套画质，只影响精细程度和帧数，不改样子。默认“均衡”，“旗舰”给高配显卡用。只改里面某一项也可以，改完会显示“自定义”", "en_note": "Switches the whole quality preset"}
 
 
 
@@ -261,7 +303,7 @@ def own(page):
 
 
 ALL = [o for page in pages() for o in own(page)]
-QUICK = "EXPOSURE SATURATION NIGHT_BRIGHTNESS CLOUD_COVER"           # 首页上直接放的几项
+QUICK = "EXPOSURE NIGHT_BRIGHTNESS CAVE_BRIGHTNESS FOG_AMOUNT"           # 首页上直接放的几项
 
 
 def settings():
@@ -284,13 +326,32 @@ def settings():
     return "\n".join(out) + "\n"
 
 
+def skies():
+    """settings.glsl 里的天空预设。"""
+    number = lambda v: f"{v:.4g}" + ("" if "." in f"{v:.4g}" else ".0")
+    out = []
+    for i, zh, en, note, weather, tune in SKIES:
+        assert set(weather) <= set(WEATHER) and set(tune) <= set(TUNE), zh
+        out.append(f"#{'if' if i == SKIES[0][0] else 'elif'} CLOUD_TYPE == {i}                 // {zh}")
+        out.append("#define DAY_NOW Weather(" + ", ".join(number(weather.get(k, 0.0)) for k in WEATHER) + ")")
+        out.append("const float " + ", ".join(f"DAY_{k.upper()} = {number(v)}" for k, v in {**TUNE, **tune}.items()) + ";")
+    return "\n".join(out + ["#else", "const float " + ", ".join(f"DAY_{k.upper()} = {number(v)}" for k, v in TUNE.items()) + ";", "#endif"]) + "\n"
+
+
 def menu():
     """shaders.properties 里的菜单部分。"""
     out = ["sliders = " + " ".join(o["key"] for o in ALL if o["kind"] in "PN" or o.get("slider")), ""]
     out += [f"profile.{k} = {v[2]}" for k, v in PROFILES.items()]
-    out += ["", "screen = <profile> LOOK " + QUICK + " " + " ".join(f"[{p[0]}]" for p in PAGES), "screen.columns = 2"]
+    out += ["", "screen = <profile> [PRESETS] " + QUICK + " " + " ".join(f"[{p[0]}]" for p in PAGES if p[0] != "PRESETS"), "screen.columns = 2"]
     out += [f"screen.{p[0]} = " + " ".join(o["key"] if isinstance(o, dict) else f"[{o[0]}]" for o in p[4]) for p in pages()]
     return "\n".join(out) + "\n"
+
+
+def table():
+    """配套模组的“预设”页要列的东西：一组一行开头，下面每行是值、中文名、英文名、说明、图片。"""
+    groups = [("CLOUD_TYPE", "天空", "Sky", "sky", [("0", "每天都不一样", "Always changing", ANY_DAY.split("：")[1]), *((str(i), zh, en, note) for i, zh, en, note, *_ in SKIES)]),
+              ("MODE", "用途", "Purpose", "mode", MODES), ("LOOK", "颜色", "Colours", "look", LOOKS)]
+    return "".join(f"{key}\t{zh}\t{en}\n" + "".join("\t".join(i) + f"\t{pic}_{i[0]}.jpg\n" for i in items) for key, zh, en, pic, items in groups)
 
 
 def lang(i):
@@ -323,6 +384,7 @@ def write(root):
     for o in ALL:
         assert o["kind"] == "B" or o["default"] in o["values"], (o["key"], "默认值不在可选的值里")
     replace(root / "lib/settings.glsl", "// <<< 选项由 tools/options.py 生成，别直接改这里", "// >>> 选项结束", settings())
+    replace(root / "lib/settings.glsl", "// <<< 天空预设由 tools/options.py 生成，别直接改这里", "// >>> 天空预设结束", skies())
     replace(root / "shaders.properties", "# <<< 菜单由 tools/options.py 生成，别直接改这里", "# >>> 菜单结束", menu())
     for i, name in enumerate(("zh_CN", "en_US")):
         (root / f"lang/{name}.lang").write_text(lang(i), "utf-8", newline="\n")

@@ -32,7 +32,7 @@ vec3 torchLight(float level, vec3 lamp) {
     return pow(lamp, vec3(mix(1.9, 0.75, level))) * near * 1.35 * TORCH_BRIGHTNESS;
 }
 
-vec3 caveLight() { return vec3(0.0150, 0.0165, 0.0215) * CAVE_BRIGHTNESS * (0.5 + 1.2 * screenBrightness); }
+vec3 caveLight() { return vec3(0.0150, 0.0165, 0.0215) * CAVE_BRIGHTNESS * MODE_CAVE * (0.5 + 1.2 * screenBrightness); }
 
 /** 从背后透过来的光：逆光看花草树叶时会发亮。 */
 float throughLeaf(vec3 viewDir, vec3 lightDir) { return 0.32 + 1.9 * pow4(saturate(dot(viewDir, lightDir))); }

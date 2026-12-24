@@ -19,8 +19,8 @@ float airFog(float dist, float worldY, float outside, float wet) {
 #ifdef NETHER
     return 1.0 - exp(-dist * 0.0085 * NETHER_FOG - pow4(dist / SIGHT) * 3.0 * min(NETHER_FOG * 2.0, 1.0));
 #endif
-    float air = 1.0 - exp(-dist * (0.00050 * FOG_AMOUNT * LOOK_FOG * WORLD_HAZE * airy + wet * 0.0024 * RAIN_FOG) * mix(1.0, exp(-max(worldY - 70.0, 0.0) * 0.02), 0.6));
-    float edge = EDGE_FOG < 1.0 ? smoothstep(SIGHT * EDGE_FOG, SIGHT, dist) : 0.0;
+    float air = 1.0 - exp(-dist * (0.00050 * FOG_AMOUNT * MODE_HAZE * LOOK_FOG * WORLD_HAZE * airy + wet * 0.0024 * RAIN_FOG * MODE_RAIN) * mix(1.0, exp(-max(worldY - 70.0, 0.0) * 0.02), 0.6));
+    float edge = FOG_EDGE < 1.0 ? smoothstep(SIGHT * FOG_EDGE, SIGHT, dist) : 0.0;
     float all = max(air * (0.35 + 0.65 * outside), edge);
 #ifdef OTHER
     all = max(all, thickFog(dist));
@@ -40,7 +40,7 @@ float mist(float dist, vec3 dir) {
     // 一团浓一团淡，慢慢飘
     vec2 to = cameraPosition.xz + dir.xz * min(dist, 90.0), half_way = cameraPosition.xz + dir.xz * min(dist * 0.5, 45.0), drift = frameTimeCounter * vec2(0.0021, 0.0009);
     float puff = textureLod(noisetex, to / 90.0 + drift, 0.0).b * 0.6 + textureLod(noisetex, half_way.yx / 57.0 - drift, 0.0).b * 0.4;
-    return 1.0 - exp(-dist * thick * 0.0080 * GROUND_FOG * now * (0.30 + 1.40 * puff));
+    return 1.0 - exp(-dist * thick * 0.0080 * MIST * now * (0.30 + 1.40 * puff));
 }
 /** 薄雾的颜色：主要是天光，朝着太阳看时被照亮一些。 */
 vec3 mistColor(vec3 dir, vec3 lightDir, vec3 lightColor, vec3 skyLight) { return skyLight * 0.50 + lightColor * (0.022 + 0.16 * phaseMie(dot(dir, lightDir), 0.55)); }
@@ -52,7 +52,7 @@ vec4 fogAt(vec3 background, float dist, vec3 dir, float outside, float open, flo
 #endif
     vec4 fog = vec4(background * mix(0.12, 1.0, max(outside, open)), airFog(dist, cameraPosition.y + dir.y * dist, outside, wet));
 #if !defined NETHER && !defined END && !defined OTHER
-    if (GROUND_FOG > 0.0) {
+    if (MIST > 0.0) {
         float m = mist(dist, dir) * outside, all = 1.0 - (1.0 - fog.a) * (1.0 - m);
         fog = vec4((fog.rgb * fog.a * (1.0 - m) + mistColor(dir, lightDir, lightColor, skyLight) * m) / max(all, 1e-4), all);
     }

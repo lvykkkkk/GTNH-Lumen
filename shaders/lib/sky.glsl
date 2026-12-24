@@ -44,7 +44,7 @@ const vec3 MOON_TINT = vec3(1.25, 0.24, 0.17);
 #else
 const vec3 MOON_TINT = vec3(0.50, 0.64, 1.0);
 #endif
-const vec3 MOON_POWER = MOON_TINT * 0.46 * NIGHT_BRIGHTNESS;
+const vec3 MOON_POWER = MOON_TINT * 0.46 * NIGHT_POWER;
 
 /** 一层星星。把天空切成小格，少数格子里有一颗小球，天球从中间切过去就是一个圆点。scale 越大越密，size 是半径（弧度）。 */
 vec3 starLayer(vec3 dir, float scale, float chance, float size) {

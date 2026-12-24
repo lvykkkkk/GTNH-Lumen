@@ -4,11 +4,15 @@
 #define WEATHER_GIVEN
 #include "/lib/clouds.glsl"
 #include "/lib/distant.glsl"
-uniform sampler2D depthtex0, colortex1, colortex3;
+uniform sampler2D depthtex0, colortex1, colortex3, colortex10;
 uniform mat4 gbufferPreviousProjection, gbufferPreviousModelView;
 uniform vec3 previousCameraPosition;
 uniform int isEyeInWater;
 uniform float frameTime;
+#ifdef CLOUDS
+uniform sampler2D colortex12;                    // 上一步画好的荚状云和雷雨云
+#endif
+#include "/lib/skypast.glsl"
 in vec2 uv;
 flat in vec3 sunDir, lightDir, lightColor, skyLight, bounce;
 flat in float glassTop, shaftPower, gapHere;
@@ -162,36 +166,44 @@ vec3 aurora(vec3 dir, float noise) {
 }
 #endif
 
-/** 云、天上的光柱和极光。每帧只补一点，和前面许多帧叠在一起，几步就够干净。被地形挡住的地方不算新的，留着以前的：一露出来就有，水面反射也用得上。 */
-vec4 clouds(vec2 at, bool open) {
+/** 云、天上的光柱和极光。每帧只补一点，和前面许多帧叠在一起，几步就够干净。被地形挡住的地方不算新的，留着以前的：一露出来就有，水面反射也用得上。
+    人飞到云上面时，云会盖住地面，地面上的也算，只算到地面为止（limit）。 */
+vec4 clouds(vec2 at, bool open, float limit, float kind) {
     vec4 none = vec4(0.0, 0.0, 0.0, 1.0);
 #ifdef SKY_LAYER
     vec3 dir = normalize(worldFromView(viewFromScreen(vec3(at, 1.0))) - gbufferModelViewInverse[3].xyz);
     if (dir.y < 0.015 && cameraPosition.y < CLOUD_LOW) return none;
     if (abs(dir.y) < 1e-4) dir.y = 1e-4;                                                  // 站得比云底高，平着看、往下看也有云。正平着看会除以零
-    // 这块云上一帧在画面的哪里
-    vec3 spot = dir * clamp((CLOUD_LOW + 40.0 - cameraPosition.y) / dir.y, 80.0, 3000.0) + gbufferModelViewInverse[3].xyz + cameraPosition - previousCameraPosition;
-    spot.xz += CLOUD_WIND * frameTime;                                      // 云自己也在走
-    vec4 q = gbufferPreviousProjection * (gbufferPreviousModelView * vec4(spot, 1.0));
-    vec2 was = q.xy / q.w * 0.5 + 0.5 + jitterAt(frameCounter - 1) * 0.5;
-    bool seen = q.w > 0.0 && abs(was.x - 0.5) < 0.5 && abs(was.y - 0.5) < 0.5;
+    bool seen;
+    vec2 was = skyWas(dir, seen);
     vec4 old = seen ? textureLod(colortex3, was, 0.0) : none;
-    if (!(old.a >= 0.0 && old.a <= 1.0 && dot(old.rgb, old.rgb) < 1e6)) { old = none; seen = false; }
-    // 像棋盘那样每帧只算一半，两帧轮完。格子不能小，显卡是一小片一小片干活的，隔一个像素算一个省不下来
-    bool rest = ((int(gl_FragCoord.x) >> 3) + (int(gl_FragCoord.y) >> 3) + frameCounter & 1) == 0;
+    if (!skySane(old)) { old = none; seen = false; }
+#ifdef CLOUDS
+    if (seen && aboveClouds() && any(greaterThan(abs(textureGather(colortex10, was, 3) - kind), vec4(0.06)))) {                 // 上一帧这里只算到一面墙为止，墙移开了，那份不能接着用
+        ivec2 q = ivec2(was * vec2(textureSize(colortex10, 0)));
+        if (abs(texelFetch(colortex10, q, 0).a - kind) > 0.06) seen = false;
+        else { old = texelFetch(colortex3, q, 0); seen = skySane(old); }                                                        // 在边上：只取对得上的那一格，不和旁边的混
+    }
+#endif
+    bool rest = skyRests();
+#ifdef CLOUDS
+    if (aboveClouds() && distance(cameraPosition, previousCameraPosition) > 0.05) rest = false;                            // 贴着云飞，云在画面上挪得快，隔格算边上会有锯齿
+#endif
     if (!open || rest && seen) return old;
-    float dither = fract(ign(gl_FragCoord.xy, 0) + float(frameCounter >> 1 & 1023) * 0.6180340);
+    float dither = skyDither();
     vec4 now = none;
 #ifdef CLOUDS
-    // 太阳贴着地平线的那一阵，光从下面照上来，云底发红
-    vec3 dusk = vec3(1.0, 0.36, 0.20) * 0.30 * smoothstep(-0.17, -0.03, sunDir.y) * smoothstep(0.14, 0.0, sunDir.y) * (0.30 + 0.70 * sqr(saturate(dot(dir, sunDir) * 0.5 + 0.5))) * (1.0 - rainStrength) * DUSK;
-    now = cloudMarch(cameraPosition, dir, lightDir, mix(lightColor, vec3(luma(lightColor)), 0.60 * smoothstep(0.1, 0.45, lightDir.y)) * 0.60, skyLight * mix(vec3(0.17, 0.20, 0.25), vec3(0.44, 0.46, 0.50), rainStrength) + dusk * 0.45, skyLight * mix(vec3(0.07, 0.08, 0.105), vec3(0.24, 0.25, 0.275), rainStrength) + bounce * 0.07 + dusk, dither, rainStrength);
+    vec3 light, top, low;
+    cloudLight(dir, sunDir, lightDir, lightColor, skyLight, bounce, rainStrength, light, top, low);
+    now = cloudMarch(cameraPosition, dir, limit, lightDir, light, top, low, dither, rainStrength);
+    Weather w = weatherNow();
+    if (max(w.lens, w.storm) * (1.0 - rainStrength) > 0.01) { vec4 far = texelFetch(colortex12, ivec2(gl_FragCoord.xy), 0); now = vec4(now.rgb + far.rgb * now.a, now.a * far.a); }          // 大云在这一层后面
 #endif
 #ifdef CLOUD_BEAMS
-    now.rgb += beams(dir, dither);
+    if (limit > 1e8) now.rgb += beams(dir, dither);
 #endif
 #if AURORA > 0 && !defined OTHER && !defined END && !defined NETHER
-    now.rgb += aurora(dir, dither) * now.a;                               // 极光比云高，被云挡住
+    if (limit > 1e8) now.rgb += aurora(dir, dither) * now.a;                               // 极光比云高，被云挡住
 #endif
     return seen ? mix(old, now, mix(0.17, 0.38, saturate(length((was - uv) * vec2(viewWidth, viewHeight)) * 0.1))) : now;
 #else
@@ -223,7 +235,12 @@ void main() {
     float dist = length(world);
     extra = vec4(1.0, 0.0, 0.0, 1.0);
     tint = vec4(1.0);
-    cloud = clouds(at, sky);
+    bool over = false;
+#ifdef CLOUDS
+    over = aboveClouds();
+#endif
+    tint.a = sky ? 1.0 : 0.9 * dist / (dist + 150.0);           // 记下这一格的云算到多远：1 是一直看到天上，小的是到地面为止。合成时、接着用旧画面时都不能混
+    cloud = clouds(at, sky || over, sky ? 1e9 : dist, tint.a);
 #ifdef CLOUD_BEAMS
     if (depth < 1.0 || away || isEyeInWater == 1)               // 天空的已经在云里面了
 #elif defined TWILIGHT
