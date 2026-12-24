@@ -3,6 +3,9 @@
 GTNH-Lumen ships no code, textures or jars from Minecraft, GT New Horizons, Angelica or any other shader pack.
 本仓库不包含 Minecraft、GT New Horizons、Angelica 或其他光影包的代码、贴图和 jar。
 
+The optional PBR pack on the release page is calculated from the block textures of Minecraft and 115 mods. It contains none of those textures and is not covered by the MIT licence: see [docs/pbr-credits.md](docs/pbr-credits.md).
+发布页上可选的 PBR 材质包，是照着 Minecraft 原版和 115 个模组的方块贴图算出来的，不含这些贴图本身，也不在 MIT 许可证范围内，见 [docs/pbr-credits.md](docs/pbr-credits.md)。
+
 ## Included code / 直接用到的代码
 
 `hash12` in `shaders/lib/common.glsl` is from [Hash without Sine](https://www.shadertoy.com/view/4djSRW) by David Hoskins:

@@ -55,7 +55,7 @@ From gathering clouds to the end of the rain, and snow:
 - **Lamps:** each lamp's colour comes from its own texture, modded lamps included.
 - **Weather:** rain comes in sizes, and the clouds follow. Light rain has thin, pale clouds with bright patches. Heavy rain has low, thick, dark grey ones. Thunderstorms are the darkest, with pouches hanging underneath; lightning flickers inside them, and a strike lights up the clouds and the ground. When it snows, sky and land turn white, and open ground, roofs and treetops slowly get a white cover that melts once it stops (for show only; no snow is placed). Deserts just turn overcast. The clouds gather before the rain falls and break up after it stops, sometimes with a rainbow, and after a storm the thunderheads stay on the horizon for a while.
 - **Water and rain:** reflections, refraction and caustics. When it rains the ground gets wet, puddles form, and the drops make rings on the water. Under a glass roof the ground stays dry and free of snow.
-- **3D textures:** gaps between bricks and planks, and the seams and grilles of machines, are really recessed. They have depth when seen from the side and cast shadows in low sunlight. This is worked out for every block, with no resource pack needed. To give metals, gems and glass their own reflections, you can also [make a PBR pack](#pbr-pack).
+- **3D textures:** gaps between bricks and planks, and the seams and grilles of machines, are really recessed. They have depth when seen from the side and cast shadows in low sunlight. This is worked out for every block, with no resource pack needed. To give metals, gems and glass their own reflections, you can also add the [PBR pack](#pbr-pack).
 - **GTNH blocks:** 1,418 of 4,293 are sorted into material classes (plants, leaves, lamps, molten metals, machine casings, ores, metal blocks and so on). The rest are drawn as ordinary blocks, and the ones that give off light still glow.
 - **GTNH items and machines:** the ones with their own effects, such as Universium and the Eye of Harmony, show the right colours (needs GTNH Lumen Fix).
 - **Dimensions:** the Overworld, Nether, End and Twilight Forest each have their own sky and lighting. Forty planets, moons and asteroid belts were checked one by one: Saturn in the sky, the thick fog on Venus and the dim days on Pluto all follow what the mods intend.
@@ -70,12 +70,13 @@ From gathering clouds to the end of the rain, and snow:
 
 **Steps:**
 
-1. Open [Releases](../../releases) and download the two assets. Do not unzip them, and skip "Source code".
+1. Open [Releases](../../releases) and download the assets. The first two are needed, the third is optional. Do not unzip them, and skip "Source code".
 
    | File | Put it in |
    |---|---|
    | `GTNH-Lumen-Shaders-0.3.zip`, the shader pack | `.minecraft/shaderpacks` |
    | `gtnh-lumen-fix-0.3.jar`, the GTNH Lumen Fix mod | `.minecraft/mods` |
+   | `GTNH-Lumen-PBR-1.0.zip`, optional, the [PBR pack](#pbr-pack) | `.minecraft/resourcepacks` |
 
    Keep the zip's name starting with `GTNH-Lumen`. GTNH Lumen Fix recognises the pack by it, and the speed-up is lost under any other name.
 
@@ -91,7 +92,7 @@ To switch the shaders on and off quickly, go to Options, Controls, Iris Keybinds
 
 **Moving to a new modpack version:** copy the `shaderpacks` folder and `gtnh-lumen-fix-0.3.jar` over.
 
-**Uninstalling:** delete both files.
+**Uninstalling:** delete these files.
 
 ## What it changes in your game
 
@@ -102,7 +103,7 @@ To switch the shaders on and off quickly, go to Options, Controls, Iris Keybinds
 | Heat and fan noise | With no frame rate limit the graphics card runs at full load. If it gets too hot or loud, cap the frame rate at 60 in Video Settings; in our test the card was then about a quarter busy |
 | Nights and caves | **Easier to see in.** Darkerer, which comes with the modpack, makes every unlit place pitch black. With the shaders on, moonlight shows the ground at night and caves show faint outlines. To keep the original difficulty, set Darkest cave light to 0 and Night brightness to its lowest value |
 | Switching shaders | The first time takes a few seconds, during which the picture freezes |
-| Saves | Not touched. Delete the two files and everything is as before |
+| Saves | Not touched. Delete the files and everything is as before |
 | Servers and other players | Only what you see changes, and how rain and thunder sound to you. Neither the server nor other players need anything |
 | Mobs and machines | No change. Light levels, mob spawning and machines work as before |
 | Weather | When it rains, for how long and where lightning strikes are as before. The size of the rain and the white cover while it snows only change what you see and hear |
@@ -204,23 +205,22 @@ Optional. With it, steel plates, gold blocks, gems, screens and wood each reflec
 |---|---|
 | ![Without the PBR pack](docs/images/compare/pbr-off.jpg) | ![With the PBR pack](docs/images/compare/pbr-on.jpg) |
 
-This repository has the tool, not the finished pack. The pack is worked out from the textures of the mods, some of which do not allow redistribution, so you make it from the files on your own computer.
-
-1. Install [Python](https://www.python.org/downloads/) 3.10 or newer, download and unzip the source code of this repository, open a command line in that folder and run:
-
-   ```
-   pip install numpy pillow
-   python tools/pbr.py --game "path to the .minecraft folder of GTNH"
-   ```
-
-   After a minute or two you get `dist/GTNH-Lumen-PBR-1.0.zip`.
-2. Put it in `.minecraft/resourcepacks`, enable it in the game under Options, Resource Packs, and wait for the game to reload.
+1. Download `GTNH-Lumen-PBR-1.0.zip` from [Releases](../../releases) and put it in `.minecraft/resourcepacks` without unzipping it.
+2. Enable it in the game under Options, Resource Packs, and wait for the game to reload.
 3. In the shader settings, turn on Use PBR resource pack on the Materials page.
+
+**Sources and rights:** a program worked this pack out from the block textures of Minecraft and 115 mods. It holds only relief and reflection maps, none of the original textures. Those belong to their authors, who did not take part in the pack and do not endorse it. The pack is not covered by this repository's MIT licence and is for non-commercial use only. The mods and their authors are listed in [docs/pbr-credits.md](docs/pbr-credits.md) and inside the pack. If you are the author of one of these mods and want your part taken out, open an issue and it will be removed.
 
 - **Same art style.** No texture is replaced. The pack only adds relief and reflections, at the resolution of the original textures.
 - **How materials are told apart.** First by the texture name and the material the block is registered with; where that says nothing, an AI looked at the picture. Its answers are in `tools/looks.tsv`. If one is wrong, edit that file and run the tool again.
 - **Cost.** Hardly any frame rate, and about 0.6 GB more video memory at 1440p.
 - **Not covered.** Water, plants, fire, creatures and items in your hand.
+- **Make your own.** The finished pack matches GTNH 2.9.3. For another version of the modpack, or if you added mods, you can make one yourself: install [Python](https://www.python.org/downloads/) 3.10 or newer, download and unzip the source code of this repository, open a command line in that folder and run the two lines below. After a minute or two you get `dist/GTNH-Lumen-PBR-1.0.zip`.
+
+  ```
+  pip install numpy pillow
+  python tools/pbr.py --game "path to the .minecraft folder of GTNH"
+  ```
 
 ## Troubleshooting
 
@@ -242,7 +242,7 @@ This repository has the tool, not the finished pack. The pack is worked out from
 
 - AMD and Intel graphics and playing on a server are untested.
 - On Fast and Balanced, other creatures cast no long shadows. Use Beauty or Extreme, or turn on Creature shadows.
-- The only PBR pack tested is the one made by the tool in this repository, not packs made by others.
+- The only PBR pack tested is the one offered here, not packs made by others.
 - Only the Overworld has volumetric clouds. While thunderstorms or lenticular clouds are in the sky, the frame rate is about 5% lower. A few planets have blocky vanilla clouds, which are hidden while the shaders are on. In other dimensions rain comes without these clouds, but its size and streaks work the same.
 - Rain and snow lower the frame rate. On Extreme, light rain costs about 8%, heavy rain and thunderstorms about 14%, and snow 5 to 9%. Rain slows the game down without shaders too.
 - A server does not say in advance that rain is coming, so there the clouds only gather once it has started, and you see the rain ten to fifteen seconds late.
@@ -277,11 +277,11 @@ python tools/parse.py --game "path to the .minecraft folder of GTNH"
 | `shaders/world0`, `world-1`, … | Entry files for each dimension, generated by `build.py`. Do not edit |
 | `tools/options.py` | Every setting and preset, defined once: name, explanation, values and default |
 | `tools/blockmap.py` | Sorts blocks into classes and writes `block.properties`, using `blocks.tsv` |
-| `tools/pbr.py` | Makes the PBR pack. Materials that names do not reveal are listed in `looks.tsv` |
+| `tools/pbr.py` | Makes the PBR pack and the source list inside it. Materials that names do not reveal are listed in `looks.tsv` |
 | `mod/src` | GTNH Lumen Fix. `mod/stubs` holds empty stand-ins for game classes, used only for compiling; `mod/assets/presets` holds the pictures of the preset page |
 
 Code comments are in Chinese.
 
 ## License
 
-[MIT](LICENSE). See [THIRD_PARTY.md](THIRD_PARTY.md) for third-party code and published methods.
+[MIT](LICENSE). See [THIRD_PARTY.md](THIRD_PARTY.md) for third-party code and published methods. The PBR pack on the release page is not covered by it; see [docs/pbr-credits.md](docs/pbr-credits.md).

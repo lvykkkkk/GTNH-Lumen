@@ -1,6 +1,6 @@
 """给 GTNH 的每张方块贴图算出凹凸、反光和发光，打成 PBR 材质包（LabPBR 格式，分辨率和原贴图一样）。
 
-python tools/pbr.py --dump 文件夹            用游戏里导出的图集（atlas.raw、sprites.tsv、paths.tsv），最全
+python tools/pbr.py --dump 文件夹            用游戏里导出的图集（atlas.raw、sprites.tsv、paths.tsv），最全。再加上 --game，才能写出来源名单
 python tools/pbr.py --game .minecraft文件夹  直接读各模组 jar 里的贴图。少数模组在运行时才切出来的贴图读不到，光影会自己算
 加 --preview 图片 名字片段,名字片段            只画预览：原图、高低、光滑度、斜光照上去的样子
 
@@ -425,6 +425,60 @@ def from_game(game):
                 yield name, n, "", a[:k, :k]
 
 
+def credits(game, spaces):
+    """每个命名空间来自哪个模组、谁做的，从各 jar 的 mcmod.info 里读。返回 {(模组, 作者, 网址): 几张贴图}。"""
+    best = {}
+    for jar in sorted((Path(game) / "mods").rglob("*.jar")):
+        with zipfile.ZipFile(jar) as z:
+            names = z.namelist()
+            here = collections.Counter(n.split("/")[1].lower() for n in names if re.match(r"assets/[^/]+/textures/blocks/.*\.png$", n, re.I))
+            text = re.sub(r",(\s*[\]}])", r"\1", z.read("mcmod.info").decode("utf-8", "replace")) if "mcmod.info" in names else "[]"          # 有的多写了逗号
+        try: info = json.loads(text, strict=False)
+        except ValueError: info = []
+        info = [i for i in (info.get("modList", []) if isinstance(info, dict) else info) if isinstance(i, dict)]
+        for space, n in here.items():
+            if n > best.get(space, (0,))[0]: best[space] = (n, next((i for i in info if str(i.get("modid", "")).lower() == space), info[0] if info else {}), jar.stem)
+    best["minecraft"] = (0, {"name": "Minecraft", "authorList": ["Mojang Studios"], "url": "https://www.minecraft.net/"}, "")
+    best["carpentersblockscachedresources"] = best.get("carpentersblocks", (0, {}, "Carpenter's Blocks"))                 # 它自己运行时存的一份
+    out = collections.Counter()
+    for space, n in spaces.items():
+        _, i, jar = best.get(space, (0, {}, space))
+        who, url = i.get("authorList") or i.get("authors") or [], str(i.get("url") or "").strip()
+        who = re.sub(r"\s*\|.*", "", ", ".join(map(str, who)) if isinstance(who, list) else str(who)) or {"littletiles": "CreativeMD"}.get(space, "?")
+        out[i.get("name") or jar, who, url if re.match(r"https?://", url) and not url.endswith("/MyMod") else ""] += n
+    return out
+
+
+def notice(rows):
+    """放进包里的说明：是什么、怎么用、照着谁的贴图算的。"""
+    lines = [f"- {name} | {who}" + (f" | {url}" if url else "") for (name, who, url), _ in sorted(rows.items(), key=lambda x: (x[0][0] != "Minecraft", x[0][0].lower()))]
+    return f"""# GTNH-Lumen PBR {VERSION}
+
+Normal (`_n`) and specular (`_s`) maps for {sum(rows.values())} block textures of GT New Horizons, in LabPBR format.
+给 GT New Horizons 的 {sum(rows.values())} 张方块贴图配的凹凸图（`_n`）和反光图（`_s`），LabPBR 格式。
+
+Put the zip in `.minecraft/resourcepacks`, enable it under Options, Resource Packs, then turn on "Use PBR resource pack" on the Materials page of the shader settings.
+把 zip 放进 `.minecraft/resourcepacks`，在“选项”“资源包”里启用，再到光影设置的“方块质感”里打开“使用 PBR 材质包”。
+
+## Sources and rights / 来源和版权
+
+- These maps were calculated by a program from the block textures of Minecraft and the mods below. None of the original textures are included.
+  这些图是程序照着 Minecraft 原版和下面这些模组的方块贴图算出来的，不含任何原来的贴图。
+- The original textures belong to their authors. Mojang, the mod authors and the GTNH team did not take part in this pack and do not endorse it.
+  原来的贴图归各自的作者所有。Mojang、各模组的作者和 GTNH 团队没有参与制作，也没有为它背书。
+- The pack is not covered by the MIT licence of GTNH-Lumen. It is free, for non-commercial use only. Keep this list when you share it.
+  这个包不在 GTNH-Lumen 的 MIT 许可证范围内，免费，只供非商业使用。转发时请保留这份名单。
+- Are you the author of one of these mods and want your part taken out? Open an issue and it will be removed: https://github.com/lvykkkkk/GTNH-Lumen/issues
+  你是其中某个模组的作者，不希望自己那部分在里面？到上面的网址提一声，会把它去掉。
+
+## Mods / 模组
+
+Names and authors as written in each mod's own files. Many of these mods are now maintained by the GTNH team: https://github.com/GTNewHorizons
+名字和作者照各模组自己的文件写。其中不少现在由 GTNH 团队维护。
+
+""" + "\n".join(lines) + "\n"
+
+
 def build(sprites):
     groups, rocks = {}, {}
     for name, path, users, a in sprites:
@@ -514,7 +568,7 @@ def main():
         def put(n, b, how=zipfile.ZIP_STORED):
             i = zipfile.ZipInfo(n, stamp); i.compress_type = how; z.writestr(i, b)
         put("pack.mcmeta", json.dumps({"pack": {"pack_format": 1, "description": "\u00a7bGTNH-Lumen PBR\u00a7r  \u51f9\u51f8\u3001\u53cd\u5149\u3001\u53d1\u5149"}}, ensure_ascii=True).encode())
-        seen = set()
+        seen, spaces = set(), collections.Counter()
         made = build(sprites)
         with ThreadPoolExecutor() as pool:
             while part := list(itertools.islice(made, 2048)):
@@ -523,7 +577,9 @@ def main():
                     if stem in seen: continue                       # 同一个文件，有的模组用两个名字登记
                     seen.add(stem)
                     put(stem + "_n.png", n); put(stem + "_s.png", s)
-                    done += 1; kinds[kind] = kinds.get(kind, 0) + 1
+                    done += 1; kinds[kind] = kinds.get(kind, 0) + 1; spaces[path.split("/")[1].lower()] += 1
+        if a.game: put("CREDITS.txt", notice(credits(a.game, spaces)).encode(), zipfile.ZIP_DEFLATED)
+        else: print("没有给 --game，包里就没有来源名单，不要拿去发布")
     print(done, "张贴图，", {k: v for k, v in sorted(kinds.items(), key=lambda x: -x[1])}); print(out, round(out.stat().st_size / 1e6, 1), "MB")
 
 

@@ -31,7 +31,7 @@ Update both files. 两个文件都要换。
 - Reflection quality above 14 now makes a difference. “倒影精细度”调到 14 以上，现在真的会更细。
 - 10 to 15% slower than 0.2 on the same profile, because of the clouds, the longer 3D textures and the weather; up to about 5% more while thunderstorms or lenticular clouds are in the sky. 同一档画质比 0.2 慢 10% 到 15%，用在云、更远的立体贴图和天气上；天上有雷雨云或飞碟云时，最多再慢 5% 左右。
 - Rain and snow lower the frame rate further: on Extreme about 8% in light rain and 14% in heavy rain. 下雨、下雪时帧数还会再低一些：极致档小雨低 8% 左右，大雨低 14% 左右。
-- New tool: `tools/pbr.py` makes a PBR pack for the whole modpack from your own files. 新工具 `tools/pbr.py`：用你自己电脑上的文件，给整个整合包生成 PBR 材质包。
+- An optional PBR pack for the whole modpack, ready to download, and `tools/pbr.py`, the tool that makes it. Sources and authors are listed in `docs/pbr-credits.md`. 可选的 PBR 材质包，覆盖整个整合包，直接下载就能用；生成它的工具是 `tools/pbr.py`。来源和作者名单见 `docs/pbr-credits.md`。
 
 **GTNH Lumen Fix (companion mod / 配套模组)**
 
