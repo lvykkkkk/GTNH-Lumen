@@ -5,6 +5,7 @@
 #include "/lib/shadow.glsl"
 #include "/lib/light.glsl"
 #include "/lib/fog.glsl"
+#include "/lib/flash.glsl"
 uniform sampler2D depthtex0, colortex0, colortex1, colortex3, colortex4, colortex6, colortex8, colortex9, colortex10;
 #ifdef CLOUDS
 #include "/lib/cloudmix.glsl"
@@ -13,7 +14,9 @@ uniform int isEyeInWater;
 uniform float blindness;
 in vec2 uv;
 flat in vec3 sunDir, lightDir, lightColor, skyLight, bounce;
-flat in float outside, shaftPower, above;
+flat in float outside, shaftPower, above, haze, drip, gathered;
+flat in vec4 flash;
+uniform float rain_wind;
 in float sunny;                      // 云有没有挡住太阳，1 是没有
 /* RENDERTARGETS: 0 */
 layout(location = 0) out vec4 color;
@@ -42,7 +45,7 @@ vec3 waveNormal(vec2 p, float dist) {
     const float e = 0.09 * WAVE_SIZE;
     bool fine = dist < 48.0;                     // 最细的一层远处看不出来
     float h = waveHeight(p, fine), x = waveHeight(p + vec2(e, 0.0), fine), z = waveHeight(p + vec2(0.0, e), fine);
-    float power = 0.55 * WATER_WAVES * WAVE_SIZE * (1.0 + rainStrength) / (1.0 + dist * 0.018);
+    float power = 0.55 * WATER_WAVES * WAVE_SIZE * (1.0 + rain_wind) / (1.0 + dist * 0.018);
     return normalize(vec3((h - x) / e * power * 0.35, 1.0, (h - z) / e * power * 0.35));
 }
 
@@ -98,12 +101,14 @@ vec3 skyWithClouds(vec3 dir) {
     if (dot(mat3(gbufferModelView) * dir, vec3(0.0, 0.0, -1.0)) > 0.05 && abs(s.x - 0.5) < 0.5 && abs(s.y - 0.5) < 0.5) {
         vec4 cloud = textureLod(colortex3, s.xy, 0.0);
         c = c * cloud.a + cloud.rgb;
+        if (flash.w > 0.004) c += zapCloud(cloud, dir, flash, skyLight);
     }
 #endif
     return c;
 }
 
 void main() {
+    covered = gathered;
     ivec2 px = ivec2(gl_FragCoord.xy);
     float front = texelFetch(depthtex0, px, 0).r;
     vec2 at = uv - jitter() * 0.5;
@@ -130,7 +135,15 @@ void main() {
     if ((front < 1.0 || away) && readSurface(texelFetch(colortex1, px, 0), flatN, lm, mat, param) && mat == M_WATER) {
         bool under = isEyeInWater == 1;
         vec3 n = flatN;
-        if (abs(flatN.y) > 0.6) { n = waveNormal((world + cameraPosition).xz, dist); if (under) n = -n; }
+        float rings = 0.0;
+        if (abs(flatN.y) > 0.6) {
+            n = waveNormal((world + cameraPosition).xz, dist);
+            if (drip > 0.02 && dist < 28.0 && lm.y > 0.9) {                      // 雨点打出的涟漪
+                float much = drip * fallsAt(world).x * (1.0 - dist / 28.0);
+                if (much > 0.02) { vec3 d = drips((world + cameraPosition).xz, much) * (1.0 - dist / 28.0); n = normalize(n + vec3(d.x, 0.0, d.y) * 0.24); rings = d.z; }
+            }
+            if (under) n = -n;
+        }
         else if (dot(n, dir) > 0.0) n = -n;
 
         // 折射：水底稍微扭一扭
@@ -147,6 +160,7 @@ void main() {
         float beyond = max(bottom / max(-view.z, 0.01), 1.0), through = length(view) * (beyond - 1.0);
         float open = lm.y * lm.y;
         vec3 fill = (skyLight * 0.62 * open + lightColor * sunny * 0.30 * open * saturate(lightDir.y) + torchLight(lm.x, plainLamp()) * 0.25 + caveLight()) * WATER_TINT * 3.4;
+        if (flash.w > 0.004) fill += zapOn(vec3(0.0, 1.0, 0.0), flash) * open * WATER_TINT * 1.2;
 #ifdef CAUSTICS
         if (!under) {                                                                    // 阳光穿过水波，在水底晃动的光纹
             vec3 ray = viewFromScreen(vec3(to - jitter() * 0.5, front)), ground = worldFromView(ray * (bottom / max(-ray.z, 0.01)));        // 这个像素看到的是水底哪一点
@@ -182,11 +196,11 @@ void main() {
             shadow *= max(abs(p.x), abs(p.y)) > 0.97 ? 1.0 : textureLod(shadowtex0HW, shadowDistort(p) * 0.5 + 0.5 - vec3(0.0, 0.0, 0.0004), 0.0);
         }
 #endif
-        c = mix(behind, mirror, f);
+        c = mix(behind, mirror, f) + (under ? 0.0 : rings) * skyLight * 0.20;
         if (!under) c += min(lightColor * specular(n, dir, lightDir, 0.085) * shadow * open * 0.55 * SUN_GLITTER, vec3(24.0));
         float rim = saturate(1.0 - through * 2.6) * step(0.6, abs(flatN.y)) * (under || away ? 0.0 : 1.0);          // 岸边一圈浅浅的水沫
         c = mix(c, (skyLight + lightColor * shadow * 0.5) * open * 0.30, min(rim * rim * 0.45 * FOAM, 1.0));
-        if (!under) { vec4 fog = fogAt(skyBase(colortex6, dir, sunDir), dist, dir, outside, lm.y, rainStrength, lightDir, lightColor, skyLight); if (!away) fog.a = max(fog.a, bareRim(world, px)); c = veil(c, fog); }
+        if (!under) { vec4 fog = fogAt(skyBase(colortex6, dir, sunDir), dist, dir, outside, lm.y, haze, lightDir, lightColor, skyLight); if (!away) fog.a = max(fog.a, bareRim(world, px)); c = veil(c, fog); }
     } else if (airBehind) c = c * (1.0 - air.a * 0.5) + air.rgb * 0.5;                           // 玻璃、冰：不知道有多透，取一半
 
 #ifdef CLOUDS

@@ -38,7 +38,7 @@ def main():
         for path in sorted([*glsl.PACK.glob("*/*.vsh"), *glsl.PACK.glob("*/*.fsh"), *glsl.PACK.glob("*/*.csh")]):
             if path.parent.name not in ("program", "lib"):
                 (code / f"{path.parent.name}-{path.name}").write_text(source.text(f"{path.parent.name}/{path.name}"), "utf-8", newline="\n")
-        out = subprocess.run([build.tool("java", a.jdk), "-Dfile.encoding=UTF-8", "-Dstdout.encoding=UTF-8", "-cp", f"{tmp}{os.pathsep}{classpath}", "Parse", code], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
+        out = subprocess.run([build.tool("java", a.jdk), "-Dfile.encoding=UTF-8", "-Dstdout.encoding=UTF-8", "-cp", f"{tmp}{os.pathsep}{classpath}", "Parse", code, glsl.PACK / "shaders.properties"], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
     print(out[-5000:].strip())
     sys.exit("，0 处有问题" not in out)
 

@@ -1,6 +1,7 @@
 // 荚状云、雷雨云。只算这一帧的，下一步和低处的云合在一起再叠帧
 #include "/lib/common.glsl"
 #include "/lib/atmosphere.glsl"
+#define WEATHER_GIVEN
 #include "/lib/clouds.glsl"
 #include "/lib/distant.glsl"
 uniform sampler2D depthtex0, colortex3;
@@ -33,21 +34,21 @@ void main() {
     float limit = 1e9;
     vec2 at = uv - jitter() * 0.5;
     if (all(lessThan(four, vec4(1.0)))) {                                                  // 被地形挡住了
-        if (!aboveClouds()) return;
+        if (!aboveClouds(weatherNow())) return;
         limit = length(worldFromView(viewFromScreen(vec3(at, near))));
 #ifdef DISTANT_HORIZONS
         if (near >= 1.0) limit = length(worldFromView(viewFromDistant(vec3(at, min(min(there.x, there.y), min(there.z, there.w))))));                 // 远景用的是另一套深度
 #endif
     }
     vec3 dir = normalize(worldFromView(viewFromScreen(vec3(at, 1.0))) - gbufferModelViewInverse[3].xyz);
-    if (dir.y < 0.015 && cameraPosition.y < CLOUD_LOW) return;
+    if (dir.y < 0.015 && eyeHigh(weatherNow()) < CLOUD_LOW) return;
     if (abs(dir.y) < 1e-4) dir.y = 1e-4;
-    if (!aboveClouds()) {                                                                  // 飞在云上面时下一步的判断更细，这里就每格都算
+    if (!aboveClouds(weatherNow())) {                                                                  // 飞在云上面时下一步的判断更细，这里就每格都算
         bool seen;
         vec2 was = skyWas(dir, seen);
         if (seen && skyRests() && skySane(textureLod(colortex3, was, 0.0))) return;                  // 要和下一步的判断一样，不然会留下空格子
     }
     vec3 light, top, low;
-    cloudLight(dir, sunDir, lightDir, lightColor, skyLight, bounce, rainStrength, light, top, low);
+    cloudLight(dir, sunDir, lightDir, lightColor, skyLight, bounce, light, top, low);
     giant = giants(cameraPosition, dir, limit, lightDir, light, top, low, skyDither(), much);
 }

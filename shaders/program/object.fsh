@@ -96,6 +96,6 @@ void main() {
 #endif
     float shadow = smoothstep(0.75, 0.95, openSky(lm.y)) * 0.75;
     vec3 lit = lightSurface(albedo, n, at, glow ? M_GLOW : M_ENTITY, shine, shadow, 1.0, dir, Sun(lightDir, lightColor, skyLight, bounce, plainLamp()));
-    if (isEyeInWater == 0) { vec4 fog = fogAt(skyBase(colortex6, dir, sunDir), dist, dir, outside, lm.y, rainStrength, lightDir, lightColor, skyLight); lit = mix(lit, fog.rgb, fog.a); }
+    if (isEyeInWater == 0) { vec4 fog = fogAt(skyBase(colortex6, dir, sunDir), dist, dir, outside, lm.y, rainHaze(rainNow()), lightDir, lightColor, skyLight); lit = mix(lit, fog.rgb, fog.a); }
     color = vec4(lit, c.a);
 }

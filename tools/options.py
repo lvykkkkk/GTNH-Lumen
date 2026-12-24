@@ -67,7 +67,7 @@ SKIES = [
     (20, "万里无云", "Clear", "什么云都没有", dict(cover=-1.0, kind=0.3), {}),
 ]
 ANY_DAY = "每天都不一样：每隔六七分钟随机配一种天，慢慢变过去，同一个服务器里大家看到的一样"
-WEATHER = "cover kind wisps scales veil lens bags waves storm dark".split()
+WEATHER = "cover kind wisps scales veil lens bags waves storm dark drop calm gain front scud murk".split()
 TUNE = dict(size=1.0, thick=1.0, low=0.0, dense=1.0, detail=1.0, light=1.0, shade=1.0, high=1.0, dusk=1.0)
 GIVEN = {"-1.0": ("跟着预设", "From preset")}
 
@@ -122,7 +122,7 @@ PAGES = [
         P("AO_RADIUS", "1.0", "0.5 0.75 1.0 1.5 2.0", "角落阴影范围", "从墙角往外暗多远", "Corner shading radius"),
         B("FINE_EFFECTS", False, "特效按全分辨率算", "角落阴影、近处的细小影子、光柱和云，平时按一半的分辨率算再放大。打开后更细腻，显卡在这几样上的负担变成四倍，给高配显卡用", "Full-resolution effects"),
     ]),
-    ("SKY", "天空", "Sky", "天空的颜色、太阳月亮、星星、极光、彩虹", [
+    ("SKY", "天空", "Sky", "天空的颜色、太阳月亮、星星、极光", [
         P("SKY_DEPTH", "1.0", "0.0 0.5 1.0 1.5 2.0 3.0", "天空蓝的深浅", "越大头顶的蓝越深，像高原上的天", "Sky depth"),
         P("SUNSET", "1.0", "0.0 0.5 1.0 1.5 2.0 3.0", "晚霞浓度", "日出日落时天边有多红", "Sunset strength"),
         P("SUN_SIZE", "1.0", "0.5 0.75 1.0 1.5 2.0 3.0", "太阳大小", "天上那个圆盘有多大，不影响亮度", "Sun size"),
@@ -135,7 +135,6 @@ PAGES = [
         E("AURORA", "1", [("0", "关", "Off"), ("1", "有些夜晚", "Some nights"), ("2", "每晚", "Every night")], "极光", "夜空里飘动的光带。有些夜晚：大约每四晚出现一次", "Aurora"),
         E("AURORA_COLOR", "0", [("0", "绿紫", "Green and violet"), ("1", "蓝青", "Blue and cyan"), ("2", "粉红", "Pink"), ("3", "彩虹", "Rainbow")], "极光颜色", "极光的颜色。彩虹：不同地方颜色不一样", "Aurora colours"),
         P("AURORA_BRIGHTNESS", "1.0", "0.5 0.75 1.0 1.5 2.0 3.0", "极光亮度", "极光有多亮", "Aurora brightness"),
-        E("RAINBOW", "1", [("0", "关", "Off"), ("1", "雨后", "After rain"), ("2", "晴天也有", "Always")], "彩虹", "背对太阳看，太阳不太高的时候才有", "Rainbow"),
     ]),
     ("CLOUD", "云", "Clouds", "几种云各要多少，想怎么混就怎么混；还有大小、高低、快慢", [
         E("CLOUD_KIND", "-1.0", [("-1.0", *GIVEN["-1.0"]), ("0.0", "平铺", "Flat"), ("0.25", "偏平", "Low"), ("0.5", "一朵一朵", "Puffy"), ("0.75", "高耸", "Tall"), ("1.0", "云山", "Towering")], "低处云的形状", "从平平的一片到高高堆起来的云山。下面几种云可以和它随便混着来，“跟着预设”就是用“预设”里选的天空那一份", "Low cloud shape", True),
@@ -160,13 +159,23 @@ PAGES = [
         N("CLOUD_STEPS", "12", "6 8 10 12 16 20 28 40 56", "云的精细度", "越大云的边缘和明暗越细，越费显卡", "Cloud quality"),
         B("CLOUDS", True, "立体云", "关掉就用游戏自带的方块云", "Volumetric clouds"),
     ]),
+    ("RAIN", "天气", "Weather", "下雨、打雷、下雪时的样子。装了 GTNH Lumen Fix，周围哪里下雨、哪里下雪分得更准，雨声雷声也会跟着变", [
+        E("RAIN_SIZE", "0", [("0", "时大时小", "Varies"), ("1", "总是小雨", "Always light"), ("2", "总是中雨", "Always moderate"), ("3", "总是大雨", "Always heavy")], "雨有多大", "游戏里的雨不分大小，这里按时间让它有大有小，同一个服务器里大家看到的一样。打雷时一定是大雨。下雪也跟着这一项", "Rain intensity"),
+        P("RAIN_STREAKS", "1.0", "0.0 0.25 0.5 0.75 1.0 1.5 2.0", "雨丝和雪花", "有多明显。嫌挡视线就调小", "Rain streaks and snowflakes"),
+        P("RAIN_FOG", "1.0", "0.0 0.5 1.0 1.5 2.0 3.0", "雨雪天的雾", "下雨、下雪时远处有多朦胧。大雨、大雪天本来就更白", "Rain fog"),
+        P("STORM_WIND", "1.0", "0.0 0.5 1.0 2.0 3.0", "雨天的风", "下雨、打雷时风变大多少，雨丝也会斜得更厉害", "Storm wind"),
+        P("WET_SURFACES", "1.0", "0.0 0.5 1.0 1.5 2.0", "雨天湿地面", "下雨时地面变深、反光。下雪的地方和沙漠不会湿", "Wet ground"),
+        P("PUDDLES", "1.0", "0.0 0.5 1.0 1.5 2.0", "积水", "下雨时地上一滩滩能照见天空的水洼，雨越大越多", "Puddles"),
+        P("LIGHTNING", "1.0", "0.0 0.25 0.5 0.75 1.0 1.5 2.0", "闪电的光", "打雷时云里一闪一闪，闪电劈下来会照亮地面。怕闪就调小或关掉", "Lightning flashes"),
+        P("SNOW_COVER", "1.0", "0.0 0.25 0.5 0.75 1.0", "下雪时盖白", "在下雪的地方，露天的地面、屋顶慢慢变白，雪停了再化。只是看起来，不会真的放雪", "Snow cover"),
+        E("RAINBOW", "1", [("0", "关", "Off"), ("1", "雨后", "After rain"), ("2", "晴天也有", "Always")], "彩虹", "背对太阳看，太阳不太高的时候才有", "Rainbow"),
+    ]),
     ("AIR", "雾和光柱", "Fog and light shafts", "远处发白的空气、清晨的薄雾、从缝隙里照进来的光", [
         P("FOG_AMOUNT", "1.0", "0.0 0.5 0.75 1.0 1.5 2.0 3.0 5.0", "空气感", "远处景物发白的程度。关就只留视野尽头的过渡", "Air haze"),
         P("EDGE_FOG", "0.8", "0.4 0.55 0.7 0.8 0.9 1.0", "视野尽头的雾", "从视距的百分之多少开始变淡。越小雾越近、越有意境；不要就完全不遮，会看见区块边缘。装了 Distant Horizons 就按远景的距离算", "Fog at view distance", {"1.0": ("不要", "None")}),
         P("GROUND_FOG", "0.0", "0.0 0.25 0.5 1.0 1.5 2.0 3.0", "低处的薄雾", "贴着地面、水面的一层雾，山谷和湖边最好看", "Ground fog"),
         E("GROUND_FOG_WHEN", "0", [("0", "清晨", "At dawn"), ("1", "早晚", "Dawn and dusk"), ("2", "全天", "All day"), ("3", "夜里和清晨", "Night and dawn")], "薄雾什么时候有", "要先把“低处的薄雾”打开才有用", "Ground fog time"),
         N("GROUND_FOG_TOP", "72.0", "56.0 64.0 72.0 80.0 96.0 128.0", "薄雾到多高", "海平面是 63", "Ground fog height", GRID),
-        P("RAIN_FOG", "1.0", "0.0 0.5 1.0 1.5 2.0 3.0", "雨天的雾", "下雨时远处有多朦胧", "Rain fog"),
         P("CAVE_FOG", "0.0", "0.0 0.5 1.0 2.0 3.0", "洞里的黑雾", "在地下时，远处逐渐没入黑暗，更有探险的感觉", "Cave darkness"),
         B("LIGHT_SHAFTS", True, "光柱", "阳光从树叶、窗户、云的缝里照进来的光束", "Light shafts"),
         P("SHAFT_STRENGTH", "1.0", "0.25 0.5 0.75 1.0 1.5 2.0 3.0 5.0", "光柱强度", "光束有多明显。清晨、傍晚和屋里看窗外时最好看", "Light shaft strength"),
@@ -193,11 +202,10 @@ PAGES = [
         B("WAVING_LEAVES", True, "树叶随风摆", "树叶会轻轻动", "Waving leaves"),
         P("WAVE_AMOUNT", "1.0", "0.25 0.5 0.75 1.0 1.25 1.5 2.0 3.0", "风力", "摆动的幅度", "Wind strength"),
         P("SWAY_SPEED", "1.0", "0.25 0.5 0.75 1.0 1.5 2.0", "摆动快慢", "摆得快还是慢，不改变幅度", "Sway speed"),
-        P("STORM_WIND", "1.0", "0.0 0.5 1.0 2.0 3.0", "雨天的风", "下雨时风变大多少", "Storm wind"),
         P("LIGHT_THROUGH_LEAVES", "1.0", "0.0 0.5 1.0 1.5 2.0 3.0", "树叶透光", "逆着光看花草树叶时，光会透过来", "Light through leaves"),
         P("ROOT_SHADE", "1.0", "0.0 0.5 1.0 1.4", "根部变暗", "草和花的根部暗、梢头亮，草地才有层次", "Darker roots"),
     ]),
-    ("SURFACE", "方块质感", "Materials", "金属的光泽、砖缝的凹凸、下雨时的积水", [
+    ("SURFACE", "方块质感", "Materials", "金属的光泽、砖缝的凹凸、矿石发光", [
         P("RELIEF", "0.6", "0.0 0.3 0.45 0.6 0.8 1.0 1.5 2.0", "贴图凹凸", "只改明暗，没有厚度，更省。开着“立体贴图”时，它只管那些很小的部件", "Surface relief"),
         P("CARVE", "1.0", "0.0 0.5 1.0 1.5 2.0", "立体贴图", "砖缝、木板缝、机器接缝真的陷下去，侧着看有厚度，太阳斜照时还有影子。做到多远看下一项", "3D textures"),
         N("CARVE_RANGE", "32.0", "16.0 24.0 32.0 48.0 64.0 96.0 128.0 192.0", "立体贴图的距离", "离你多少格以内的方块有立体效果，远处慢慢变平。越远越费显卡；屏幕分辨率越高，调远越看得出来", "3D texture distance", GRID),
@@ -205,8 +213,6 @@ PAGES = [
         B("METAL_SHINE", True, "金属光泽", "机器外壳、金属块会反射天空和阳光", "Metal shine"),
         P("METAL_STRENGTH", "1.0", "0.25 0.5 1.0 1.5 2.0 3.0", "金属光泽强度", "越大越像抛光的金属，越小越像磨砂", "Metal shine strength"),
         B("GLOSSY_REFLECTIONS", False, "光滑方块的倒影", "金属块、磨光的石头、雨天的积水会映出周围的东西，不只是天空。配合 PBR 材质包效果最好。光滑方块多的地方很费显卡", "Reflections on smooth blocks"),
-        P("WET_SURFACES", "1.0", "0.0 0.5 1.0 1.5 2.0", "雨天湿地面", "下雨时地面变深、反光", "Wet ground"),
-        P("PUDDLES", "1.0", "0.0 0.5 1.0 1.5 2.0", "积水", "下雨时地上一滩滩能照见天空的水洼", "Puddles"),
         B("GLOWING_ORES", False, "矿石发光", "矿石的矿点微微发亮，挖矿时更好认", "Glowing ores"),
         P("ORE_GLOW", "1.0", "0.5 1.0 2.0 3.0 5.0", "矿石多亮", "要先打开“矿石发光”", "Ore glow"),
         P("LAVA_BRIGHTNESS", "1.0", "0.5 0.75 1.0 1.25 1.5 2.0", "岩浆亮度", "岩浆本身有多亮，不影响它照亮四周", "Lava brightness"),

@@ -1,14 +1,16 @@
 // 云叠很多帧才干净：这块天上一帧在画面的哪里，和这一帧轮不轮到它算。画云的两步都要用
 /** 顺着 dir 看过去，云大概在多远。从下面看到的是云底；飞到云上面，看到的是云顶，而且离得近，估不准旧画面就对不上。 */
 float skyFar(vec3 dir) {
+    Weather w = weatherNow();
+    float eye = eyeHigh(w);
 #ifdef CLOUDS
-    if (aboveClouds()) {
+    if (aboveClouds(w)) {
         float level = CLOUD_LOW + 0.35 * THICK;
-        level = dir.y < 0.0 ? min(level, cameraPosition.y - 12.0) : max(level, cameraPosition.y + 12.0);
-        return clamp((level - cameraPosition.y) / dir.y, 30.0, 3000.0);
+        level = dir.y < 0.0 ? min(level, eye - 12.0) : max(level, eye + 12.0);
+        return clamp((level - eye) / dir.y, 30.0, 3000.0);
     }
 #endif
-    return clamp((CLOUD_LOW + 40.0 - cameraPosition.y) / dir.y, 80.0, 3000.0);
+    return clamp((CLOUD_LOW + 40.0 - eye) / dir.y, 80.0, 3000.0);
 }
 /** seen 是上一帧在不在画面里。 */
 vec2 skyWas(vec3 dir, out bool seen) {

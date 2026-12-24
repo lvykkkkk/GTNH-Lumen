@@ -6,7 +6,7 @@
 
 RTX 3060 (laptop), 2560×1440, render distance 10, GTNH 2.9.3 in single player. Your frame rates will differ, but the gaps between the columns should be a useful guide.
 
-The first section is for version 0.3. The others were measured with 0.2 unless they say otherwise.
+The first two sections are for version 0.3. The others were measured with 0.2 unless they say otherwise.
 
 ## Compared with shaders off
 
@@ -30,7 +30,18 @@ With the PBR pack installed, Extreme stays within 5% of these numbers and uses a
 | Flower field | 262 | 240 | 243 | 214 |
 | Lake | 253 | 230 | 226 | 204 |
 
-0.3 is 7 to 12% slower. That pays for the new clouds and for 3D textures that reach further. While thunderstorms or lenticular clouds are in the sky, it can lose about 5% more. A laptop card that runs hot lowers its own power, and then all of these numbers drop by about 10%.
+0.3 is 7 to 12% slower. That pays for the new clouds and for 3D textures that reach further. Both tables were measured before the weather system was added; with it, clear weather is about 3% slower again. While thunderstorms or lenticular clouds are in the sky, it can lose about 5% more. A laptop card that runs hot lowers its own power, and then all of these numbers drop by about 10%.
+
+## In rain and snow
+
+Extreme, average frame rates. These were measured separately, while another program was using the graphics card too, so they are about 10% lower than the tables above. Only compare them with each other:
+
+| Place | Clear | Light rain or snow | Heavy rain or snow | Thunderstorm |
+|---|---|---|---|---|
+| Lake (rain) | 171 | 158 | 148 | 147 |
+| Snowy hills (snow) | 185 | 175 | 169 | not measured |
+
+Most of the cost is drawing the streaks and snowflakes. Without shaders, rain at the same lake also dropped the frame rate, from 690 to about 480.
 
 ## With and without GTNH Lumen Fix
 
@@ -122,7 +133,7 @@ Average brightness of the lower half of the picture, out of 255, with no lamps a
 
 ## What was checked
 
-Flicker and settings were checked with 0.3, the rest with the two earlier versions.
+Flicker, settings and weather were checked with 0.3, the rest with the two earlier versions.
 
 - **Blocks:** 3,990 kinds, compared one by one with shaders on and off.
 - **Machines:** the 890 in the factory above, looked at while filled and running.
@@ -131,7 +142,8 @@ Flicker and settings were checked with 0.3, the rest with the two earlier versio
 - **Armour:** 160 sets, compared while worn.
 - **Particles:** 158 of 224 kinds; the rest only appear in special situations.
 - **Flicker:** bursts of frames from 25 scenes, searched for anything that blinks.
-- **Settings:** every value of every setting was compiled, and every setting was looked at in the game.
+- **Settings:** every value of every setting was compiled, and every setting was looked at in the game. For the four weather settings added last (Rain intensity, Rain streaks and snowflakes, Lightning flashes, Snow cover), two or three values each.
+- **Weather:** light rain, heavy rain, thunderstorms, snow and the time after rain, at the lake, in the village, in snowy hills and in the Twilight Forest, by day and at night, and from above the rain clouds. How the clouds gather and break up was recorded and watched as video. It was also looked at without GTNH Lumen Fix.
 - **Worlds:** 52 of the 55 that GTNH registers, compared by day and at midnight. They include 33 planets and moons, 3 asteroid belts, 4 gas giants (no ground, so only the sky), the Nether, End, Twilight Forest and Underdark.
 
 ## What was not checked
@@ -139,5 +151,6 @@ Flicker and settings were checked with 0.3, the rest with the two earlier versio
 - Guide lines and markers that about forty mods draw in the world. Only the GregTech wrench grid and the block outline were checked.
 - AMD and Intel graphics.
 - Playing on a server.
+- Weather on a server, and rain and snow with Distant Horizons. For the delay and loudness of thunder only the calculated numbers were checked, not the sound itself.
 - Space stations and personal dimensions, and three worlds that could not be entered: the Spectre World, the Spirit World and the Outer Lands.
 - Angelica's experimental SDL_GPU backend.

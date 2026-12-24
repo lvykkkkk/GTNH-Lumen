@@ -4,6 +4,7 @@
 #define NOISE_READY
 uniform sampler2D noisetex;
 #endif
+#include "/lib/weather.glsl"
 uniform sampler3D cloud_noise;          // 红是大团，绿是小疙瘩，都是越大越实
 uniform sampler2D underside;            // 厚云的底面，红是往下鼓的圆包，绿是一道道的波，都是越大越往下伸
 
@@ -32,14 +33,18 @@ struct Weather {
     float bags;             // 云底往下鼓出一个个圆包
     float waves;            // 云底像从水下往上看的海面
     float storm;            // 顶上摊平的雷雨云
-    float dark;             // 整个发暗多少
+    float dark;             // 整个发暗多少，负数是发亮
+    float drop;             // 云底比平常低多少格
+    float calm;             // 有多平滑、看不出形状，下雪的云就是一整片
+    float gain;             // 下雨比平常多出来的云
+    float front;            // 雨云推进到哪了，见 weather.glsl
+    float scud;             // 云底挂着的碎云有多少
+    float murk;             // 雨雪里看不远，远处的云多早融进天边
 };
-/** 第 n 段时间的第 k 个随机数，0 到 1。用整数算，各家显卡结果才一样。 */
-float chance(int n, int k) { uint h = uint(n) * 2654435769u + uint(k) * 1597334677u; h ^= h >> 15; h *= 2246822519u; h ^= h >> 13; h *= 3266489917u; h ^= h >> 16; return float(h >> 8) / 16777216.0; }
 /** 随机配一种天：低处的云、卷云、鱼鳞云、薄云各抽各的，再偶尔来一种少见的。 */
 Weather wildSky(int n) {
     float low = chance(n, 1), c = chance(n, 2), odd = chance(n, 6);
-    Weather w = Weather(mix(-0.11, 0.045, chance(n, 7)), low < 0.32 ? mix(0.20, 0.38, c) : low < 0.72 ? mix(0.42, 0.62, c) : mix(0.75, 1.0, c), max(chance(n, 3) - 0.42, 0.0) * 1.9, max(chance(n, 4) - 0.64, 0.0) * 2.8, max(chance(n, 5) - 0.80, 0.0) * 5.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    Weather w = Weather(mix(-0.11, 0.045, chance(n, 7)), low < 0.32 ? mix(0.20, 0.38, c) : low < 0.72 ? mix(0.42, 0.62, c) : mix(0.75, 1.0, c), max(chance(n, 3) - 0.42, 0.0) * 1.9, max(chance(n, 4) - 0.64, 0.0) * 2.8, max(chance(n, 5) - 0.80, 0.0) * 5.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
     if (low < 0.10) { w.cover = 0.25; w.kind = 0.05; }                                            // 一大片碎云
     if (odd < 0.08) { w.lens = 1.0; w.cover = -0.13; w.kind = 0.28; }                              // 少见的几种，底子要跟着换
     else if (odd < 0.14) { w.bags = 1.0; w.cover = 0.80; w.kind = 0.38; w.dark = 0.15; }
@@ -48,33 +53,60 @@ Weather wildSky(int n) {
     return w;
 }
 Weather blend(Weather a, Weather b, float f) {
-    return Weather(mix(a.cover, b.cover, f), mix(a.kind, b.kind, f), mix(a.wisps, b.wisps, f), mix(a.scales, b.scales, f), mix(a.veil, b.veil, f), mix(a.lens, b.lens, f), mix(a.bags, b.bags, f), mix(a.waves, b.waves, f), mix(a.storm, b.storm, f), mix(a.dark, b.dark, f));
+    return Weather(mix(a.cover, b.cover, f), mix(a.kind, b.kind, f), mix(a.wisps, b.wisps, f), mix(a.scales, b.scales, f), mix(a.veil, b.veil, f), mix(a.lens, b.lens, f), mix(a.bags, b.bags, f), mix(a.waves, b.waves, f), mix(a.storm, b.storm, f), mix(a.dark, b.dark, f), mix(a.drop, b.drop, f), mix(a.calm, b.calm, f), mix(a.gain, b.gain, f), mix(a.front, b.front, f), mix(a.scud, b.scud, f), mix(a.murk, b.murk, f));
 }
 /** 菜单里单独调过的，照调的来；负数是没调，跟着预设。 */
 float own(float mine, float given) { return mine < 0.0 ? given : mine; }
-#if defined WEATHER_GIVEN && CLOUD_TYPE == 0              // 整个画面都一样，在顶点里算一次传进来就够。固定选了一种天的话是写死的数，用不到的云显卡会整段去掉
-flat in vec4 skyA, skyB;
-flat in vec2 skyC;
-Weather weatherNow() { return Weather(skyA.x, skyA.y, skyA.z, skyA.w, skyB.x, skyB.y, skyB.z, skyB.w, skyC.x, skyC.y); }
+#ifdef WEATHER_GIVEN                                      // 整个画面都一样，在顶点里算一次传进来就够
+flat in vec4 skyA, skyB, skyC, skyD;
+Weather weatherNow() { return Weather(skyA.x, skyA.y, skyA.z, skyA.w, skyB.x, skyB.y, skyB.z, skyB.w, skyC.x, skyC.y, skyC.z, skyC.w, skyD.x, skyD.y, skyD.z, skyD.w); }
 #else
-/** 每三分之一天换一种，最后那一小段慢慢过渡。按世界时间定，所以同一个服务器里大家看到的一样。 */
-Weather weatherNow() {
+/** 不下雨时的天。每三分之一天换一种，最后那一小段慢慢过渡。按世界时间定，所以同一个服务器里大家看到的一样。 */
+Weather fairSky() {
 #if CLOUD_TYPE > 0
     Weather w = DAY_NOW;
 #else
     int n = worldDay * 3 + worldTime / 8000;
     Weather w = blend(wildSky(n), wildSky(n + 1), smoothstep(0.55, 1.0, float(worldTime % 8000) / 8000.0));
 #endif
-    return Weather(w.cover, own(CLOUD_KIND, w.kind), own(CLOUD_WISPS, w.wisps), own(CLOUD_SCALES, w.scales), own(CLOUD_VEIL, w.veil), own(CLOUD_LENS, w.lens), own(CLOUD_BAGS, w.bags), own(CLOUD_WAVES, w.waves), own(CLOUD_STORM, w.storm), w.dark);
+    w.kind = own(CLOUD_KIND, w.kind); w.wisps = own(CLOUD_WISPS, w.wisps); w.scales = own(CLOUD_SCALES, w.scales); w.veil = own(CLOUD_VEIL, w.veil);
+    w.lens = own(CLOUD_LENS, w.lens); w.bags = own(CLOUD_BAGS, w.bags); w.waves = own(CLOUD_WAVES, w.waves);
+    w.storm = own(CLOUD_STORM, max(w.storm, rain_after * 0.85));                                    // 雷雨来的时候天边先长出云柱，过后也要好一阵才散
+    return w;
 }
+/** 下雨、下雪时的天。小雨薄、浅灰、有的地方透亮；越大越低、越厚、越黑，底面翻着浪；打雷时最黑，底下鼓着圆包；下雪是一整片发白，看不出形状；沙漠里只是阴天。 */
+Weather rainSky(Rain r) {
+    float big = smoothstep(0.0, 0.9, r.size);
+    Weather w = Weather(mix(0.68, 1.20, smoothstep(0.0, 0.6, r.size)), mix(0.22, 0.50, big), 0.0, 0.0, 0.0, 0.0, 0.0, mix(0.12, 0.34, big), 0.0, mix(-0.50, 0.66, big), mix(6.0, 44.0, big), 0.30 * (1.0 - big), 0.0, 0.0, mix(0.15, 1.0, big), mix(0.25, 0.80, big));
+    w = blend(w, Weather(1.25, 0.55, 0.0, 0.0, 0.0, 0.0, 0.90, 0.22, 0.0, 1.10, 54.0, 0.0, 0.0, 0.0, 0.55, 0.70), r.storm);
+    w = blend(w, Weather(1.30, 0.20, 0.0, 0.0, 0.0, 0.0, 0.0, 0.16, 0.0, mix(-1.10, -0.60, r.size), 14.0, 0.84, 0.0, 0.0, 0.0, 1.0), r.snow);
+    return blend(w, Weather(0.70, 0.30, 0.3, 0.0, 0.4, 0.0, 0.0, 0.10, 0.0, -0.40, -8.0, 0.2, 0.0, 0.0, 0.0, 0.30), r.dry);
+}
+Weather weatherNow() {
+    Weather w = fairSky();
+    Rain r = rainNow();
+    if (max(r.gather, mod(r.front, 2.0)) <= 0.002) return w;
+    Weather rainy = rainSky(r);
+    rainy.drop = min(rainy.drop, max(CLOUD_LOW - 112.0, 0.0));               // 云本来就低的，别再压到地面上
+    float fair = w.cover, f = mod(r.front, 2.0);
+    w = blend(w, rainy, f);
+    w.cover = fair;                                                       // 云量不能整片天一起变，那样像原地充气。从上风头推过来，也从上风头先散，见 cloudNeed
+    w.gain = rainy.cover - fair;
+    w.front = r.front;
+    return w;
+}
+/** 顶点里算好，拆成四份传给片元。 */
+void giveWeather(Weather w, out vec4 a, out vec4 b, out vec4 c, out vec4 d) { d = vec4(w.gain, w.front, w.scud, w.murk); a = vec4(w.cover, w.kind, w.wisps, w.scales); b = vec4(w.veil, w.lens, w.bags, w.waves); c = vec4(w.storm, w.dark, w.drop, w.calm); }
 #endif
 
+/** 人在多高。云压低多少，就当成人站高了多少，后面算云的地方就都不用改。 */
+float eyeHigh(Weather w) { return cameraPosition.y + w.drop; }
 /** 人比云底高的话，云会挡在地面前面，盖住地面的那些也要算。 */
-bool aboveClouds() { return cameraPosition.y > CLOUD_LOW - 2.0; }
+bool aboveClouds(Weather w) { return eyeHigh(w) > CLOUD_LOW - 2.0; }
 
 // ---------- 低处的一层 ----------
 /** 云量，加上菜单里调的。 */
-float cloudCover(Weather w) { return w.cover + (CLOUD_COVER > 1.0 ? 0.23 : 0.16) * (CLOUD_COVER - 1.0); }
+float cloudCover(Weather w) { return w.cover + w.gain * mod(w.front, 2.0) + (CLOUD_COVER > 1.0 ? 0.23 : 0.16) * (CLOUD_COVER - 1.0); }
 /** 整个天被厚云盖住了多少。阴天的光是从整片云里散下来的，太阳照不出影子。 */
 float overcast(Weather w) {
 #ifdef CLOUDS
@@ -84,20 +116,32 @@ float overcast(Weather w) {
 #endif
 }
 /** 头顶上的天有多阴。飞到厚云上面就是大晴天了。 */
-float gloomy(Weather w) { return overcast(w) * (1.0 - smoothstep(CLOUD_LOW, CLOUD_LOW + 0.7 * THICK, cameraPosition.y)); }
+float gloomy(Weather w) { return overcast(w) * (1.0 - smoothstep(CLOUD_LOW, CLOUD_LOW + 0.7 * THICK, eyeHigh(w))); }
+/** 雨云盖到这个地方没有，0 到 1。像一道锋面：从上风头推过来，走的时候也是上风头先放晴。 */
+float frontAt(vec2 xz, Weather w, float uneven) {
+    float f = mod(w.front, 2.0), side = w.front >= 2.0 && w.front < 4.0 ? -1.0 : 1.0, sweep = w.front >= 4.0 ? 0.25 : 0.80;
+    return smoothstep(0.0, 1.0, f * (1.0 + 2.0 * sweep) - sweep - side * sweep * clamp(dot(xz - cameraPosition.xz, DOWNWIND) / 1300.0, -1.0, 1.0) + (uneven - 0.5) * 2.4 * f * (1.0 - f));
+}
 /** 大团要多实才算云（这一片云少的时候要求高），这一片是哪种云，和云底比平常高多少格。 */
-vec3 cloudNeed(vec2 xz, float wet, Weather w) {
+vec3 cloudNeed(vec2 xz, Weather w) {
     vec2 map = textureLod(cloud_noise, vec3(xz / (3300.0 * PUFF), 0.37).xzy + blown(vec3(6.0, 0.0, 1.0) * GALE + 3.0 * GROW), 0.0).rg;
-    float kind = mix(saturate(w.kind + (map.g - 0.55) * 0.50 * (1.0 - max(w.bags, w.waves))), 0.62, wet), up = 0.0;
-    float roll = sin(dot(xz, vec2(0.93, 0.37)) / (24.0 * PUFF) + map.g * 16.0) * saturate(1.0 - kind * 2.4) * 0.080;              // 平铺的云排成一道一道的滚轴
+    float kind = saturate(w.kind + (map.g - 0.55) * 0.50 * (1.0 - max(max(w.bags, w.waves), w.calm))), up = 0.0;
+    float roll = sin(dot(xz, vec2(0.93, 0.37)) / (24.0 * PUFF) + map.g * 16.0) * saturate(1.0 - kind * 2.4) * 0.080 * (1.0 - w.calm);              // 平铺的云排成一道一道的滚轴
     // 厚云的底面。圆包跟着风走；波浪是两层花纹错开着走，叠出来的样子一直在变
+    vec2 bend = (map.rg - 0.5) * 0.30;                                           // 花纹弯一弯，不然一排排直着伸到天边，像扇子骨
     if (w.bags > 0.01) up += w.bags * 27.0 * (0.45 + 0.55 * smoothstep(0.10, 0.60, map.g)) * (1.0 - textureLod(underside, xz / 1520.0 + blown(vec3(14.0, 0.0, 3.0) * GALE).xz, 0.0).r);
-    if (w.waves > 0.01) up += w.waves * 40.0 * (1.0 - 0.62 * textureLod(underside, xz / 1250.0 + blown(vec3(15.0, 0.0, 4.0) * GALE).xz, 0.0).g - 0.38 * textureLod(underside, (xz.yx * vec2(0.4, 1.0) + xz * vec2(1.0, 0.25)) / 1150.0 + blown(vec3(9.0, 0.0, 11.0) * GALE).xz, 0.0).g);
-    return vec3(mix(mix(0.80, 0.47, map.r) + roll - cloudCover(w), 0.10, wet), kind, up * (1.0 - wet));
+    if (w.waves > 0.01) up += w.waves * 40.0 * (1.0 - 0.62 * textureLod(underside, xz / 1250.0 + bend + blown(vec3(15.0, 0.0, 4.0) * GALE).xz, 0.0).g - 0.38 * textureLod(underside, (xz.yx * vec2(0.4, 1.0) + xz * vec2(1.0, 0.25)) / 1150.0 - bend.yx + blown(vec3(9.0, 0.0, 11.0) * GALE).xz, 0.0).g);
+    if (w.scud > 0.01) {                                                          // 大雨的云底：顺着风的一条条云堤，边上撕开，低的地方更黑
+        vec2 rag = textureLod(cloud_noise, vec3(dot(xz, DOWNWIND) / 1050.0, 0.61, dot(xz, CROSSWIND) / 430.0) + blown(vec3(-24.0, 0.0, 0.0) * PUFF * GALE + 14.0 * GROW), 0.0).rg;
+        up += w.scud * 26.0 * (1.0 - smoothstep(0.34, 0.72, rag.r + (rag.g - 0.5) * 0.22));
+    }
+    up = min(up, 0.50 * THICK * cloudTop(kind));                                  // 云调得很薄的时候，底面别把云顶穿了
+    float cover = w.front > 0.0 ? cloudCover(w) + w.gain * (frontAt(xz, w, map.g) - mod(w.front, 2.0)) : cloudCover(w);
+    return vec3(mix(0.80, 0.47, map.r) + roll - cover, kind, up);
 }
 
 /** 没修边的云有多实，小于 0 就是没有云。云底是平的、比上面宽：最下面两成照着同一层往下拉直，往上才一个个鼓起来；云顶被风吹得往前倾。 */
-float cloudShape(vec3 p, vec3 need, float wet) {
+float cloudShape(vec3 p, vec3 need) {
     float over = p.y - CLOUD_LOW - need.z, h = over / THICK, top = cloudTop(need.y);
     if (h < 0.0 || h > 1.6) return -1.0;
     p.xz += vec2(0.97, 0.23) * h * 46.0 * min(CLOUD_SPEED, 1.0);
@@ -106,7 +150,7 @@ float cloudShape(vec3 p, vec3 need, float wet) {
     float n = textureLod(cloud_noise, p * vec3(1.0, mix(1.8, 1.15, need.y) * 140.0 / THICK * PUFF, 1.0) / (760.0 * PUFF) + drift, 0.0).r, sheet = saturate(1.0 - need.y * 2.6);
     if (sheet > 0.0) n = mix(n, textureLod(cloud_noise, p.zyx * vec3(1.0, 1.4, 1.0) / (330.0 * PUFF) + blown(vec3(14.0, 0.0, 64.0) * GALE - 24.0 * GROW), 0.0).r, 0.55 * sheet);                // 平铺的云是一块块碎的
     float x = over / max(THICK * top - need.z, 18.0);
-    return n - need.x + (1.0 - sheet) * 0.075 * (1.0 - smoothstep(0.0, 0.62, x)) - x * x * mix(0.34, 0.6, wet) - smoothstep(0.07, 0.0, x) * 0.30;
+    return n - need.x + (1.0 - sheet) * 0.075 * (1.0 - smoothstep(0.0, 0.62, x)) - x * x * 0.34 - smoothstep(0.07, 0.0, x) * 0.30;
 }
 
 /** 把一团光滑的云雕出细节。照着真的云来：身上是一个个鼓包，边上被扯成一丝一丝，还不停掉下碎片。
@@ -123,9 +167,9 @@ float carveCloud(float d, vec3 p, float up, float rough) {
     return d - mix(lump, 0.92 - lump, smoothstep(0.02, 0.30, up)) * 0.36 * CLOUD_DETAIL * DAY_DETAIL * rough * saturate(1.05 - d * 1.35);          // 底下扯成丝，上面鼓成包
 }
 
-/** 这一点的云有多浓。soft 大的云（圆包、波浪）身上是光滑的。 */
-float cloudDensity(vec3 p, vec3 need, float wet, float soft, bool fine) {
-    float d = cloudShape(p, need, wet);
+/** 这一点的云有多浓。soft 大的云（圆包、波浪、下雪的）身上是光滑的。 */
+float cloudDensity(vec3 p, vec3 need, float soft, bool fine) {
+    float d = cloudShape(p, need);
     if (d <= 0.0) return 0.0;
     float up = saturate((p.y - CLOUD_LOW - need.z) / (THICK * cloudTop(need.y)));
     if (fine) d = carveCloud(d, p, up, 1.0 - 0.8 * soft);
@@ -188,12 +232,12 @@ float giantDensity(vec3 p, vec4 g, vec2 id, vec2 drift, bool storm, bool fine) {
 
 // ---------- 照亮 ----------
 /** 照在云上的阳光，和云顶、云底四周的光。 */
-void cloudLight(vec3 dir, vec3 sunDir, vec3 lightDir, vec3 sunlight, vec3 skyLight, vec3 bounce, float wet, out vec3 light, out vec3 top, out vec3 low) {
+void cloudLight(vec3 dir, vec3 sunDir, vec3 lightDir, vec3 sunlight, vec3 skyLight, vec3 bounce, out vec3 light, out vec3 top, out vec3 low) {
     // 太阳贴着地平线的那一阵，光从下面照上来，云底发红
-    vec3 dusk = vec3(1.0, 0.36, 0.20) * 0.30 * smoothstep(-0.17, -0.03, sunDir.y) * smoothstep(0.14, 0.0, sunDir.y) * (0.30 + 0.70 * sqr(saturate(dot(dir, sunDir) * 0.5 + 0.5))) * (1.0 - wet) * DUSK;
+    vec3 dusk = vec3(1.0, 0.36, 0.20) * 0.30 * smoothstep(-0.17, -0.03, sunDir.y) * smoothstep(0.14, 0.0, sunDir.y) * (0.30 + 0.70 * sqr(saturate(dot(dir, sunDir) * 0.5 + 0.5))) * (1.0 - shaded(weatherNow().front)) * DUSK;
     light = mix(sunlight, vec3(luma(sunlight)), 0.60 * smoothstep(0.1, 0.45, lightDir.y)) * 0.60;
-    top = skyLight * mix(vec3(0.17, 0.20, 0.25), vec3(0.44, 0.46, 0.50), wet) + dusk * 0.45;
-    low = skyLight * mix(vec3(0.07, 0.08, 0.105), vec3(0.24, 0.25, 0.275), wet) + bounce * 0.07 + dusk;
+    top = skyLight * vec3(0.17, 0.20, 0.25) + dusk * 0.45;
+    low = skyLight * vec3(0.07, 0.08, 0.105) + bounce * 0.07 + dusk;
 }
 /** 光在云里会撞很多次。撞得越多，越不挑方向、越能钻到里面，这里算三档加起来。 */
 vec3 cloudPhase(float mu) { return vec3(mix(phaseMie(mu, 0.75), phaseMie(mu, -0.2), 0.3) + 0.10 * phaseMie(mu, 0.92), mix(phaseMie(mu, 0.38), phaseMie(mu, -0.1), 0.3), 0.0796) * 12.566 * vec3(0.98, 0.62, 0.145); }
@@ -260,13 +304,14 @@ vec4 giants(vec3 eye, vec3 dir, float limit, vec3 lightDir, vec3 light, vec3 amb
 }
 
 /** 云在地上的影子，0 是完全挡住。 */
-float cloudShadow(vec3 worldPos, vec3 lightDir, float wet) {
+float cloudShadow(vec3 worldPos, vec3 lightDir) {
 #ifdef CLOUD_SHADOWS
-    if (lightDir.y < 0.06 || worldPos.y > CLOUD_LOW + 0.14 * THICK) return 1.0;
     Weather w = weatherNow();
-    vec3 up = lightDir / lightDir.y, at = worldPos + up * (CLOUD_LOW + 0.14 * THICK - worldPos.y), need = cloudNeed(at.xz, wet, w);
+    worldPos.y += w.drop;
+    if (lightDir.y < 0.06 || worldPos.y > CLOUD_LOW + 0.14 * THICK) return 1.0;
+    vec3 up = lightDir / lightDir.y, at = worldPos + up * (CLOUD_LOW + 0.14 * THICK - worldPos.y), need = cloudNeed(at.xz, w);
     at.y += need.z;
-    float dark = smoothstep(-0.02, 0.16, cloudShape(at, need, wet));
+    float dark = smoothstep(-0.02, 0.16, cloudShape(at, need));
     if (w.lens > 0.01) {
         vec3 p = worldPos + up * (CLOUD_LOW + 105.0 - worldPos.y);
         vec2 c = floor(p.xz / LENS_CELL);
@@ -287,11 +332,13 @@ float cloudShadow(vec3 worldPos, vec3 lightDir, float wet) {
 }
 
 /** 返回云的颜色和背后还能透过来多少光。eye 是人在哪，limit 是最远看到哪（前面有地面时）。 */
-vec4 cloudMarch(vec3 eye, vec3 dir, float limit, vec3 lightDir, vec3 light, vec3 ambientTop, vec3 ambientLow, float noise, float wet) {
+vec4 cloudMarch(vec3 eye, vec3 dir, float limit, vec3 lightDir, vec3 light, vec3 ambientTop, vec3 ambientLow, float noise) {
     Weather sky = weatherNow();
-    float soft = saturate(sky.bags + sky.waves), gloom = sky.dark * (1.0 - wet);
-    light *= 1.0 - 0.45 * gloom; ambientTop *= 1.0 - 0.40 * gloom; ambientLow *= 1.0 - 0.30 * gloom;
-    float high = CLOUD_LOW + THICK * min(cloudTop(mix(min(sky.kind + 0.24, 1.0), 0.62, wet)) * 1.04, 1.6);          // 只在有云的高度里走，步子才密
+    eye.y += sky.drop;
+    float soft = saturate(sky.bags + sky.waves + sky.calm + 0.45 * sky.scud), sleek = saturate(sky.bags + mix(1.0, 0.45, sky.scud) * sky.waves + sky.calm);           // 看明暗用的，和身上有多光滑：大雨的云边上是碎的
+    vec3 gloom = exp(-vec3(0.49, 0.43, 0.32) * sky.dark);
+    light *= gloom.x; ambientTop *= gloom.y; ambientLow *= gloom.z;
+    float high = CLOUD_LOW + THICK * min(cloudTop(min(sky.kind + 0.24, 1.0)) * 1.04, 1.6);          // 只在有云的高度里走，步子才密
     float t0 = (CLOUD_LOW - eye.y) / dir.y, t1 = (high - eye.y) / dir.y;
     if (t0 > t1) { float t = t0; t0 = t1; t1 = t; }
     t0 = max(t0, 0.0);
@@ -304,16 +351,16 @@ vec4 cloudMarch(vec3 eye, vec3 dir, float limit, vec3 lightDir, vec3 light, vec3
         vec3 phase = cloudPhase(dot(dir, lightDir));
         for (int i = 0; i < CLOUD_STEPS; i++) {
             float x = (float(i) + noise) / float(CLOUD_STEPS), under = mix(grow, 1.0, x), t = t0 + range * x / under, len = range * grow / (under * under * float(CLOUD_STEPS));
-            vec3 p = eye + dir * t, need = cloudNeed(p.xz, wet, sky);
-            float d = cloudDensity(p, need, wet, soft, t < 3200.0) * smoothstep(20.0, 150.0, t) * (1.0 - within * smoothstep(0.6 * most, most, t - t0));                 // 人在云层里时，贴脸的云淡掉，太远的也慢慢淡掉
+            vec3 p = eye + dir * t, need = cloudNeed(p.xz, sky);
+            float d = cloudDensity(p, need, sleek, t < 3200.0) * smoothstep(20.0, 150.0, t) * (1.0 - within * smoothstep(0.6 * most, most, t - t0));                 // 人在云层里时，贴脸的云淡掉，太远的也慢慢淡掉
             if (d <= 0.0) continue;
-            float block = d * 3.0 + cloudDensity(p + lightDir * 10.0, need, wet, soft, CLOUD_STEPS >= 16 && t < 1100.0) * 13.0 + cloudDensity(p + lightDir * 38.0, need, wet, soft, false) * 34.0 + cloudDensity(p + lightDir * 95.0, need, wet, soft, false) * 58.0;
+            float block = d * 3.0 + cloudDensity(p + lightDir * 10.0, need, sleek, CLOUD_STEPS >= 16 && t < 1100.0) * 13.0 + cloudDensity(p + lightDir * 38.0, need, sleek, false) * 34.0 + cloudDensity(p + lightDir * 95.0, need, sleek, false) * 58.0;
             float pass = exp(-d * len * CLOUD_STOPS);
             float thin = 1.0;
             vec3 side = vec3(0.0);
             if (soft > 0.01) {                                              // 厚云的底面：缝里薄，透下来的光多；太阳低的时候从旁边照过来，圆包朝太阳的那面亮
-                float deep = need.z / (27.0 * sky.bags + 40.0 * sky.waves + 0.01), rise = cloudNeed(p.xz + lightDir.xz * 8.0, wet, sky).z - need.z;
-                thin = mix(1.0, mix(1.55, 4.40, pow(saturate(deep), 1.4)), soft);
+                float deep = need.z / (27.0 * sky.bags + 40.0 * sky.waves + 26.0 * sky.scud + 0.01), rise = cloudNeed(p.xz + lightDir.xz * 8.0, sky).z - need.z;
+                thin = mix(1.0, mix(mix(2.60, 6.20, sky.calm), mix(1.55, 4.40, pow(saturate(deep), 1.4)), saturate((sky.bags + sky.waves + 0.5 * sky.scud) * 1.8)), soft);              // 底面起伏得浅的，明暗也浅
                 side = light * soft * saturate(rise * 0.12) * (0.10 + 0.50 * smoothstep(0.60, 0.05, lightDir.y));
             }
             vec3 lit = cloudLit(d, block, saturate((p.y - CLOUD_LOW) / THICK), phase, light, ambientTop * thin, ambientLow * thin) + side;
@@ -321,7 +368,7 @@ vec4 cloudMarch(vec3 eye, vec3 dir, float limit, vec3 lightDir, vec3 light, vec3
             through *= pass;
             if (through < 0.03) { through = 0.0; break; }
         }
-        float fade = exp(-sqr(t0 / 2900.0));                               // 远处的云融进天空
+        float fade = exp(-sqr(t0 / mix(2900.0, 950.0, sky.murk)));                               // 远处的云融进天空
         sum *= fade;
         through = mix(1.0, through, fade);
     }
@@ -329,11 +376,13 @@ vec4 cloudMarch(vec3 eye, vec3 dir, float limit, vec3 lightDir, vec3 light, vec3
 }
 
 /** 从这个地方朝太阳看过去，有没有云挡着，1 是没有。 */
-float cloudGap(vec3 p, vec3 lightDir, float wet) {
+float cloudGap(vec3 p, vec3 lightDir) {
+    Weather w = weatherNow();
+    p.y += w.drop;
     if (p.y > CLOUD_HIGH) return 1.0;
-    vec3 at = p + lightDir * max(CLOUD_LOW + 0.14 * THICK - p.y, 0.0) / max(lightDir.y, 0.05), need = cloudNeed(at.xz, wet, weatherNow());
+    vec3 at = p + lightDir * max(CLOUD_LOW + 0.14 * THICK - p.y, 0.0) / max(lightDir.y, 0.05), need = cloudNeed(at.xz, w);
     at.y += need.z;
-    return smoothstep(0.14, -0.02, cloudShape(at, need, wet));
+    return smoothstep(0.14, -0.02, cloudShape(at, need));
 }
 
 /** 高空的三种薄云，都不用一步步走，直接查图。返回 x 有多浓，y 朝着光的那面亮多少（1 是平均）。 */

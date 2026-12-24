@@ -7,6 +7,11 @@
 #include "/lib/shadow.glsl"
 #include "/lib/light.glsl"
 #include "/lib/fog.glsl"
+#ifdef WEATHER
+#include "/lib/flash.glsl"
+flat out vec4 look;             // 雨雪：留下几成、有多实、多大、斜得多厉害
+flat out float thin;            // 近处的雨丝画细一半，不然是一根根粗白条
+#endif
 uniform sampler2D colortex6;
 uniform int isEyeInWater;
 out vec2 uv;
@@ -19,7 +24,18 @@ void main() {
     vec2 lm = saturate(((gl_TextureMatrix[1] * gl_MultiTexCoord1).xy - 0.03125) * 1.0667);
     tint = gl_Color;
     vec3 world = (gbufferModelViewInverse * (gl_ModelViewMatrix * gl_Vertex)).xyz;
+    vec4 view = gl_ModelViewMatrix * gl_Vertex;
+#ifdef WEATHER
+    Rain r = rainNow();
+    look = vec4(mix(0.60, 1.0, smoothstep(0.0, 0.7, r.size)), smoothstep(0.35, 0.90, r.gather) * RAIN_STREAKS * underRain(), r.size, (mix(0.05, 0.24, r.size) + 0.12 * r.storm + 0.10 * r.snow) * min(STORM_WIND, 2.0));
+    // 一整片雨帘是几百张纸叠起来的，很费显卡。雨小就少画几张，大雨也不用全画
+    bool skip = look.y < 0.02 || chance(gl_InstanceID + gl_VertexID / 4, 71) > mix(0.50, 0.82, r.size);
+#endif
     place = world;
+#ifdef WEATHER
+    vec2 what = fallsAt(world);
+    thin = length(world.xz) < 7.0 && what.x > what.y ? 2.0 : 1.0;
+#endif
     float dist = length(world);
     vec3 dir = world / max(dist, 1e-3), sunDir, lightDir, lightColor, skyLight, bounce, a, b;
     frameLight(colortex6, sunDir, lightDir, lightColor, skyLight, bounce, a, b);
@@ -32,7 +48,7 @@ void main() {
 #if defined CLOUD
     light = skyLight * 1.0 + lightColor * 0.42;                                 // 原版的方块云，关掉立体云时才有
 #elif defined WEATHER
-    light = skyLight * 1.1 + lightColor * 0.5 + torchLight(lm.x, plainLamp()) * 0.5;
+    light = skyLight * 1.1 + lightColor * 0.5 + torchLight(lm.x, plainLamp()) * 0.5 + zapOn(vec3(0.0, 1.0, 0.0), flashNow(rain)) * 0.4;
 #else
     float open = openSky(lm.y), shadow = smoothstep(0.75, 0.95, open);
 #if defined SHADOWS && !defined NETHER
@@ -48,10 +64,13 @@ void main() {
     glow = lm.x > 0.985 ? 1.0 : lm.x > 0.7 && abs(level - floor(level + 0.5)) > 0.06 ? 0.5 : 0.0;
 #endif
     fog = vec4(0.0);
-    if (isEyeInWater == 0) fog = fogAt(skyBase(colortex6, dir, sunDir), dist, dir, outside, lm.y, rainStrength, lightDir, lightColor, skyLight);
+    if (isEyeInWater == 0) fog = fogAt(skyBase(colortex6, dir, sunDir), dist, dir, outside, lm.y, rainHaze(rain), lightDir, lightColor, skyLight);
 #ifdef CLOUD
     fog.a = 1.0 - exp(-dist * 0.0022);                                          // 云比视距远得多，不能跟着视距边缘一起消失
 #endif
-    gl_Position = ftransform();
+    gl_Position = gl_ProjectionMatrix * view;
+#ifdef WEATHER
+    if (skip) gl_Position = vec4(-2.0, -2.0, -2.0, 1.0);
+#endif
     gl_Position.xy += jitter() * gl_Position.w;
 }

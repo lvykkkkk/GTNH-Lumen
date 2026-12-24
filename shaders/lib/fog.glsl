@@ -1,5 +1,6 @@
 // 远处的雾，让地形融进天空，也盖住视距边缘；还有贴着地面的薄雾
 #include "/lib/distant.glsl"
+#include "/lib/weather.glsl"
 uniform float sunAngle;                 // 0 日出，0.25 正午，0.5 日落，0.75 半夜
 #ifndef NOISE_READY
 #define NOISE_READY
@@ -13,8 +14,9 @@ float thickFog(float dist) { return fogEnd > 0.0 && fogEnd < far * 0.8 ? smooths
 #endif
 
 float airy = 1.0;                       // 有没有空气，真空里不起雾
+float covered = 0.0;                    // 头顶被雨云盖住了多少，画之前填好
 
-/** 空气有多浑浊，0 到 1。outside 是人在不在室外（天光 0 到 1）。 */
+/** 空气有多浑浊，0 到 1。outside 是人在不在室外（天光 0 到 1），wet 是雨雪有多密（rainHaze）。 */
 float airFog(float dist, float worldY, float outside, float wet) {
 #ifdef NETHER
     return 1.0 - exp(-dist * 0.0085 * NETHER_FOG - pow4(dist / SIGHT) * 3.0 * min(NETHER_FOG * 2.0, 1.0));
@@ -50,6 +52,7 @@ vec4 fogAt(vec3 background, float dist, vec3 dir, float outside, float open, flo
 #if defined OTHER && !defined TWILIGHT
     airy = saturate(luma(background) * 20.0);
 #endif
+    if (wet > 0.02) wet *= 0.62 + 0.76 * textureLod(noisetex, dir.xz / (abs(dir.x) + abs(dir.z) + 1e-3) * 0.42 + frameTimeCounter * vec2(30.0, 12.0) / 3600.0, 0.0).b;             // 雨幕有密有疏，慢慢扫过去
     vec4 fog = vec4(background * mix(0.12, 1.0, max(outside, open)), airFog(dist, cameraPosition.y + dir.y * dist, outside, wet));
 #if !defined NETHER && !defined END && !defined OTHER
     if (MIST > 0.0) {
@@ -70,6 +73,6 @@ vec3 veil(vec3 c, vec4 fog) {
 #else
     const vec3 BLUER = vec3(0.92, 1.0, 1.10);                   // 没有远景时，雾多半是用来遮视距边缘的，太蓝会像一圈青色的影子
 #endif
-    return mix(c, fog.rgb, 1.0 - pow(vec3(1.0 - fog.a), mix(BLUER, vec3(1.0), rainStrength)));
+    return mix(c, fog.rgb, 1.0 - pow(vec3(1.0 - fog.a), mix(BLUER, vec3(1.0), covered)));
 #endif
 }

@@ -107,6 +107,7 @@ void main() {
         float param = float(k >> 4 & 31u) / 31.0;
         if (near > 0.0) {
             vec3 n = octDecode(unpack2(surface.x));
+            bool top = n.y > 0.9;
             det = abs(det) < 1e-9 ? 1e-9 : det;
             vec3 t = (px * dy.y - py * dx.y) / det, b = (py * dx.x - px * dy.x) / det;                      // 贴图横竖两个方向上，走一个贴图像素在世界里是多少
             float lit = 1.0;
@@ -162,7 +163,7 @@ void main() {
             }
 #endif
             data.x = pack2(octEncode(n));
-            data.a = packCarve(lit);
+            data.a = packCarve(lit, top);
         }
 #ifdef PBR_PACK
         if (mapped) {

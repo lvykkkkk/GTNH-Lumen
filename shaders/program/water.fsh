@@ -60,7 +60,7 @@ void main() {
 #else
     float outside = saturate(float(eyeBrightnessSmooth.y) / 240.0);
 #endif
-    vec4 fog = isEyeInWater == 0 ? fogAt(skyBase(colortex6, dir, sunDir), dist, dir, outside, lm.y, rainStrength, lightDir, lightColor, skyLight) : vec4(0.0);
+    vec4 fog = isEyeInWater == 0 ? fogAt(skyBase(colortex6, dir, sunDir), dist, dir, outside, lm.y, rainHaze(rainNow()), lightDir, lightColor, skyLight) : vec4(0.0);
     color = vec4(mix(sum / max(a, 1e-3), fog.rgb, fog.a), a);
     data = vec4(0.0);
 }

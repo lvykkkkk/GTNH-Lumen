@@ -1,5 +1,6 @@
 // 最后一步：镜头效果、锐化、泛光、色调、暗角
 #include "/lib/common.glsl"
+uniform float rain_snow, rain_dry;      // 这里下的是雪、这里不下雨
 #if DOF_MODE > 0 || MOTION_BLUR > 0
 #define SCENE colortex0         // 景深、动态模糊做完的结果
 #else
@@ -98,7 +99,7 @@ void main() {
         at = (at - 0.5) * (1.0 - 0.007 * UNDERWATER_WOBBLE) + 0.5;                               // 稍微放大，边上才不会露馅
     }
 #if !defined NETHER && !defined END && !defined OTHER
-    if (RAIN_LENS > 0.0 && rainStrength > 0.01 && isEyeInWater == 0) at -= rainDrops(uv, min(RAIN_LENS, 1.5) * rainStrength * smoothstep(0.6, 1.0, float(eyeBrightnessSmooth.y) / 240.0) * smoothstep(-0.45, 0.10, -gbufferModelViewInverse[2].y));
+    if (RAIN_LENS > 0.0 && rainStrength > 0.01 && isEyeInWater == 0) at -= rainDrops(uv, min(RAIN_LENS, 1.5) * rainStrength * (1.0 - rain_snow) * (1.0 - rain_dry) * smoothstep(0.6, 1.0, float(eyeBrightnessSmooth.y) / 240.0) * smoothstep(-0.45, 0.10, -gbufferModelViewInverse[2].y));
 #endif
     vec3 c = textureLod(SCENE, at, 0.0).rgb;
 #if defined TAA

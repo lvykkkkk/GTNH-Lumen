@@ -7,13 +7,15 @@
 uniform sampler2D colortex6;
 out vec2 uv;
 flat out vec3 sunDir, lightDir, lightColor, skyLight, bounce;
+flat out vec4 skyA, skyB, skyC, skyD;
 flat out vec2 much;                  // 荚状云、雷雨云各有多少
 void main() {
     uv = gl_MultiTexCoord0.xy;
     vec3 sunShine, moonShine;
     frameLight(colortex6, sunDir, lightDir, lightColor, skyLight, bounce, sunShine, moonShine);
     Weather w = weatherNow();
-    much = vec2(w.lens, w.storm) * (1.0 - rainStrength);
+    giveWeather(w, skyA, skyB, skyC, skyD);
+    much = vec2(w.lens, w.storm);
     gl_Position = ftransform();
 #ifdef CLOUDS
     if (max(much.x, much.y) <= 0.01)

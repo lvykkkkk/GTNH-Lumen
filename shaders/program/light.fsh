@@ -5,6 +5,7 @@
 #include "/lib/shadow.glsl"
 #define WEATHER_GIVEN
 #include "/lib/clouds.glsl"
+#include "/lib/flash.glsl"
 #include "/lib/light.glsl"
 #include "/lib/fog.glsl"
 #include "/lib/player.glsl"
@@ -28,7 +29,8 @@ uniform sampler2D feather;
 uniform int heldBlockLightValue, heldBlockLightValue2, isEyeInWater, moonPhase;
 in vec2 uv;
 flat in vec3 sunDir, lightDir, lightColor, skyLight, bounce, sunShine, moonShine, spread;
-flat in float outside, glassTop;
+flat in vec4 flash;                 // 闪电，见 flash.glsl
+flat in float outside, glassTop, haze, big, drip, gathered;           // 后两个：雨雪让空气多浑浊，雨有多大
 /* RENDERTARGETS: 0 */
 layout(location = 0) out vec4 color;
 
@@ -87,7 +89,7 @@ vec3 skyPicture(vec3 dir, vec3 drawn, float open) {
     return skyBase(colortex6, dir, sunDir);
 #else
     vec3 c = skyBase(colortex6, dir, sunDir);
-    float clear = 1.0 - rainStrength;
+    float clear = 1.0 - gathered * underRain();
     c += sunAndMoon(dir, sunDir, sunShine, moonShine, moonPhase) * clear * open * open * open;            // 光在云里撞几次就散了，所以云稍微厚一点就看不出太阳的圆盘，只剩一片亮
     float dark = saturate(-sunDir.y * 5.0 - 0.1) * clear;
     if (dark > 0.0) {
@@ -95,7 +97,7 @@ vec3 skyPicture(vec3 dir, vec3 drawn, float open) {
         if (SHOOTING_STARS > 0) c += shootingStars(dir) * dark;
     }
 #if RAINBOW > 0
-    float bow = clear * smoothstep(0.02, 0.10, sunDir.y) * smoothstep(0.72, 0.55, sunDir.y) * (RAINBOW == 1 ? smoothstep(0.05, 0.5, wetness) : 1.0);        // 太阳太高时彩虹在地平线以下
+    float bow = clear * smoothstep(0.02, 0.10, sunDir.y) * smoothstep(0.72, 0.55, sunDir.y) * (RAINBOW == 1 ? smoothstep(0.04, 0.35, rain_wet) * (1.0 - rainStrength) * (1.0 - rain_snow) * (1.0 - rain_dry) : 1.0);        // 太阳太高时彩虹在地平线以下
     if (bow > 0.0) c *= mix(vec3(1.0), rainbow(dir, sunDir), bow);
 #endif
 #ifdef CLOUDS
@@ -118,15 +120,19 @@ vec3 skyBehind(vec3 dir, ivec2 px) {
 #ifdef SKY_LAYER
     vec4 cloud = textureLod(colortex3, uv, 0.0);
 #ifdef CLOUDS
-    if (aboveClouds()) cloud = cloudAt(colortex3, colortex4, colortex10, true, 0.0);
+    if (aboveClouds(weatherNow())) cloud = cloudAt(colortex3, colortex4, colortex10, true, 0.0);
 #endif
     vec3 sky = skyPicture(dir, drawn, cloud.a) * cloud.a + cloud.rgb;
+#ifdef CLOUDS
+    if (flash.w > 0.004) sky += zapCloud(cloud, dir, flash, skyLight) * mix(0.40, 1.70, smoothstep(0.32, 0.68, textureLod(cloud_noise, vec3(dir.xz / (max(dir.y, 0.0) + 0.18) * 0.22, 0.43).xzy + blown(vec3(30.0, 0.0, 6.0) * GALE), 0.0).r));       // 云有厚有薄，透出来的光才有一块一块的层次
+#endif
 #else
     vec3 sky = skyPicture(dir, drawn, 1.0);
 #endif
 #ifndef OTHER
     // 天空前面已经画过半透明的东西（光束、力场、玻璃似的机器）：盖住的部分按四周的光照亮，叠加发光的直接加上去
     float cover = texelFetch(colortex7, px, 0).r;
+    if (lightningBoltPosition.w > 0.5 && cover < 0.004) drawn = pow(min(drawn, 5.0) / 4.9, vec3(3.0)) * 4.0;                 // 闪电。游戏是一层套一层画的粗管子，只留中间一道亮芯，边上淡下去
     sky = sky * (1.0 - cover) + drawn * (cover > 0.004 ? skyLight + lightColor * 0.45 + 0.05 : vec3(2.0));
 #endif
     return sky;
@@ -208,6 +214,30 @@ void paint() {
     float dist = length(world);
     vec3 dir = hand ? normalize(mat3(gbufferModelViewInverse) * view) : (world - eyeOffset) / max(length(world - eyeOffset), 1e-3);
 
+    vec2 falls = vec2(0.0);                     // 这里下的是雨、是雪
+    float lying = 0.0;                          // 盖了多少雪
+    int side = carvedSide(data.a);              // 做了立体贴图的，要看方块的面朝哪边，不能看缝的侧壁朝哪边：顶面的缝会被雪填平，侧面的缝里不积雪
+    float up = side == 2 ? 1.0 : side == 1 ? 0.0 : mat == M_LEAF && n.y > -0.5 ? max(n.y, 0.56) : n.y;                 // 树冠的侧面也会沾上一些
+#if !defined NETHER && !defined END
+    if (max(rain_wet, rain_white * SNOW_COVER) > 0.01 && up > 0.3 && lm.y > 0.85 && !hand && mat != M_LAVA && mat != M_GLOW && mat != M_ENTITY) {
+        falls = fallsAt(world);
+        float white = rain_white * falls.y * SNOW_COVER;
+        if (white > 0.01) {                     // 露天朝上的面慢慢变白：先是一块一块的，后来连成片。灯旁边积不住
+            vec2 p = (world + cameraPosition).xz;
+            float rough = textureLod(noisetex, p / 41.0, 0.0).b * 0.50 + textureLod(noisetex, p.yx / 9.0, 0.0).b * 0.32 + textureLod(noisetex, p / 2.3, 0.0).b * 0.18;
+            lying = smoothstep(rough - 0.10, rough + 0.14, white * 1.15) * smoothstep(0.945, 0.985, lm.y) * smoothstep(0.35, 0.80, up) * (1.0 - smoothstep(0.62, 0.75, lm.x));
+            // 花草从尖上往下白；机器顶上的图案要认得出来；选中方块的框、挖掘的裂纹（colortex7 记着）要露在雪上面
+            lying *= mat == M_PLANT ? 0.10 + 0.55 * smoothstep(0.30, 0.95, fract(world.y + cameraPosition.y - 0.02)) : mat == M_METAL || mat == M_PBR && param > 0.5 ? 0.70 : 0.94;
+            lying *= 1.0 - texelFetch(colortex7, px, 0).r;
+            float lift = fract(world.y + cameraPosition.y + 0.004);
+            lying *= 1.0 - 0.80 * smoothstep(0.012, 0.018, lift) * smoothstep(0.100, 0.080, lift) * smoothstep(36.0, 18.0, dist);              // 铁轨、红石线、压力板这些贴着地的薄片少盖一点，远了量不准就不管
+            albedo = mix(albedo, vec3(0.80, 0.84, 0.90), lying);
+            n = normalize(mix(n, vec3(0.0, 1.0, 0.0), side == 2 ? lying : lying * 0.7));
+            if (lying > 0.35 && (mat == M_METAL || mat == M_PBR)) mat = M_BLOCK;
+        }
+    }
+#endif
+
     float held = HAND_LIGHT > 0.0 ? min(float(max(heldBlockLightValue, heldBlockLightValue2)) / 15.0, 1.0) : 0.0;                 // 手里拿着的光源
     float torch = held * saturate(1.0 - (firstPersonCamera ? dist : length(world - relativeEyePosition)) / (held * 13.0 * HAND_LIGHT + 1.0));       // 第三人称时从玩家身上算起
     vec3 lamp = plainLamp();
@@ -241,8 +271,8 @@ void paint() {
 #else
         shadow = smoothstep(0.82, 0.94, open);
 #endif
-        if (shadow > 0.0 || mat == M_LEAF) cloudy = cloudShadow(world + cameraPosition, lightDir, rainStrength);            // 本来就晒不到太阳的，不用再看天上
-        shadow *= cloudy * unpackCarve(data.a);
+        if (shadow > 0.0 || mat == M_LEAF) cloudy = cloudShadow(world + cameraPosition, lightDir);            // 本来就晒不到太阳的，不用再看天上
+        shadow *= cloudy * mix(unpackCarve(data.a), 1.0, lying);
     }
     if (mat == M_LEAF) param = exp(-behindBy * 0.62) * open * open * cloudy * (away ? 0.4 : 1.0);                 // 树叶没有光泽，这一格拿来记光还剩多少
     Sun sun = Sun(lightDir, lightColor * glass, skyLight + spread, bounce, lamp);
@@ -278,20 +308,27 @@ void paint() {
         }
     }
 #endif
-    if (wetness > 0.01 && n.y > 0.7 && lm.y > 0.85 && !leafy && !hand && mat != M_LAVA && mat != M_GLOW) {                       // 下雨时地面积水反光
+    float damp = rain_wet * falls.x * (1.0 - lying) * smoothstep(0.85, 0.95, lm.y), pools = PUDDLES * mix(0.50, 1.20, big);
+    if (damp > 0.01 && n.y > 0.7 && up > 0.7 && !leafy) {                       // 下雨时地面积水反光，雨越大水洼越多
         vec2 where = (world + cameraPosition).xz;
-        float puddle = saturate(PUDDLES * smoothstep(0.45 - 0.10 * PUDDLES + 0.10, 0.72, textureLod(noisetex, where / 46.0, 0.0).b)) * smoothstep(0.85, 0.95, lm.y) * wetness;
-        vec3 r = reflect(dir, vec3(0.0, 1.0, 0.0));
+        float puddle = saturate(pools * smoothstep(0.55 - 0.10 * pools, 0.72, textureLod(noisetex, where / 46.0, 0.0).b)) * smoothstep(0.85, 0.95, lm.y) * damp;
+        vec3 level = vec3(0.0, 1.0, 0.0), rings = vec3(0.0);
+        if (puddle > 0.05 && dist < 22.0 && drip > 0.02) rings = drips(where, drip) * (1.0 - dist / 22.0);
+        level = normalize(vec3(rings.xy * 0.18, 1.0).xzy);
+        vec3 r = reflect(dir, level);
+        r.y = abs(r.y);
         float f = 0.02 + 0.98 * pow(saturate(1.0 + dir.y), 5.0);
         vec3 above = skyColorAt(colortex6, r, sunDir);
 #ifdef GLOSSY_REFLECTIONS
         if (puddle > 0.1) { vec4 s = sceneIn(view, r, vec3(0.0, 1.0, 0.0), 0.05); above = mix(above, s.rgb, s.a); }
 #endif
-        c = mix(c * (1.0 - (1.0 - exp(-0.40 * WET_SURFACES)) * wetness), above, saturate(f * (0.25 * WET_SURFACES + 0.75 * puddle) + 0.10 * puddle * PUDDLES) * wetness);
+        c = mix(c * (1.0 - (1.0 - exp(-0.40 * WET_SURFACES)) * damp), above, saturate(f * (0.25 * WET_SURFACES + 0.75 * puddle) + 0.10 * puddle * PUDDLES) * damp) + skyLight * rings.z * puddle * 0.22;
     }
+    if (flash.w > 0.004) c += albedo * zapOn(leafy ? normalize(n + vec3(0.0, 0.5, 0.0)) : n, flash) * ao * open * open;
 
     if (!hand && isEyeInWater == 0) {
-        vec4 fog = fogAt(skyBase(colortex6, dir, sunDir), dist, dir, outside, lm.y, rainStrength, lightDir, lightColor, skyLight);
+        vec4 fog = fogAt(skyBase(colortex6, dir, sunDir), dist, dir, outside, lm.y, haze, lightDir, lightColor, skyLight);
+        if (flash.w > 0.004) fog.rgb += zapOn(vec3(0.0, 1.0, 0.0), flash) * 0.12 * max(outside, open);
         if (!away) fog.a = max(fog.a, bareRim(world, px));
         c = veil(c, fog);
 #if !defined NETHER && !defined END
@@ -311,6 +348,7 @@ vec3 fromScreen(vec3 s) {
 uniform int extraLayer;                                                      // 配套小模组填的：这一帧 colortex11 上有没有东西
 
 void main() {
+    covered = gathered;
     paint();
     if (extraLayer == 0) return;
     vec4 over = texelFetch(colortex11, ivec2(gl_FragCoord.xy), 0);            // 模组自带着色器画的半透明东西，光照算完再叠上去

@@ -87,7 +87,7 @@ final class Presets extends GuiScreen {
         return in;
     }
 
-    private static boolean ours() { return Iris.getCurrentPackName() != null && Iris.getCurrentPackName().startsWith("GTNH-Lumen"); }
+    static boolean ours() { return Iris.getCurrentPackName() != null && Iris.getCurrentPackName().startsWith("GTNH-Lumen"); }
 
     public static final class Keys {
         @SubscribeEvent

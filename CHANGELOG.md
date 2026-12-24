@@ -10,6 +10,15 @@ Update both files. 两个文件都要换。
 - The sky is a new random mix every six or seven minutes, or one of 20 presets. New kinds: lenticular clouds, thunderstorms with an anvil top, mammatus and wave skies. 每隔六七分钟随机换一种天，也可以固定成 20 种预设里的一种。新的云有：飞碟一样的荚状云、顶上摊平的雷雨云、满是圆包的乳状云、波浪云。
 - Mix your own sky: a slider for each kind of cloud. 可以自己混搭：每种云一根滑条。
 - Cloud shadows now also dim the glitter on water and the light on the lake bed. When thick cloud covers the whole sky, the light turns soft and grey and trees cast no shadow. 云影现在也会盖住水面的反光和水底的光纹；整个天都是厚云时，光线变软变灰，树没有影子。
+- Rain comes in sizes, and the clouds follow: thin and pale with bright patches in light rain, low, thick and dark grey in heavy rain. The size follows the world time, so everyone on a server sees the same. 雨有了大小，云也跟着变：小雨的云又薄又浅，有的地方透亮；大雨的云又低又厚，颜色深灰。雨有多大按世界时间定，同一个服务器里大家看到的一样。
+- Thunderstorms are the darkest, with pouches under the clouds. Lightning flickers inside them, and a strike lights up the clouds and the ground. 雷雨最黑，底下鼓着圆包，云里一闪一闪，闪电劈下来会照亮云和地面。
+- Snowfall turns sky and land white, and open ground, roofs and treetops slowly get a white cover that melts afterwards (for show only; no snow is placed). Deserts just turn overcast. 下雪时天地一片白，露天的地面、屋顶和树冠慢慢变白，停了再化（只是看起来，不会真的放雪）。沙漠里只是阴天。
+- Clouds gather before the rain falls and break up after it stops, instead of the sky changing within about five seconds. After a storm the thunderheads stay on the horizon for a while. 云先聚过来再下雨，雨停后从缝里露出蓝天，不再是五秒左右就从晴变到全阴。雷雨过后，天边的云柱还会留一阵。
+- Rain streaks slant with the wind and get denser in heavy rain, distant sheets of rain come and go, and drops make rings on water and puddles. 雨丝随风斜，雨越大越密；远处的雨幕有密有疏；雨点在水面和水洼上打出涟漪。
+- The ground no longer gets wet in snowy places, in deserts or under glass roofs. 下雪的地方、沙漠和玻璃屋顶下面，地面不再变湿、积水。
+- Above the rain clouds the sun shines and no rain falls around you. 飞到雨云上面是大晴天，身边也不下雨。
+- Rain in the Twilight Forest and on other worlds no longer turns the view almost black. 暮色森林等别的世界下雨时，不再黑成一片。
+- New Weather page for all of this. The settings for rain fog, storm wind, wet ground, puddles and rainbows moved there from other pages; what you had set is kept. 新的“天气”页管上面这些。雨雪天的雾、雨天的风、湿地面、积水和彩虹这几项从别的页挪到了这里，原来调过的还在。
 - New Presets page for the sky, the purpose (see clearly, see far, atmospheric, truly dark) and the colours. The film, vintage, dreamy and black-and-white looks are gone. 新的“预设”页，选天空、用途（看得清、看得远、有气氛、夜里真黑）和颜色。去掉了胶片、复古、梦幻、黑白四种风格。
 - 3D textures reach further, with a setting for the distance (16 to 192 blocks); the ground no longer flattens a few steps away. 立体贴图做得更远，距离可以调（16 到 192 格），脚下的地面不再几格外就变平。
 - New quality profile for high-end graphics cards, Ultimate, and higher limits for shadows, clouds, light shafts and reflections. 新画质档“旗舰”，给高配显卡用；影子、云、光柱、倒影的上限也都调高了。
@@ -20,12 +29,16 @@ Update both files. 两个文件都要换。
 - Deep gaps in 64× textures no longer turn black. 64×64 贴图的深缝不再变黑。
 - PBR packs look better: soft reflections by smoothness, tinted metals, and small lamps no longer light up the whole machine from afar. PBR 材质包更好看：按光滑度反光，金属带自己的颜色，远处的小灯不再把整台机器带亮。
 - Reflection quality above 14 now makes a difference. “倒影精细度”调到 14 以上，现在真的会更细。
-- 7 to 12% slower than 0.2 on the same profile, because of the clouds and the longer 3D textures; up to about 5% more while thunderstorms or lenticular clouds are in the sky. 同一档画质比 0.2 慢 7% 到 12%，用在云和更远的立体贴图上；天上有雷雨云或飞碟云时，最多再慢 5% 左右。
+- 10 to 15% slower than 0.2 on the same profile, because of the clouds, the longer 3D textures and the weather; up to about 5% more while thunderstorms or lenticular clouds are in the sky. 同一档画质比 0.2 慢 10% 到 15%，用在云、更远的立体贴图和天气上；天上有雷雨云或飞碟云时，最多再慢 5% 左右。
+- Rain and snow lower the frame rate further: on Extreme about 8% in light rain and 14% in heavy rain. 下雨、下雪时帧数还会再低一些：极致档小雨低 8% 左右，大雨低 14% 左右。
 - New tool: `tools/pbr.py` makes a PBR pack for the whole modpack from your own files. 新工具 `tools/pbr.py`：用你自己电脑上的文件，给整个整合包生成 PBR 材质包。
 
 **GTNH Lumen Fix (companion mod / 配套模组)**
 
 - The Presets page of the shader settings has pictures: click one and see it in the game at once. You can also give the page its own key under Controls. 光影设置里的“预设”页带图，点一下马上在游戏里看到效果；也可以在“控制”里给它单独设一个键。
+- Tells the shaders where it rains, where it snows and where it stays dry in the 256×256 blocks around you. In single player it knows three minutes ahead that rain is coming, so the clouds gather slowly first. 告诉光影周围 256×256 格里哪里下雨、哪里下雪、哪里不下。单机时提前三分钟知道要下雨，云先慢慢聚过来。
+- Rain gets louder and softer with its size, and thunder arrives after the flash, later and duller the further away it is. 雨声跟着雨的大小变；雷声比闪电晚到，越远越晚、越闷。
+- None of this touches the real weather, so servers and other players need nothing. 只改看到和听到的，不动真正的天气，服务器和别人都不用装。
 
 ## 0.2 (2026-12-23)
 

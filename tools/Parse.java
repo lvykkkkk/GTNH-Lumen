@@ -3,18 +3,29 @@ import com.gtnewhorizons.angelica.shadow.org.antlr.v4.runtime.tree.ParseTree;
 import com.gtnewhorizons.angelica.shadow.org.taumc.glsl.ShaderParser;
 import com.gtnewhorizons.angelica.shadow.org.taumc.glsl.Transformer;
 import com.gtnewhorizons.angelica.shadow.org.taumc.glsl.grammar.GLSLParser;
+import kroppeb.stareval.function.Type;
+import kroppeb.stareval.parser.Parser;
+import kroppeb.stareval.resolver.ExpressionResolver;
+import net.coderbot.iris.parsing.IrisFunctions;
+import net.coderbot.iris.parsing.IrisOptions;
+import net.coderbot.iris.parsing.VectorType;
 
 import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * 用 Angelica 自带的解析器检查光影代码。显卡能编译不等于 Angelica 能读懂：
  * 它要是把函数里的某一句误认成“函数声明”，删没用到的函数时就会死循环，游戏卡死在加载光影。
- * 参数是一个文件夹，里面每个文件是一段已经展开 #include 的完整代码。
+ * 参数是一个文件夹，里面每个文件是一段已经展开 #include 的完整代码；还有 shaders.properties，查里面自己算的那些变量。
  */
 public final class Parse {
     private static final List<String> BAD = new ArrayList<>();
@@ -50,6 +61,37 @@ public final class Parse {
         of(at + "AttributeTransformer", "transform").invoke(null, t, p, 430);
     }
 
+    /** shaders.properties 里自己算的变量。写错了 Angelica 只在日志里提一句，光影照样加载，那个数一直是 0。 */
+    private static int expressions(Path file) throws Exception {
+        final Map<String, Type> known = new HashMap<>();
+        for (String s : "worldDay worldTime biome_precipitation".split(" ")) known.put(s, Type.Int);
+        for (String s : "rainStrength thunderStrength".split(" ")) known.put(s, Type.Float);
+        known.put("lightningBoltPosition", VectorType.VEC4);
+        final Map<String, String> all = new LinkedHashMap<>();
+        final List<String[]> each = new ArrayList<>();
+        int depth = 0;                                                      // 在几层 #if 里面。几个分支里可以各写一遍，每一遍都查
+        final Pattern p = Pattern.compile("^(?:uniform|variable)\\.(\\w+)\\.(\\w+)\\s*=\\s*(.+)$");
+        for (String line : Files.readAllLines(file)) {
+            if (line.startsWith("#if")) depth++;
+            if (line.startsWith("#endif")) depth--;
+            final Matcher m = p.matcher(line);
+            if (!m.matches()) continue;
+            if (!m.group(1).equals("float")) BAD.add("shaders.properties：这里只用了 float，" + m.group(2) + " 是 " + m.group(1));
+            known.put(m.group(2), Type.Float);
+            each.add(new String[]{m.group(2), m.group(3)});
+            if (all.put(m.group(2), m.group(3)) != null && depth == 0) BAD.add("shaders.properties：" + m.group(2) + " 写了两遍");
+        }
+        each.forEach(e2 -> {
+            final String name = e2[0], text = e2[1];
+            try {
+                new ExpressionResolver(IrisFunctions.functions, known::get, true).resolveExpression(Type.Float, Parser.parse(text, IrisOptions.options));
+            } catch (Throwable e) {
+                BAD.add("shaders.properties：算不出 " + name + " = " + text + "   " + e);
+            }
+        });
+        return all.size();
+    }
+
     public static void main(String[] a) throws Exception {
         final Method cpp = Class.forName("net.coderbot.iris.shaderpack.preprocessor.JcppProcessor").getMethod("glslPreprocessSource", String.class, Iterable.class);
         int n = 0;
@@ -77,8 +119,9 @@ public final class Parse {
                 }
             }
         }
+        final int many = expressions(Paths.get(a[1]));
         BAD.stream().distinct().limit(30).forEach(System.out::println);
-        System.out.println("检查了 " + n + " 段代码，" + BAD.size() + " 处有问题");
+        System.out.println("检查了 " + n + " 段代码、" + many + " 个自己算的变量，" + BAD.size() + " 处有问题");
         Runtime.getRuntime().halt(0);
     }
 }

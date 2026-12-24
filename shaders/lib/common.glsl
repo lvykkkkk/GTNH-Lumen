@@ -41,9 +41,10 @@ float surfaceTag(float face, int mat, float param) {
     uint k = uint(mat) | uint(saturate(param) * 31.0 + 0.5) << 4, f = uint(face * 65535.0 + 0.5);
     return float(k | ((f ^ f >> 7 ^ k * 37u ^ 85u) & 127u) << 9) / 65535.0;
 }
-/** 立体贴图的凹处被自己挡住了多少太阳，藏在第四个数里（0.992 到 1）。 */
-float packCarve(float lit) { return 1.0 - (1.0 - lit) * 0.008; }
-float unpackCarve(float a) { return saturate(1.0 - (1.0 - a) * 125.0); }
+/** 立体贴图的凹处被自己挡住了多少太阳，还有方块的这个面本来朝哪边（凹处侧壁的方向已经改掉了，铺雪、积水要知道）：0 是没做立体效果，1 是侧面，2 是顶面。藏在第四个数里（0.992 到 1）。 */
+float packCarve(float lit, bool top) { return 1.0 - (1.0 - lit) * 0.0015 - (top ? 0.006 : 0.003); }
+int carvedSide(float a) { return int((1.0 - a) / 0.003 + 0.02); }
+float unpackCarve(float a) { return saturate(1.0 - (1.0 - a - float(carvedSide(a)) * 0.003) / 0.0015); }
 /** 读出来。返回 false 就是乱码。 */
 bool readSurface(vec4 data, out vec3 n, out vec2 lm, out int mat, out float param) {
     uint z = uint(data.z * 65535.0 + 0.5);

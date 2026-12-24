@@ -55,7 +55,6 @@ const float shadowDistance = 112.0;     // [64.0 80.0 96.0 112.0 128.0 160.0 192
 #define AURORA 1                        // [0 1 2] 极光
 #define AURORA_COLOR 0                  // [0 1 2 3] 极光颜色
 #define AURORA_BRIGHTNESS 1.0           // [0.5 0.75 1.0 1.5 2.0 3.0] 极光亮度
-#define RAINBOW 1                       // [0 1 2] 彩虹
 
 // ---------- 云 ----------
 #define CLOUD_KIND -1.0                 // [-1.0 0.0 0.25 0.5 0.75 1.0] 低处云的形状
@@ -80,13 +79,23 @@ const float shadowDistance = 112.0;     // [64.0 80.0 96.0 112.0 128.0 160.0 192
 #define CLOUD_STEPS 12                  // [6 8 10 12 16 20 28 40 56] 云的精细度
 #define CLOUDS                          // 立体云
 
+// ---------- 天气 ----------
+#define RAIN_SIZE 0                     // [0 1 2 3] 雨有多大
+#define RAIN_STREAKS 1.0                // [0.0 0.25 0.5 0.75 1.0 1.5 2.0] 雨丝和雪花
+#define RAIN_FOG 1.0                    // [0.0 0.5 1.0 1.5 2.0 3.0] 雨雪天的雾
+#define STORM_WIND 1.0                  // [0.0 0.5 1.0 2.0 3.0] 雨天的风
+#define WET_SURFACES 1.0                // [0.0 0.5 1.0 1.5 2.0] 雨天湿地面
+#define PUDDLES 1.0                     // [0.0 0.5 1.0 1.5 2.0] 积水
+#define LIGHTNING 1.0                   // [0.0 0.25 0.5 0.75 1.0 1.5 2.0] 闪电的光
+#define SNOW_COVER 1.0                  // [0.0 0.25 0.5 0.75 1.0] 下雪时盖白
+#define RAINBOW 1                       // [0 1 2] 彩虹
+
 // ---------- 雾和光柱 ----------
 #define FOG_AMOUNT 1.0                  // [0.0 0.5 0.75 1.0 1.5 2.0 3.0 5.0] 空气感
 #define EDGE_FOG 0.8                    // [0.4 0.55 0.7 0.8 0.9 1.0] 视野尽头的雾
 #define GROUND_FOG 0.0                  // [0.0 0.25 0.5 1.0 1.5 2.0 3.0] 低处的薄雾
 #define GROUND_FOG_WHEN 0               // [0 1 2 3] 薄雾什么时候有
 #define GROUND_FOG_TOP 72.0             // [56.0 64.0 72.0 80.0 96.0 128.0] 薄雾到多高
-#define RAIN_FOG 1.0                    // [0.0 0.5 1.0 1.5 2.0 3.0] 雨天的雾
 #define CAVE_FOG 0.0                    // [0.0 0.5 1.0 2.0 3.0] 洞里的黑雾
 #define LIGHT_SHAFTS                    // 光柱
 #define SHAFT_STRENGTH 1.0              // [0.25 0.5 0.75 1.0 1.5 2.0 3.0 5.0] 光柱强度
@@ -113,7 +122,6 @@ const float shadowDistance = 112.0;     // [64.0 80.0 96.0 112.0 128.0 160.0 192
 #define WAVING_LEAVES                   // 树叶随风摆
 #define WAVE_AMOUNT 1.0                 // [0.25 0.5 0.75 1.0 1.25 1.5 2.0 3.0] 风力
 #define SWAY_SPEED 1.0                  // [0.25 0.5 0.75 1.0 1.5 2.0] 摆动快慢
-#define STORM_WIND 1.0                  // [0.0 0.5 1.0 2.0 3.0] 雨天的风
 #define LIGHT_THROUGH_LEAVES 1.0        // [0.0 0.5 1.0 1.5 2.0 3.0] 树叶透光
 #define ROOT_SHADE 1.0                  // [0.0 0.5 1.0 1.4] 根部变暗
 
@@ -125,8 +133,6 @@ const float shadowDistance = 112.0;     // [64.0 80.0 96.0 112.0 128.0 160.0 192
 #define METAL_SHINE                     // 金属光泽
 #define METAL_STRENGTH 1.0              // [0.25 0.5 1.0 1.5 2.0 3.0] 金属光泽强度
 //#define GLOSSY_REFLECTIONS            // 光滑方块的倒影
-#define WET_SURFACES 1.0                // [0.0 0.5 1.0 1.5 2.0] 雨天湿地面
-#define PUDDLES 1.0                     // [0.0 0.5 1.0 1.5 2.0] 积水
 //#define GLOWING_ORES                  // 矿石发光
 #define ORE_GLOW 1.0                    // [0.5 1.0 2.0 3.0 5.0] 矿石多亮
 #define LAVA_BRIGHTNESS 1.0             // [0.5 0.75 1.0 1.25 1.5 2.0] 岩浆亮度
@@ -244,64 +250,64 @@ const float shadowDistance = 112.0;     // [64.0 80.0 96.0 112.0 128.0 160.0 192
 // 选了哪种天，那种天的一组数。DAY_ 开头的和菜单里调的乘在一起；DAY_NOW 是低处、高处各种云各有多少
 // <<< 天空预设由 tools/options.py 生成，别直接改这里
 #if CLOUD_TYPE == 1                 // 晴空小云
-#define DAY_NOW Weather(-0.075, 0.28, 0.55, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+#define DAY_NOW Weather(-0.075, 0.28, 0.55, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 const float DAY_SIZE = 1.0, DAY_THICK = 1.0, DAY_LOW = 0.0, DAY_DENSE = 1.0, DAY_DETAIL = 1.0, DAY_LIGHT = 1.0, DAY_SHADE = 1.0, DAY_HIGH = 1.0, DAY_DUSK = 1.0;
 #elif CLOUD_TYPE == 2                 // 棉花云
-#define DAY_NOW Weather(0.0, 0.52, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+#define DAY_NOW Weather(0.0, 0.52, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 const float DAY_SIZE = 1.0, DAY_THICK = 1.0, DAY_LOW = 0.0, DAY_DENSE = 1.0, DAY_DETAIL = 1.0, DAY_LIGHT = 1.0, DAY_SHADE = 1.0, DAY_HIGH = 1.0, DAY_DUSK = 1.0;
 #elif CLOUD_TYPE == 3                 // 高耸云山
-#define DAY_NOW Weather(0.02, 1.0, 0.15, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+#define DAY_NOW Weather(0.02, 1.0, 0.15, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 const float DAY_SIZE = 1.0, DAY_THICK = 1.0, DAY_LOW = 0.0, DAY_DENSE = 1.0, DAY_DETAIL = 1.0, DAY_LIGHT = 1.0, DAY_SHADE = 1.0, DAY_HIGH = 1.0, DAY_DUSK = 1.0;
 #elif CLOUD_TYPE == 4                 // 大片碎云
-#define DAY_NOW Weather(0.25, 0.05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+#define DAY_NOW Weather(0.25, 0.05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 const float DAY_SIZE = 1.0, DAY_THICK = 1.0, DAY_LOW = 0.0, DAY_DENSE = 1.0, DAY_DETAIL = 1.0, DAY_LIGHT = 1.0, DAY_SHADE = 1.0, DAY_HIGH = 1.0, DAY_DUSK = 1.0;
 #elif CLOUD_TYPE == 5                 // 鱼鳞天
-#define DAY_NOW Weather(-0.11, 0.3, 0.1, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+#define DAY_NOW Weather(-0.11, 0.3, 0.1, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 const float DAY_SIZE = 1.0, DAY_THICK = 1.0, DAY_LOW = 0.0, DAY_DENSE = 1.0, DAY_DETAIL = 1.0, DAY_LIGHT = 1.0, DAY_SHADE = 1.0, DAY_HIGH = 1.0, DAY_DUSK = 1.0;
 #elif CLOUD_TYPE == 6                 // 丝状卷云
-#define DAY_NOW Weather(-0.15, 0.25, 1.25, 0.0, 0.1, 0.0, 0.0, 0.0, 0.0, 0.0)
+#define DAY_NOW Weather(-0.15, 0.25, 1.25, 0.0, 0.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 const float DAY_SIZE = 1.0, DAY_THICK = 1.0, DAY_LOW = 0.0, DAY_DENSE = 1.0, DAY_DETAIL = 1.0, DAY_LIGHT = 1.0, DAY_SHADE = 1.0, DAY_HIGH = 1.0, DAY_DUSK = 1.0;
 #elif CLOUD_TYPE == 7                 // 薄云日晕
-#define DAY_NOW Weather(-0.095, 0.2, 0.35, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+#define DAY_NOW Weather(-0.095, 0.2, 0.35, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 const float DAY_SIZE = 1.0, DAY_THICK = 1.0, DAY_LOW = 0.0, DAY_DENSE = 1.0, DAY_DETAIL = 1.0, DAY_LIGHT = 1.0, DAY_SHADE = 1.0, DAY_HIGH = 1.0, DAY_DUSK = 1.0;
 #elif CLOUD_TYPE == 8                 // 层层叠叠
-#define DAY_NOW Weather(0.0, 0.92, 0.6, 0.9, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+#define DAY_NOW Weather(0.0, 0.92, 0.6, 0.9, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 const float DAY_SIZE = 1.0, DAY_THICK = 1.0, DAY_LOW = 0.0, DAY_DENSE = 1.0, DAY_DETAIL = 1.0, DAY_LIGHT = 1.0, DAY_SHADE = 1.0, DAY_HIGH = 1.0, DAY_DUSK = 1.0;
 #elif CLOUD_TYPE == 9                 // 满天小朵云
-#define DAY_NOW Weather(0.065, 0.52, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+#define DAY_NOW Weather(0.065, 0.52, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 const float DAY_SIZE = 0.5, DAY_THICK = 0.43, DAY_LOW = 0.0, DAY_DENSE = 1.0, DAY_DETAIL = 1.0, DAY_LIGHT = 1.0, DAY_SHADE = 1.0, DAY_HIGH = 1.0, DAY_DUSK = 1.0;
 #elif CLOUD_TYPE == 10                 // 圆滚滚的云
-#define DAY_NOW Weather(0.0, 0.52, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+#define DAY_NOW Weather(0.0, 0.52, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 const float DAY_SIZE = 1.4, DAY_THICK = 1.0, DAY_LOW = 0.0, DAY_DENSE = 1.0, DAY_DETAIL = 0.0, DAY_LIGHT = 1.25, DAY_SHADE = 0.5, DAY_HIGH = 1.0, DAY_DUSK = 1.0;
 #elif CLOUD_TYPE == 11                 // 薄纱云
-#define DAY_NOW Weather(0.31, 0.05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+#define DAY_NOW Weather(0.31, 0.05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 const float DAY_SIZE = 1.0, DAY_THICK = 1.0, DAY_LOW = 0.0, DAY_DENSE = 0.09, DAY_DETAIL = 2.0, DAY_LIGHT = 1.0, DAY_SHADE = 0.25, DAY_HIGH = 1.0, DAY_DUSK = 1.0;
 #elif CLOUD_TYPE == 12                 // 飞碟云
-#define DAY_NOW Weather(-0.14, 0.28, 0.25, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0)
+#define DAY_NOW Weather(-0.14, 0.28, 0.25, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 const float DAY_SIZE = 1.0, DAY_THICK = 1.0, DAY_LOW = 0.0, DAY_DENSE = 1.0, DAY_DETAIL = 1.0, DAY_LIGHT = 1.0, DAY_SHADE = 1.0, DAY_HIGH = 1.0, DAY_DUSK = 1.0;
 #elif CLOUD_TYPE == 13                 // 雷雨云
-#define DAY_NOW Weather(-0.06, 0.55, 0.2, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0)
+#define DAY_NOW Weather(-0.06, 0.55, 0.2, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 const float DAY_SIZE = 1.0, DAY_THICK = 1.0, DAY_LOW = 0.0, DAY_DENSE = 1.0, DAY_DETAIL = 1.0, DAY_LIGHT = 1.0, DAY_SHADE = 1.0, DAY_HIGH = 1.0, DAY_DUSK = 1.0;
 #elif CLOUD_TYPE == 14                 // 鼓包云
-#define DAY_NOW Weather(0.8, 0.38, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.15)
+#define DAY_NOW Weather(0.8, 0.38, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.15, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 const float DAY_SIZE = 1.0, DAY_THICK = 1.0, DAY_LOW = 0.0, DAY_DENSE = 1.0, DAY_DETAIL = 1.0, DAY_LIGHT = 1.0, DAY_SHADE = 1.0, DAY_HIGH = 1.0, DAY_DUSK = 1.0;
 #elif CLOUD_TYPE == 15                 // 波浪云
-#define DAY_NOW Weather(0.82, 0.42, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.1)
+#define DAY_NOW Weather(0.82, 0.42, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 const float DAY_SIZE = 1.0, DAY_THICK = 1.0, DAY_LOW = 0.0, DAY_DENSE = 1.0, DAY_DETAIL = 1.0, DAY_LIGHT = 1.0, DAY_SHADE = 1.0, DAY_HIGH = 1.0, DAY_DUSK = 1.0;
 #elif CLOUD_TYPE == 16                 // 灰蒙蒙的阴天
-#define DAY_NOW Weather(1.1, 0.45, 0.0, 0.0, 0.0, 0.0, 0.0, 0.35, 0.0, 0.05)
+#define DAY_NOW Weather(1.1, 0.45, 0.0, 0.0, 0.0, 0.0, 0.0, 0.35, 0.0, 0.05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 const float DAY_SIZE = 1.0, DAY_THICK = 1.0, DAY_LOW = 0.0, DAY_DENSE = 1.0, DAY_DETAIL = 0.75, DAY_LIGHT = 1.0, DAY_SHADE = 1.0, DAY_HIGH = 1.0, DAY_DUSK = 1.0;
 #elif CLOUD_TYPE == 17                 // 暴雨前的黑云
-#define DAY_NOW Weather(0.36, 0.05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.35)
+#define DAY_NOW Weather(0.36, 0.05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.35, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 const float DAY_SIZE = 1.0, DAY_THICK = 2.0, DAY_LOW = 0.0, DAY_DENSE = 4.0, DAY_DETAIL = 1.0, DAY_LIGHT = 0.8, DAY_SHADE = 2.5, DAY_HIGH = 1.0, DAY_DUSK = 1.0;
 #elif CLOUD_TYPE == 18                 // 脚下的云海
-#define DAY_NOW Weather(0.41, 0.05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+#define DAY_NOW Weather(0.41, 0.05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 const float DAY_SIZE = 1.0, DAY_THICK = 0.43, DAY_LOW = -60.0, DAY_DENSE = 1.0, DAY_DETAIL = 1.0, DAY_LIGHT = 1.0, DAY_SHADE = 1.0, DAY_HIGH = 1.0, DAY_DUSK = 1.0;
 #elif CLOUD_TYPE == 19                 // 火烧云
-#define DAY_NOW Weather(-0.11, 0.3, 0.5, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+#define DAY_NOW Weather(-0.11, 0.3, 0.5, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 const float DAY_SIZE = 1.0, DAY_THICK = 1.0, DAY_LOW = 0.0, DAY_DENSE = 1.0, DAY_DETAIL = 1.0, DAY_LIGHT = 1.0, DAY_SHADE = 1.0, DAY_HIGH = 1.8, DAY_DUSK = 1.7;
 #elif CLOUD_TYPE == 20                 // 万里无云
-#define DAY_NOW Weather(-1.0, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+#define DAY_NOW Weather(-1.0, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 const float DAY_SIZE = 1.0, DAY_THICK = 1.0, DAY_LOW = 0.0, DAY_DENSE = 1.0, DAY_DETAIL = 1.0, DAY_LIGHT = 1.0, DAY_SHADE = 1.0, DAY_HIGH = 1.0, DAY_DUSK = 1.0;
 #else
 const float DAY_SIZE = 1.0, DAY_THICK = 1.0, DAY_LOW = 0.0, DAY_DENSE = 1.0, DAY_DETAIL = 1.0, DAY_LIGHT = 1.0, DAY_SHADE = 1.0, DAY_HIGH = 1.0, DAY_DUSK = 1.0;
