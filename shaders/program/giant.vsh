@@ -2,6 +2,7 @@
 #include "/lib/common.glsl"
 #include "/lib/atmosphere.glsl"
 #include "/lib/sky.glsl"
+#define FOR_CLOUDS
 #include "/lib/env.glsl"
 #include "/lib/clouds.glsl"
 uniform sampler2D colortex6;

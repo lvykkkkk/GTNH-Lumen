@@ -19,14 +19,14 @@ from pathlib import Path
 
 import options
 
-VERSION = "0.3"
+VERSION = "0.5"
 HOME = Path(__file__).resolve().parent.parent
 ROOT, MOD, DIST = HOME / "shaders", HOME / "mod", HOME / "dist"
 GLSL = "#version 430 compatibility"
 
 # 入口文件 -> (顶点程序, 片元程序, 额外的宏)
 SHADOW = {
-    "shadow": ("shadow", "shadow", ""),
+    "shadow": ("shadow", "shadow", "THINGS"),                  # 生物、单独画的机器。地形走下面两个
     "shadow_solid": ("shadow", "shadow", "SOLID"),
     "shadow_cutout": ("shadow", "shadow", ""),
 }
@@ -35,11 +35,11 @@ WORLD = {
     "gbuffers_terrain": ("terrain", "terrain", "CUTOUT"),
     "gbuffers_terrain_solid": ("terrain", "terrain", ""),
     "gbuffers_terrain_cutout": ("terrain", "terrain", "CUTOUT"),
-    "gbuffers_entities": ("object", "object", ""),
+    "gbuffers_entities": ("object", "object", "CREATURE"),
     "gbuffers_block": ("object", "object", ""),
     "gbuffers_hand": ("object", "object", "HAND"),
     "gbuffers_spidereyes": ("object", "object", "EYES"),
-    "gbuffers_entities_translucent": ("object", "object", "BLENDED EARLY"),
+    "gbuffers_entities_translucent": ("object", "object", "BLENDED EARLY CREATURE"),
     "gbuffers_block_translucent": ("object", "object", "BLENDED EARLY"),
     "gbuffers_hand_water": ("object", "object", "BLENDED ALWAYS_AFTER"),
     "gbuffers_textured": ("object", "object", "BLENDED"),
@@ -49,8 +49,8 @@ WORLD = {
     "gbuffers_clouds": ("air", "air", "CLOUD"),
     "gbuffers_weather": ("air", "air", "WEATHER"),
     "gbuffers_basic": ("plain", "plain", "NO_TEXTURE"),        # 不要写 gbuffers_line：有它的话 Angelica 就不替我们把线撑出宽度，线框、钓鱼线全都看不见
-    "gbuffers_armor_glint": ("plain", "plain", "GLINT"),
-    "gbuffers_beaconbeam": ("plain", "plain", "POWER=4.0"),
+    "gbuffers_armor_glint": ("plain", "plain", "ENCHANTED"),
+    "gbuffers_beaconbeam": ("plain", "plain", "POWER=4.0*BEAM_GLOW"),
     "gbuffers_lightning": ("plain", "plain", "NO_TEXTURE POWER=12.0"),
     "gbuffers_damagedblock": ("plain", "plain", "RAW"),
     "gbuffers_skybasic": ("plain", "skypart", "NO_TEXTURE SKY"),
@@ -88,6 +88,8 @@ def entries():
         # 传播彩色灯光的计算着色器，挂在 deferred 前面
         lines = [GLSL] + ["#define " + w for w in place.split()] + ['#include "/program/voxels.csh"', ""]
         (ROOT / folder / "deferred.csh").write_text("\n".join(lines), "utf-8", newline="\n")
+        if not place:                                                          # 更新云场，只有主世界有云
+            (ROOT / folder / "prepare.csh").write_text(f'{GLSL}\n#include "/program/skyfield.csh"\n', "utf-8", newline="\n")
 
 
 def clash(keys):

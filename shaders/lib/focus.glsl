@@ -9,6 +9,8 @@ float blurFrom(float z) {
     return z < 0.35 ? 0.0 : min(abs(1.0 / focus - 1.0 / z) * 46.0 * smoothstep(0.0, 0.35, abs(z - focus) / focus), 16.0) * DOF_STRENGTH * viewHeight / 1440.0;
 #elif DOF_MODE == 2
     return smoothstep(DOF_DISTANCE, DOF_DISTANCE * 4.0, z) * 7.0 * DOF_STRENGTH * viewHeight / 1440.0;
+#elif DOF_MODE == 3
+    return z < 0.35 ? 0.0 : min(abs(1.0 - DOF_DISTANCE / z) * 9.0 * smoothstep(0.05, 0.45, abs(z - DOF_DISTANCE) / DOF_DISTANCE), 16.0) * DOF_STRENGTH * viewHeight / 1440.0;           // 按比例算：对焦在多远，虚的样子都差不多
 #else
     return 0.0;
 #endif

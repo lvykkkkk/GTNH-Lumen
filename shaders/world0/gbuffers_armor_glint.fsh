@@ -1,3 +1,3 @@
 #version 430 compatibility
-#define GLINT
+#define ENCHANTED
 #include "/program/plain.fsh"

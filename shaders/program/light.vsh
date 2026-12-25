@@ -5,6 +5,8 @@
 #include "/lib/voxel.glsl"
 #include "/lib/clouds.glsl"
 #include "/lib/flash.glsl"
+#include "/lib/tracks.glsl"
+flat out ivec3 tracksAt;              // 脚印图上从哪里数起、现在是什么时候，整帧都一样。没装配套模组，最后一个数是 -1
 uniform sampler2D colortex6;
 flat out vec4 skyA, skyB, skyC, skyD;      // 今天是哪种天，给云用
 flat out vec4 flash;                 // 闪电，见 flash.glsl
@@ -40,5 +42,6 @@ void main() {
 #ifdef CLOUD_SHADOWS
     spread = lightColor * (dot(lightDir, sunDir) > 0.0 ? 0.30 : 0.70) * saturate(lightDir.y * 2.0) * gloomy(w) * (1.0 - rain.gather);                        // 月光本来就弱，多散一些下来，夜里才看得清路
 #endif
+    tracksAt = tracked() ? ivec3(trackBase() * 16, trackInfo(0).r << 8 | trackInfo(0).g) : ivec3(0, 0, -1);
     gl_Position = ftransform();
 }

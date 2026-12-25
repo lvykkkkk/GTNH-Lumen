@@ -12,6 +12,9 @@
 flat out vec4 look;             // 雨雪：留下几成、有多实、多大、斜得多厉害
 flat out float thin;            // 近处的雨丝画细一半，不然是一根根粗白条
 #endif
+#ifdef WINTER_RAIN
+flat out float icy;             // 季节里这里该下雪，可游戏给的是雨：雨帘是 1 就改画雪花，水花是几就藏掉几成
+#endif
 uniform sampler2D colortex6;
 uniform int isEyeInWater;
 out vec2 uv;
@@ -35,6 +38,14 @@ void main() {
 #ifdef WEATHER
     vec2 what = fallsAt(world);
     thin = length(world.xz) < 7.0 && what.x > what.y ? 2.0 : 1.0;
+#ifdef WINTER_RAIN
+    // 游戏画雨帘时，贴图横着正好从 0 到 1；画雪帘时是错开的。装了模组，它已经让游戏直接画雪了（图上记着 2），这里不用再换
+    bool streaks = abs(uv.x - floor(uv.x + 0.5)) < 1e-4, done = helped() && texelFetch(weather_map, ivec2(1, 64), 0).b * 255.0 > 1.5;
+    icy = streaks && !done && chance(gl_InstanceID + gl_VertexID / 4, 72) * (what.x + what.y) < what.y ? 1.0 : 0.0;
+#endif
+#elif defined WINTER_RAIN
+    vec2 what = fallsAt(world);
+    icy = what.y / max(what.x + what.y, 1e-3) * smoothstep(0.6, 0.8, lm.y);
 #endif
     float dist = length(world);
     vec3 dir = world / max(dist, 1e-3), sunDir, lightDir, lightColor, skyLight, bounce, a, b;
@@ -44,11 +55,12 @@ void main() {
 #else
     float outside = saturate(float(eyeBrightnessSmooth.y) / 240.0);
 #endif
+    caveEyes = 1.0 - outside;
     glow = 0.0;
 #if defined CLOUD
     light = skyLight * 1.0 + lightColor * 0.42;                                 // 原版的方块云，关掉立体云时才有
 #elif defined WEATHER
-    light = skyLight * 1.1 + lightColor * 0.5 + torchLight(lm.x, plainLamp()) * 0.5 + zapOn(vec3(0.0, 1.0, 0.0), flashNow(rain)) * 0.4;
+    light = skyLight * 1.1 + lightColor * 0.5 + looseLight(lm.x, world) * 0.5 + zapOn(vec3(0.0, 1.0, 0.0), flashNow(rain)) * 0.4;
 #else
     float open = openSky(lm.y), shadow = smoothstep(0.75, 0.95, open);
 #if defined SHADOWS && !defined NETHER
@@ -57,7 +69,7 @@ void main() {
         if (max(abs(p.x), abs(p.y)) < 0.97) shadow = textureLod(shadowtex0HW, shadowDistort(p) * 0.5 + 0.5 - vec3(0.0, 0.0, 0.0004), 0.0);
     }
 #endif
-    light = lightColor * shadow * 0.55 + mix(bounce, skyLight, 0.75) * open * open + torchLight(lm.x, plainLamp()) + caveLight();
+    light = lightColor * shadow * 0.55 + mix(bounce, skyLight, 0.75) * open * open * 1.30 + looseLight(lm.x, world) + caveLight();
     // 真的被照亮的，亮度一定是整数级（0 到 15）。模组写死成 220、200 这种，换算过来是 13.75、12.5 级，也是自己发光的；
     // 不分出来的话会被当成火把照亮，白的、青的魔法光效全染成米黄色
     float level = lm.x * 15.0;

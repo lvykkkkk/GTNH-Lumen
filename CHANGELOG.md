@@ -1,5 +1,72 @@
 # Changelog / 更新记录
 
+## 0.5
+
+Update both files, and the PBR pack if you use it. 两个文件都要换，用着 PBR 材质包的话也一起换。
+
+**Shader pack / 光影包**
+
+- 316 options, up from 166. The ones people change most are gathered on the Popular page; the rest are sorted by what they do. New pages cover light and fog by time of day, lamps, the moon and stars, aurora, an extra planet, being underwater, glowing things, outlines and a retro screen. 选项从 166 个增加到 316 个。最常调的收在“热门”页，其余按用途分好页：早中晚的光和雾、灯和火把、月亮和星星、极光、多一颗行星、潜到水里、会发光的东西、描边、像素画面。
+- Seasons can follow the 24 solar terms of the traditional Chinese calendar, day by day: leaves change colour, rain turns into snow in winter, days grow longer and shorter, and the sun stands higher or lower. Choose the hemisphere, the latitude and the length of the year. A line on screen announces each new term. Only what you see and hear changes: game time, mob spawning, sleeping and crops stay as they are. The page is called Seasons, and it is off by default. 四季可以跟着二十四节气一天天走：树叶换颜色，冬天下雪不下雨，白天有长有短，太阳有高有低。可以选南北半球、离赤道多远、一年有多长，换节气时屏幕上会说一声。只改看到和听到的，时间、刷怪、睡觉、庄稼都不动。在“季节和节气”页，默认不开。
+- New Style presets. Pixel: clouds built from small blocks in the shapes of real clouds, a square sun, moon and stars, and shadows, torchlight, waves and reflections that line up with the pixels of the block textures. Realistic: colours like a photo, softer shadows, river-like water and a little haze in the distance. 新的“风格”预设。像素：照着真实的云的样子，用小方块堆成的云，方的太阳、月亮和星星，影子、火把光、水波和倒影都和贴图的像素对齐。现实：颜色像照片，影子更柔，水像真的河水，远处有一层薄薄的空气。
+- Clouds look like the sky outside: lumpy, sunlit sides, soft shaded undersides that are darker where the cloud is thick, ragged edges. Real clouds and block clouds can also be chosen on their own. 云更像真的：晒到的一面一团一团的，底面有深有浅，厚的地方暗，边上是撕开的。真实的云和方块云也可以单独选。
+- When rain stops, the clouds melt open around the sun and the whole sky draws back until it is clear; small clouds then grow back. When rain comes, the clouds already there swell and gather around the sun, join those closing in from the horizon, and swallow the sun last. Block clouds pop in and out cube by cube. It takes about ten seconds; two settings under Weather change the way and the speed. 雨停时，云从太阳那里化开一个口子，整片天往外退，先空出蓝天，小云再慢慢长回来；要下雨时，原来的云先鼓大、往太阳那边聚，和从天边压过来的连成一片，最后把太阳吞掉。方块云是一块块弹出来、缩回去。前后十来秒，“天气”页里可以换样子、换快慢。
+- The sun is a clear disc instead of a white blur. 太阳是一个清楚的圆面，不再是一团白。
+- Footprints: everyone who walks across snow or sand leaves them, animals too. The shape comes from each creature's own model: two square feet for players, four hooves for cows, three toes for chickens, eight points for spiders, and so on for creatures from any mod. They are real dents, lined up with the pixels of the block textures, and a little snow or sand flies up with each step. Walking leaves a shallow print that slopes in from the edge; jumping or falling stamps a deep one, and the ground around it sinks a little too. Heavy creatures press deeper, sneaking is lighter, and a path walked often wears into a shallow trench. Dropped items leave a small dent too. They crumble away over about ten minutes, and falling snow covers them within two or three. Needs GTNH Lumen Fix. 脚印：人和动物走过雪地、沙地都会留下脚印。形状从每种生物自己的模型上量来：玩家两只方脚，牛四只蹄子，鸡三个趾头，蜘蛛八个脚尖，哪个模组的生物都有。是真的陷下去，和贴图的格子对齐，踩下去还会溅起一点雪沫、沙子。走路只有浅浅一层，从边上往中间一点点深下去；跳下来、从高处摔下来才踩得出深坑，旁边也跟着塌一圈。重的踩得深些，潜行踩得浅，走得多的地方会踩成一条浅沟；东西掉在上面也会砸出小坑。十来分钟慢慢塌平，下着雪时两三分钟就盖掉。要装 GTNH Lumen Fix。
+- Rings spread across the water around anyone swimming, wading or rowing, and where things fall in. Needs GTNH Lumen Fix. 人、动物、船在水里动，东西掉进水里，水面荡开一圈圈波纹。要装 GTNH Lumen Fix。
+- Plants lean away from your feet as you walk through them, and from other players and animals if GTNH Lumen Fix is installed. 走过去的时候，脚边的花草会让开；装了 GTNH Lumen Fix，别的玩家和动物走过也一样。
+- Snow on the ground has depth. Its edges stand above the ground and cast shadows, and the surface rolls gently along the wind, on snow blocks and snow layers too. It covers the ground within a minute or two, in clean patches instead of scattered dots, and stays for several minutes after it stops falling. Snow relief, on the Weather page, sets how strong this is. 积雪有了厚度：雪边比地面高出一截，会投下影子；雪面顺着风起伏，真的雪块、雪层也一样。下雪时一两分钟地面就白了，一片一片的，不再是零碎的小点；雪停了还会留好几分钟。强弱在“天气”页的“积雪凹凸”里调。
+- Snow layers and snow blocks no longer turn black along the bottom of their shaded sides. 雪层、雪块背着太阳的那一面，贴着地的地方不再黑成一条线。
+- Sandstorms blow through deserts and badlands while it rains elsewhere. 别处下雨时，沙漠和恶地会刮沙尘。
+- Water takes on a little of the colour of the place it is in. 水的颜色会带一点当地的样子。
+- Lava flows and glows more unevenly, and torchlight brings out the bumps on blocks. 岩浆会缓缓流动、有明有暗；火把的光照得出方块的凹凸。
+- Snow, ice and sand sparkle near you in sunlight and moonlight. 太阳、月亮照着时，近处的雪、冰和沙子上有零星的闪光。
+- The ever-changing sky no longer brings the wave and mammatus skies by itself; they are still in the presets, with finer folds overhead. “每天都不一样”不再自己出现波浪云和鼓包云，想看的在预设里选；头顶上也多了细皱纹。
+- Ore specks of GregTech, GT++ and BartWorks ores were pitch black in caves when the only light was the torch in your hand. They are lit now, and so are glass, ice, particles and see-through items. 洞里只拿着火把时，格雷、GT++ 和 BartWorks 矿石的矿点是黑的，现在能照亮了；玻璃、冰、粒子和半透明的物品也一样。
+- With glowing ores on, the specks of these ores glow, not the stone around them. 打开“矿石发光”时，这些矿石是矿点在亮，不再是周围的石头在亮。
+- The light in your hand reaches into corners, and surfaces facing you are brighter than slanted ones, so bumps show up underground. 手里的光照得进墙角；正对着你的面亮、斜着的面暗，在地下也看得出凹凸。
+- 3D textures no longer draw a thin raised rim along the outer edges of blocks, such as machines, brick furnaces and wall corners. 立体贴图不再在方块的外沿多画一圈立着的薄边（机器、砖炉、墙角最明显）。
+- Sugar cane and bamboo bend as one tall plant and get brighter from the bottom up, instead of repeating the same shading on every block. 甘蔗和竹子整根一起弯、从下往上慢慢变亮，不再是每节各来一遍。
+- No more grey rim around lily pads, and no green line along the bottom of grass blocks. 睡莲边上不再有一圈灰白，草方块的底边也不再漏出一条绿线。
+- The small high clouds are sharp and never show the same patch twice; before, they were blurry overhead and the pattern repeated. The big low clouds have crisp, lumpy sides instead of looking out of focus. 高处的小云清楚了，也不再一遍遍重复同一块图案；低处的大云边缘清楚、身上一团一团的，不再像没对上焦。
+- Torchlight is less orange, and your eyes get used to it underground: stone looks like stone instead of planks, and copper, tin, iron and gold ores can be told apart. 火把的光没那么橙，在地下待着眼睛还会适应：石头不再像木板，铜、锡、铁、金矿也分得清。
+- The Vivid look no longer pushes strong colours over the edge: bronze stays bronze instead of turning red, grass is no longer neon, and dark blocks keep their detail. “鲜艳”不再把本来就艳的颜色推过头：青铜还是青铜色，不会变大红，草不再是荧光绿，深色方块的细节也还在。
+- On open ground at night, colours in the dark fade and turn a little cool, the way your eyes see them, so torchlight looks warm against the moonlight and grass next to a torch is no longer neon green. Caves and rooms keep their colours, so ores look as they did. 露天的夜里，暗处的颜色变淡、微微偏冷，和人眼看到的一样：火把在月光里显得更暖，火把旁边的草不再是荧光绿。矿洞和屋里不变，矿石的颜色照旧。
+- Sides facing away from the sun are brighter, by day and by night. 背着太阳的一面更亮，白天夜里都是。
+- Torches, lanterns and other lamps glow by themselves in your hand, on the ground and in item frames. 火把、灯笼这类东西拿在手里、掉在地上、摆在展示框里，自己会发亮。
+- Trees at the edge of the view distance fade over a shorter stretch, shore foam comes in patches, and water and plants no longer jump once an hour. 视距边上的树淡出得更干脆，岸边的水沫一团一团的，水面和花草不再每小时跳一下。
+- Ice, glass and ores now lie in the shade of clouds like everything else. 云影现在也盖得住冰、玻璃和矿石。
+
+**GTNH Lumen Fix (companion mod / 配套模组)**
+
+- Moves the sun, the shadows and the calendar for the seasons above, and turns winter rain into snow, without the sound of rain. Everything happens in your own client, so servers don't need it. 上面说的四季里，太阳、影子、日历由它来动，冬天的雨也由它换成雪，雨声跟着没了。都在你自己的客户端里，服务器不用装。
+- Steps sound like snow where the shaders have covered the ground with it. 光影把地面画成雪地的地方，脚步声也是踩雪的。
+- With a PBR pack, about 140 textures that are registered twice lost their material on one of the two blocks, vanilla dirt and Chisel marble among them. Both have it now. Works with any shader pack and any PBR pack. 用 PBR 材质包时，有一百四十来张登记了两次的贴图只有一份带材质，比如原版泥土、凿子模组的大理石；现在两份都有。换别的光影包、别的材质包也有效。
+
+**PBR pack 1.1 / PBR 材质包 1.1**
+
+- Dirt, gravel, sand and clay are lumpy: coarse grains on dirt and gravel, finer ones on sand, broad soft humps on clay. Sand and clay used to be almost flat. 泥土、沙砾、沙子、粘土有了高低：泥土和沙砾颗粒粗，沙子细，粘土是一片片缓缓的起伏。以前沙子和粘土几乎是平的。
+- Stone, sandstone, terracotta, snow and grass are a little less flat too. 石头、砂岩、陶瓦、雪和草地的表面也多了一点起伏。
+
+## 0.4
+
+Not released on its own; everything here is part of 0.5. 没有单独发布，下面这些都包含在 0.5 里。
+
+**Shader pack / 光影包**
+
+- Clouds no longer slide by as fixed shapes. A simulated wind made of eight layers of moving eddies bends them, and they swell from the inside, tear at the edges, fade away and form again. It costs no extra frame time. 云不再是一个形状整块平移：用八层移动的旋涡模拟风，云会被吹歪，会从里往外鼓、边上撕开、慢慢散掉，再长出新的。帧数不受影响。
+- Far fewer cirrus streaks, and they follow the wind instead of covering the whole sky in crossing lines. 高处的丝带云少了很多，顺着风弯，不再满天交叉。
+- Lenticular (saucer) clouds no longer turn up on their own; choose them in the presets or with their slider. 飞碟云不再自己出现，想看可以选预设或拉滑条。
+- Night clouds pick up the blue of the sky instead of looking like black smoke. 夜里的云映着天空的蓝，不再像一团黑烟。
+- Raindrops on water and ground are drawn in 1/16-block pixels, each with its own size, speed and gaps; the bright blue splash squares are gone. 雨点打在水面和地上改成像素风，一格是方块的 1/16，每一滴的大小、快慢、缺口都不同；溅起来的深蓝色小方块没有了。
+- No sun glitter on water, metal or smooth blocks while rain clouds cover the sun. 雨云盖住太阳时，水面、金属和光滑的方块上不再有太阳的亮光。
+- The lake bed bends with the large waves only, so its blocks no longer look torn. 水底只跟着大波浪晃，方块边缘不再像撕开的纸。
+- Stars no longer shine through the dark side of the moon. 月亮没亮的那半边，不再透出后面的星星。
+
+**GTNH Lumen Fix (companion mod / 配套模组)**
+
+- Shadows of creatures and special machines are refreshed about 60 times a second instead of 125, which halves their cost. 生物和特殊机器的影子每秒更新六十来次，原来是一百多次，开销减半。
+
 ## 0.3 (2026-12-24)
 
 Update both files. 两个文件都要换。

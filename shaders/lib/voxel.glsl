@@ -12,7 +12,7 @@ bool nearEnough(vec3 p) { return all(lessThan(abs(p), vec3(VOX) * 0.5 - 1.5)); }
 ivec3 voxelCell(vec3 p) { return ivec3(floor(p + cameraPosition)) & (VOX - 1); }
 uint voxelStamp() { return uint(frameCounter) & 255u; }
 
-// 每格 32 位：0-1 有没有实心方块、是不是灯；2-5 多亮（不是灯却写着 1 的是染色玻璃）；6-23 颜色；24-31 什么时候记的
+// 每格 32 位：0-1 有没有实心方块、是不是灯；2-5 多亮（不是灯却写着 1 的是染色玻璃，写着 2 的是甘蔗、竹子，写着 3 的是水）；6-23 颜色；24-31 什么时候记的
 uint packVoxel(bool solid, int level, vec3 c) {
     uint v = (solid ? 1u : 0u) | voxelStamp() << 24;
     if (level > 0) {
@@ -23,6 +23,10 @@ uint packVoxel(bool solid, int level, vec3 c) {
 }
 uint packGlass(vec3 c) { uvec3 q = uvec3(saturate(c) * 63.0 + 0.5); return 4u | q.r << 6 | q.g << 12 | q.b << 18 | voxelStamp() << 24; }
 bool isGlass(uint v) { return (v & 63u) == 4u; }
+uint packStalk() { return 8u | voxelStamp() << 24; }                    // 一节一节往上叠的植物：甘蔗、竹子
+bool isStalk(uint v) { return (v & 63u) == 8u; }
+uint packWater() { return 12u | voxelStamp() << 24; }                   // 水面，标刷怪的地方时要知道哪里在水底
+bool isWater(uint v) { return (v & 63u) == 12u; }
 const float NO_GLASS = -9999.0;
 /** 附近最高的一块染色玻璃在多高，没有就是 NO_GLASS。每帧只查一半的格子，所以两帧合起来看。 */
 float highestGlass(usampler2D at, vec3 lightColor) {
@@ -32,7 +36,7 @@ float highestGlass(usampler2D at, vec3 lightColor) {
 
 /** 这盏灯是什么颜色。常见的写死，其他的看贴图的平均色 c，所以模组的彩灯不用一个个登记。 */
 vec3 lampColor(int id, vec3 c) {
-    if (id == 10021) return max(mix(vec3(1.0), vec3(1.00, 0.60, 0.30), TORCH_WARMTH), vec3(0.02));         // 火把
+    if (id == 10021) return max(mix(vec3(1.0), vec3(1.00, 0.70, 0.44), TORCH_WARMTH), vec3(0.02));         // 火把，和 light.glsl 的 TORCH_COLOR 一样
     if (id == 10011) return vec3(1.00, 0.36, 0.08);         // 岩浆
     if (id == 10022) return vec3(1.00, 0.42, 0.12);         // 火、炉子
     if (id == 10023) return vec3(1.00, 0.10, 0.05);         // 红石

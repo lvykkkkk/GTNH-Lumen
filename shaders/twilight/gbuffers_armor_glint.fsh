@@ -1,5 +1,5 @@
 #version 430 compatibility
 #define OTHER
 #define TWILIGHT
-#define GLINT
+#define ENCHANTED
 #include "/program/plain.fsh"

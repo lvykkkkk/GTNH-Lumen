@@ -36,8 +36,9 @@ void main() {
         shine = 2.0 * SPACE_STARS;
     }
 #ifdef TWILIGHT
-    c.a *= smoothstep(0.02, 0.45, normalize(way).y);                    // 低处的星星被雾挡住
-    shine = 1.0;
+    bool star = grow.x + grow.y > 0.05;
+    c.a *= smoothstep(0.02, 0.45 / max(star ? TWILIGHT_STARS : 1.0, 1.0), normalize(way).y);         // 低处的星星被雾挡住，调亮了才透得过来
+    shine = star ? 0.55 * pow(TWILIGHT_STARS, 1.7) : 1.0;
 #endif
 #else
     vec4 c = texture(gtexture, uv) * tint;

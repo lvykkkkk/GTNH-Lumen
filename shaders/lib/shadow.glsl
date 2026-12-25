@@ -13,13 +13,18 @@ vec3 shadowSpace(vec3 world) { vec3 v = (shadowModelView * vec4(world, 1.0)).xyz
 
 /** 光柱有多明显：早晚最明显，正午淡；在屋里看窗外照进来的光时也强一些。y 是光从多高的地方来。 */
 float shaftStrength(float y, float outside) {
-    float s = mix(0.60, 0.11, smoothstep(0.08, 0.62, y)) * mix(4.8, 1.0, outside) * SHAFT_STRENGTH * MODE_SHAFT;
+    float s = mix(0.60, 0.11, smoothstep(0.08, 0.62, y)) * mix(4.8 * SHAFT_INDOOR, SHAFT_OUTDOOR, outside) * SHAFT_STRENGTH * MODE_SHAFT * ART_SHAFT;
 #ifdef OTHER
     s *= 0.35;                          // 模组世界的空气不知道有多厚，光柱淡一些
 #endif
     return s;
 }
 
+/** 影子里漏进来几成阳光（“影子深浅”“月光的影子”）。看不见天的地方不漏，洞里照样是黑的。 */
+float leaked(float open, vec3 lightDir, vec3 sunDir) { return (1.0 - SHADOW_DEPTH * (dot(lightDir, sunDir) > 0.0 ? 1.0 : MOON_SHADOW)) * smoothstep(0.45, 0.93, open); }
+const bool LEAKS = SHADOW_DEPTH < 1.0 || MOON_SHADOW < 1.0;
+
+const float SHADOW_ENDS = SHADOW_FADE == 0 ? 0.94 : SHADOW_FADE == 2 ? 0.55 : 0.86;           // 从影子图的哪里开始淡掉，1 是最边上
 const float SOFT_TO = SHADOW_SAMPLES >= 12 ? 16384.0 : 2304.0;              // 多远以内算影子有多虚（距离的平方）：48 格，取样多的 128 格
 float behindBy = 0.0;                   // 上一次 sunShadow 查到的：挡光的东西在前面多少格
 
@@ -48,7 +53,7 @@ float sunShadow(vec3 world, vec3 normal, float NoL, float noise, float thick) {
         behindBy = gap;
         if (dist2 >= SOFT_TO) gap = 2.0;
     }
-    float radius = (0.022 + min(gap * 0.022, 0.30)) * SHADOW_SOFTNESS * scale;
+    float radius = (0.022 + min(gap * 0.022, 0.30)) * SHADOW_SOFTNESS * ART_SOFT * scale;
     radius = max(radius, 0.7 / float(shadowMapResolution));
 
     float sum = 0.0;
@@ -58,5 +63,5 @@ float sunShadow(vec3 world, vec3 normal, float NoL, float noise, float thick) {
         sum += textureLod(shadowtex0HW, vec3(s.xy + spin * r * radius, s.z), 0.0);
         spin = vec2(spin.x * -0.7373689 - spin.y * 0.6754903, spin.x * 0.6754903 + spin.y * -0.7373689);      // 转一个黄金角
     }
-    return mix(sum / float(times), 1.0, smoothstep(0.86, 0.98, edge));
+    return mix(sum / float(times), 1.0, smoothstep(SHADOW_ENDS, 0.98, edge));
 }

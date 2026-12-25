@@ -64,8 +64,9 @@ public final class Parse {
     /** shaders.properties 里自己算的变量。写错了 Angelica 只在日志里提一句，光影照样加载，那个数一直是 0。 */
     private static int expressions(Path file) throws Exception {
         final Map<String, Type> known = new HashMap<>();
-        for (String s : "worldDay worldTime biome_precipitation".split(" ")) known.put(s, Type.Int);
-        for (String s : "rainStrength thunderStrength".split(" ")) known.put(s, Type.Float);
+        for (String s : "worldDay worldTime moonPhase biome_precipitation biome_category".split(" ")) known.put(s, Type.Int);
+        for (String s : "rainStrength thunderStrength currentPlayerHealth frameTime temperature".split(" ")) known.put(s, Type.Float);
+        for (String s : "cameraPosition previousCameraPosition".split(" ")) known.put(s, VectorType.VEC3);
         known.put("lightningBoltPosition", VectorType.VEC4);
         final Map<String, String> all = new LinkedHashMap<>();
         final List<String[]> each = new ArrayList<>();

@@ -26,12 +26,12 @@ import java.util.List;
  *
  * Angelica 会把没变过的地形影子存一份，可是每帧都要整张拷回来、再把人和机器画上去，4096 的图光拷贝就要将近 1 毫秒；
  * 它还连着拷一张颜色图，GTNH-Lumen 根本没用到。这里做三件事：
- * 1. 离上次画不到 8 毫秒就沿用，也就是每秒至少更新一百次，看不出区别。走过一档（2 格）时照常马上画，影子不会错位。
+ * 1. 离上次画不到 16 毫秒就沿用，也就是每秒更新六十来次，生物走动时影子看不出区别。走过一档（2 格）时照常马上画，影子不会错位。
  * 2. 不拷、也不建那张用不到的颜色图，省时间也省 128 MB 显存里的一半。
  * 3. 画影子时只写深度，不写颜色。
  */
 final class Thrift extends ShadowRenderer {
-    private static final long REST = 8_000_000L;
+    private static final long REST = 15_500_000L;
     private static final int DEPTH = 0x100;
     private static Field renderer, targets, source, interval;
     private static Thrift now;

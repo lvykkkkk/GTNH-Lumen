@@ -3,9 +3,6 @@ package lumenfix;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
-import net.coderbot.iris.Iris;
-import net.coderbot.iris.shaderpack.ShaderPack;
-import net.coderbot.iris.shaderpack.option.ShaderPackOptions;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.ISound;
 import net.minecraft.client.audio.PositionedSoundRecord;
@@ -23,18 +20,23 @@ import net.minecraftforge.common.MinecraftForge;
  * 天气。云、雾、雨丝怎么变，光影自己就能算；这里只补它看不到的，和它管不着的：
  *   周围每一处下的是雨还是雪、还是不下，画成一张 64×64 的小图交给光影（光影自己只知道脚下这一格）；
  *   单机时提前三分钟知道要下雨，云先聚过来（连服务器时，服务器不会提前说）；
+ *   冬天，本来下雨的地方改下雪（Season），雨声也跟着没了；
  *   雨声跟着雨的大小变；打雷先看见闪电，隔一会儿才听见，越远越闷。
  * 声音都是原版的。只改看到和听到的，不动真正的天气，所以服务器不用装。
  */
 public final class Weather {
     private static final int SIDE = 64, CELL = 4, ROWS = 4;              // 小图多大、一格管几格地、每刻更新几行（整张不到一秒）
-    private static final int EARLY = 3600, HOLD = 900, FORGET = 20 * 60 * 9;         // 提前多少刻聚云；下起来以后再撑多少刻，等光影自己的云跟上；雨停后多久不用再管（地上的雪化完了）
+    private static final int[] EARLY = {260, 1200, 3600};                // 提前多少刻聚云，按“云聚散有多快”选的三档
+    private static final double[] UP = {1.9, 5.0, 8.0}, DOWN = {2.4, 6.0, 19.0};               // 云聚拢、散开时多少秒走一半，和 shaders.properties 里的 rain_gather 一样
+    private static final float[] FADE = {0.0045F, 0.0020F, 0.0009F};                          // 刚下就停的雨，云每刻散多少
+    private static final int HOLD = 900, FORGET = 20 * 60 * 9;         // 下起来以后再撑多少刻，等光影自己的云跟上；雨停后多久不用再管（地上的雪化完了）
     private static final ResourceLocation PLACE = new ResourceLocation("gtnhlumenfix:weather_map");
 
     private final Minecraft mc = Minecraft.func_71410_x();
     private DynamicTexture map;
     private World world;
-    private int row, idle = FORGET, held, lastTime = -1, frozen;
+    private int row, idle = FORGET, held, lastTime = -1, frozen, look, pace;
+    private boolean around;                                                        // 云追着太阳开合（光影里“变天时云怎么来、怎么散”）
     private float lastRain, soon, own, gather;                                     // 快下了没有；光影自己平滑出来的那个数；雨云聚拢了多少
 
     static void install() {
@@ -44,11 +46,7 @@ public final class Weather {
     }
 
     /** 光影包里的“雨有多大”。这个版本的光影没有这一项就返回 null。 */
-    private static String choice() {
-        final ShaderPack pack = Presets.ours() ? Iris.getCurrentPack().orElse(null) : null;
-        final ShaderPackOptions o = pack == null ? null : pack.getShaderPackOptions();
-        return o == null || !o.getOptionSet().getStringOptions().containsKey("RAIN_SIZE") ? null : o.getOptionValues().getStringValueOrDefault("RAIN_SIZE");
-    }
+    private static String choice() { return Season.option("RAIN_SIZE"); }
 
     @SubscribeEvent
     public void tick(TickEvent.ClientTickEvent event) {
@@ -74,11 +72,20 @@ public final class Weather {
             soon = own = gather = rain;
             held = 0;
         }
+        final boolean easing = rain < lastRain;
         lastRain = rain;
-        forecast(rain);
-        own += (rain - own) * (float) (1.0 - Math.pow(0.5, 0.05 / (rain >= own ? 8.0 : 19.0)));      // 和 shaders.properties 里的 rain_gather 一样快
+        forecast(rain, easing);
+        own += (rain - own) * (float) (1.0 - Math.pow(0.5, 0.05 / (rain >= own ? UP[pace] : DOWN[pace])));      // 和 shaders.properties 里的 rain_gather 一样快
         gather = Math.max(own, soon);
-        if (rain > 0.0F || soon > 0.0F) idle = 0;
+        if (--look < 0) {
+            look = 20;
+            Season.read(true);
+            final String p = Season.option("CLOUD_TURN_SPEED");
+            pace = "0".equals(p) ? 0 : "1".equals(p) ? 1 : 2;
+            around = "0".equals(Season.option("CLOUD_TURN"));
+        }
+        Season.tick(now);
+        if (rain > 0.0F || soon > 0.0F || Season.winter()) idle = 0;                       // 冬天地上有薄雪：晴天也要知道哪里积得住
         else if (idle >= FORGET) return;
         else idle++;
 
@@ -91,20 +98,21 @@ public final class Weather {
             for (int i = 0; i < SIDE; i++) to[row * SIDE + i] = 0xFF000000 | kind(now, (fromX + Math.floorMod(i - fromX, SIDE)) * CELL + CELL / 2, cz * CELL + CELL / 2);
         }
         to[SIDE * SIDE] = 0xFF000000 | Math.round(soon * 255.0F) << 16;
-        to[SIDE * SIDE + 1] = 0xFF000000 | (x & 255) << 16 | (z & 255) << 8;                // 光影拿它核对坐标
+        to[SIDE * SIDE + 1] = 0xFF000000 | (x & 255) << 16 | (z & 255) << 8 | (Season.curtains() ? 2 : 1);            // 光影拿它核对坐标；最后那个数是说这张图是画好的，不是空的，2 是说冬天的雨帘已经由游戏换成雪了
         map.func_110564_a();
     }
 
-    /** 这一处下雨是红，下雪是绿，不下是黑。和游戏自己决定画雨还是画雪的办法一样。 */
+    /** 这一处下雨是红，下雪是绿，雨雪混着下时各占几成，不下是黑。和游戏自己决定画雨还是画雪的办法一样，冬天再冷一些。 */
     private static int kind(World w, int x, int z) {
         final BiomeGenBase b = w.func_72807_a(x, z);
         if (!b.func_76738_d() && !b.func_76746_c()) return 0;
         final int y = w.func_72874_g(x, z), lit = w.func_72976_f(x, z);                    // 雨雪落到多高、天光照到多低。差得多，中间就隔着玻璃屋顶
-        return (w.func_72959_q().func_76939_a(b.func_150564_a(x, y, z), y) >= 0.15F ? 0xFF0000 : 0x00FF00) | (y - lit > 2 ? Math.min(y, 255) : 0);
+        final int snow = Math.round(Season.snowy(b, w.func_72959_q().func_76939_a(b.func_150564_a(x, y, z), y)) * 255.0F);
+        return 255 - snow << 16 | snow << 8 | (y - lit > 2 ? Math.min(y, 255) : 0);
     }
 
     /** 单机时，服务器就在自己电脑里，看得到还有多久下雨。 */
-    private void forecast(float rain) {
+    private void forecast(float rain, boolean easing) {
         float want = 0.0F;
         final IntegratedServer server = mc.func_71387_A() ? mc.func_71401_C() : null;
         final World real = server == null || world.field_73011_w.field_76574_g != 0 ? null : server.func_71218_a(0);       // 别的维度读到的也是主世界的时间，可那里多半不下雨
@@ -113,11 +121,11 @@ public final class Weather {
             final int left = info.func_76083_p();
             frozen = left == lastTime ? frozen + 1 : 0;                                       // 有的存档关掉了天气变化，这个数就停着不动
             lastTime = left;
-            if (!info.func_76059_o() && left > 0 && left < EARLY && frozen < 10) want = 1.0F - left / (float) EARLY;
+            if (!info.func_76059_o() && left > 0 && left < EARLY[pace] && frozen < 10) want = 1.0F - left / (float) EARLY[pace];
         }
         held = rain <= 0.0F ? 0 : held + 1;
-        if (rain > 0.0F && soon > 0.0F && held < HOLD) want = 1.0F;
-        soon += Math.max(-0.005F, Math.min(0.01F, want - soon));
+        if (rain > 0.0F && soon > 0.0F && held < HOLD) want = easing ? 0.0F : 1.0F;               // 雨一开始停就松手，云马上散
+        soon += Math.max(-FADE[pace], Math.min(0.01F, want - soon));
         if (soon < 0.004F && want == 0.0F) soon = 0.0F;
     }
 
@@ -130,6 +138,14 @@ public final class Weather {
         final double t = world.func_72820_D() % 48000000L;
         final float s = (float) (0.5 + 0.475 * Math.sin(t / 5100.0) + 0.332 * Math.sin(t / 2300.0 + 1.7) + 0.238 * Math.sin(t / 11900.0 + 0.6));
         return Math.max(Math.max(0.0F, Math.min(1.0F, s)), storm);
+    }
+
+    /** 头顶被雨云盖住了多少，0 到 1。和 weather.glsl 里的 rainNow、shaded 一样，看见雨的时候才听见雨。 */
+    private float overhead() {
+        final boolean leaving = lastRain < own - 0.0005F;
+        final double two = Math.log(2.0);
+        final float f = leaving ? (float) Math.max(1.0 + Math.log(Math.max(own, 1e-3)) / two / 6.0, soon) : soon >= own ? soon : (float) Math.min(-Math.log(Math.max(1.0 - own, 1e-3)) / two / 4.0, 1.0);
+        return around ? smooth(0.62F, 0.985F, f) : leaving ? smooth(0.24F, 0.62F, f) : smooth(0.16F, 0.50F, f);
     }
 
     private static float smooth(float from, float to, float x) {
@@ -151,7 +167,9 @@ public final class Weather {
         if (choice == null || eye == null) return;
         if (event.name.equals("ambient.weather.rain")) {
             if (lastRain <= 0.0F) return;                                                      // 没在下雨：别的模组自己放的
-            final float size = size(choice), shown = smooth(0.35F, 0.90F, gather);            // 云还没盖过来时，雨看不见也听不见
+            final int x = (int) Math.floor(s.func_147649_g()), y = (int) Math.floor(s.func_147654_h()), z = (int) Math.floor(s.func_147651_i());
+            final BiomeGenBase there = world.func_72807_a(x, z);
+            final float size = size(choice), shown = smooth(0.35F, 0.90F, overhead()) * (1.0F - Season.snowy(there, there.func_150564_a(x, y, z)));            // 云还没盖过来时，雨看不见也听不见；下的是雪也没有声音
             event.result = shown < 0.03F ? null : new Heard(s.func_147650_b(), s.func_147653_e() * shown * (0.35F + 1.25F * size), s.func_147655_f() * (1.12F - 0.24F * size), s.func_147649_g(), s.func_147654_h(), s.func_147651_i());
         } else if (event.name.equals("ambient.weather.thunder") && s.func_147653_e() >= 100.0F) {          // 真的雷是 10000；音量小的是机器、别的模组放的
             final double dx = s.func_147649_g() - eye.field_70165_t, dy = s.func_147654_h() - eye.field_70163_u, dz = s.func_147651_i() - eye.field_70161_v, far = Math.sqrt(dx * dx + dy * dy + dz * dz), near = 30.0 / Math.max(far, 30.0);

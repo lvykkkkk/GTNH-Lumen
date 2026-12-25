@@ -1,4 +1,4 @@
 #version 430 compatibility
 #define OTHER
-#define GLINT
+#define ENCHANTED
 #include "/program/plain.fsh"

@@ -11,6 +11,11 @@ uniform vec3 cameraPosition;
 uniform float screenBrightness;          // 游戏设置里的“亮度”，0 到 1，洞里和夜里有多亮跟着它走
 
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+// 游戏的计时每小时归零一次。会动的东西都要在一小时里刚好转整圈，不然到了那一刻会突然跳一下
+/** 贴图往前滚：k 是一小时滚多少圈（取整），返回现在滚到哪。 */
+vec2 hourly(vec2 k) { return fract(frameTimeCounter * (floor(k + 0.5) / 3600.0)); }
+/** 来回摆：w 是一秒转多少弧度，凑成一小时整圈，返回现在的相位。 */
+float swingAt(float w) { return frameTimeCounter * (floor(w * 572.9578 + 0.5) / 572.9578); }
 float sqr(float x) { return x * x; }
 float pow4(float x) { return sqr(x * x); }
 vec3 toLinear(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
@@ -63,6 +68,26 @@ vec3 viewFromScreen(vec3 screen) {
     return v.xyz / v.w;
 }
 vec3 worldFromView(vec3 view) { return mat3(gbufferModelViewInverse) * view + gbufferModelViewInverse[3].xyz; }     // 以人为原点
+#ifdef LIFELIKE
+/** 现实风格：贴图里的草木绿得发亮，真的草偏黄、偏暗、没那么艳。别的颜色只收一点点。 */
+vec3 natural(vec3 c) {
+    float l = luma(c), green = saturate((c.g - max(c.r, c.b)) / max(c.g, 1e-3) * 1.7);
+    return mix(c, l * mix(vec3(1.0), vec3(1.16, 1.0, 0.62), green), 0.10 + 0.42 * green) * (1.0 - 0.16 * green);
+}
+#else
+vec3 natural(vec3 c) { return c; }
+#endif
+#if defined PIXEL_SHADE || defined PIXEL_WAVES
+/** 像素风格：把一个点挪到它那一小格的正中间，同一格里光照就都一样。face 是那个面朝哪边，顺着这个方向不动。size 是一格方块分成几份。world 以人为原点。 */
+vec3 toPixel(vec3 world, vec3 face, float size) {
+    vec3 a = abs(face), hold = a.y >= max(a.x, a.z) ? vec3(0.0, 1.0, 0.0) : a.x >= a.z ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0), base = cameraPosition - floor(cameraPosition), p = world + base;         // 只加人在这一格里的零头，走到再远的地方也算得准
+    return mix((floor(p * size) + 0.5) / size, p, hold) - base;
+}
+/** 离得远的，一小格不到两个屏幕像素就会闪，改用大一些的格子。 */
+float pixelSize(float dist) { return 16.0 / exp2(clamp(floor(log2(max(dist, 1.0) * 1440.0 / max(viewHeight, 480.0) / 26.0)) + 1.0, 0.0, 4.0)); }
+/** 一小格一个随机数。沿着面往外挪一点点再取整，正好落在整数上的面才不会一会儿算这格、一会儿算那格。 */
+float pixelNoise(vec3 world, vec3 face, float size, int frame) { vec3 p = floor((world + cameraPosition - floor(cameraPosition) + face * 0.02) * size); return fract(fract(dot(p, vec3(0.7548777, 0.5698403, 0.4338837))) * 47.0 + float(frame & 63) * 0.6180340); }
+#endif
 vec3 screenFromView(vec3 view) {
     vec4 c = vec4(gbufferProjection[0].x * view.x + gbufferProjection[2].x * view.z, gbufferProjection[1].y * view.y + gbufferProjection[2].y * view.z, gbufferProjection[2].z * view.z + gbufferProjection[3].z, -view.z);
     return c.xyz / c.w * 0.5 + 0.5;

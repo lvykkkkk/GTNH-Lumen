@@ -8,6 +8,15 @@ in vec2 uv;
 /* RENDERTARGETS: 2 */
 layout(location = 0) out vec4 color;
 
+// 抗锯齿的取舍：旧画面最多留几成（没动时、动起来），允许旧画面和周围差多少（没动时、动起来）
+#if TAA_STYLE == 0                   // 更清楚：多信这一帧
+const vec2 KEEP = vec2(0.90, 0.72), ROOM = vec2(1.35, 0.62);
+#elif TAA_STYLE == 2                 // 更稳：多信以前的
+const vec2 KEEP = vec2(0.965, 0.92), ROOM = vec2(1.75, 1.15);
+#else
+const vec2 KEEP = vec2(0.94, 0.86), ROOM = vec2(1.35, 0.9);
+#endif
+
 vec3 squeeze(vec3 c) { return c / (1.0 + max(c.r, max(c.g, c.b))); }
 vec3 unsqueeze(vec3 c) { return c / max(1.0 - max(c.r, max(c.g, c.b)), 1e-3); }
 vec3 toYcc(vec3 c) { return vec3(dot(c, vec3(0.25, 0.5, 0.25)), dot(c, vec3(0.5, 0.0, -0.5)), dot(c, vec3(-0.25, 0.5, -0.25))); }
@@ -73,11 +82,15 @@ void main() {
     vec3 past = speed < 0.01 ? texelFetch(colortex2, px, 0).rgb : sharpHistory(before);     // 没动就直接取，省几次采样
     if (!(dot(past, past) < 1e9)) past = now;                                              // 万一混进坏数，别让它一直留着
     vec3 old = toYcc(squeeze(past));
-    float room = mix(1.35, 0.9, saturate(speed * 0.1));
+    float room = mix(ROOM.x, ROOM.y, saturate(speed * 0.1));
     vec3 a = max(mean - dev * room, min(lo, mean)), b = min(mean + dev * room, max(hi, mean));
     vec3 mid = (a + b) * 0.5, wide = (b - a) * 0.5 + 1e-4, off = old - mid, u = abs(off / wide);
     float k = max(u.x, max(u.y, u.z));
     if (k > 1.0) old = mid + off / k;
-    float keep = mix(0.94, 0.86, saturate(speed * 0.05));
+    float keep = mix(KEEP.x, KEEP.y, saturate(speed * 0.05));
+#if TAA_STYLE == 0
+    vec2 off_ = JITTER[frameCounter & 7] * 0.5;
+    keep = 1.0 - (1.0 - keep) * exp(-2.2 * dot(off_, off_)) * 1.35;                          // 这一帧看的地方离像素正中间越近，越算数，画面就越锐
+#endif
     color = vec4(unsqueeze(max(fromYcc(mix(c0, old, keep)), vec3(0.0))), 1.0);
 }

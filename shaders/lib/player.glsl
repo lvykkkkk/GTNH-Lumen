@@ -1,8 +1,8 @@
 // 玩家自己的影子。真的去影子图里画一遍玩家，每帧要多花处理器 0.4 毫秒（盔甲、饰品、背包都得画），
 // 所以直接用六个方盒子算：头、身子、两条胳膊、两条腿，走路时会摆。
-uniform vec3 relativeEyePosition, playerBodyVector, previousCameraPosition;
+uniform vec3 playerBodyVector, previousCameraPosition;            // relativeEyePosition、firstPersonCamera 在 light.glsl 里
 uniform float frameTime;
-uniform bool is_sneaking, isSpectator, firstPersonCamera;
+uniform bool is_sneaking, isSpectator;
 
 /** 光线打不打得到方盒子。o、d 在盒子自己的坐标里。 */
 bool hitsBox(vec3 o, vec3 d, vec3 lo, vec3 hi) {

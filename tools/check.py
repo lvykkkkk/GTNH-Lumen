@@ -6,6 +6,7 @@ python tools/check.py              每个选项的每个值都轮一遍，要好
 
 Compiles every program of every dimension with the graphics driver, for many option combinations.
 """
+import re
 import sys
 
 import glfw
@@ -14,7 +15,17 @@ import glsl
 import options
 
 
+def minus():
+    """能取负数的选项，前面不能再紧挨着写一个负号：Angelica 直接换成文字，变成 --1.0，读不懂，整个光影就加载不了。显卡驱动查不出这个。"""
+    names = [o["key"] for o in options.ALL if o["kind"] != "B" and any(v.startswith("-") for v in o["values"])]
+    bad = re.compile(r"-\s*(" + "|".join(names) + r")\b")
+    found = [f"{f.relative_to(glsl.PACK)}:{i}: {line.strip()[:120]}" for d in ("lib", "program") for f in sorted((glsl.PACK / d).iterdir()) for i, line in enumerate(f.read_text("utf-8").split("\n"), 1) if bad.search(line.split("//")[0])]
+    if found:
+        raise SystemExit("负号紧挨着可能是负数的选项，改用 abs() 或者 (0.0 - 选项)：\n" + "\n".join(found))
+
+
 def main():
+    minus()
     glsl.DISTANT = "distant" in sys.argv
     glfw.init()
     glfw.window_hint(glfw.VISIBLE, False)

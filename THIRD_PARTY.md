@@ -46,6 +46,8 @@ These were implemented from their published descriptions. 下面这些是照着�
 | sRGB to linear / 颜色换算, `lib/common.glsl` | Ian Taylor, *sRGB Approximations for HLSL*, 2012 |
 | History sampling / 取上一帧, `program/taa.fsh` | Jorge Jimenez, *Filmic SMAA*, SIGGRAPH 2016 |
 | History clipping / 判断上一帧可不可信, `program/taa.fsh` | Marco Salvi, *An Excursion in Temporal Supersampling*, GDC 2016 |
+| Wide-angle correction / 矫正广角变形, `lib/camera.glsl` | Sharpless, Postle and German, *Pannini: A New Projection for Rendering Wide Angle Perspective Images*, Computational Aesthetics 2010 |
+| Colour blindness aid / 色弱辅助, `lib/grade.glsl` | Based on the confusion lines in Viénot, Brettel and Mollon, *Digital Video Colourmaps for Checking the Legibility of Displays by Dichromats*, Color Research & Application 1999 |
 | Sharpening / 锐化, `program/final.fsh` | AMD FidelityFX Contrast Adaptive Sharpening, 2019 |
 | Walking through voxels / 逐格行走, `program/half.fsh` | Amanatides and Woo, *A Fast Voxel Traversal Algorithm for Ray Tracing*, Eurographics 1987 |
 

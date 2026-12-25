@@ -2,6 +2,7 @@
 #include "/lib/common.glsl"
 #include "/lib/atmosphere.glsl"
 #include "/lib/sky.glsl"
+#define FOR_CLOUDS
 #include "/lib/env.glsl"
 #include "/lib/shadow.glsl"
 #include "/lib/voxel.glsl"
@@ -16,11 +17,17 @@ flat out vec3 sunDir, lightDir, lightColor, skyLight, bounce;
 flat out float shaftPower;
 flat out float gapHere;              // 头顶有没有云挡着太阳。近处的光柱都在几十格以内，整个画面用一个数就够
 flat out float glassTop;             // 附近最高的染色玻璃在多高，没有就省掉那一步
+#ifdef LAMP_AIR
+flat out float lampPower;            // 灯周围的空气有多亮
+#endif
 void main() {
     uv = gl_MultiTexCoord0.xy;
     vec3 sunShine, moonShine;
     frameLight(colortex6, sunDir, lightDir, lightColor, skyLight, bounce, sunShine, moonShine);
     glassTop = NO_GLASS;
+#ifdef LAMP_AIR
+    lampPower = 0.021 * float(LAMP_FOG) * (1.0 + 0.9 * min(rainHaze(rain), 1.5));              // 雨天水汽多，灯的光晕更明显
+#endif
     shaftPower = shaftStrength(lightDir.y, saturate(float(eyeBrightnessSmooth.y) / 240.0));
 #ifdef OTHER
     shaftPower *= atmosphere();             // 真空里看不见光柱

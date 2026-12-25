@@ -2,7 +2,8 @@
 #include "/lib/weather.glsl"
 uniform vec4 lightningBoltPosition;      // 以人为原点；最后一个数是 1 就是正在劈
 uniform float rain_bolt;                 // 刚劈完还剩多少余光
-const vec3 ZAP = vec3(0.62, 0.74, 1.00) * LIGHTNING;
+#include "/lib/zap.glsl"
+const vec3 ZAP = ZAP_TINT * LIGHTNING;
 
 float pulse(float t) { return t < 0.0 ? 0.0 : exp(-t * 13.0); }
 /** 这一刻闪得有多亮（最后一个数），和从哪边照过来。整个画面都一样，在顶点里算。 */

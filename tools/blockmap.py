@@ -65,6 +65,19 @@ some(10002, "BiomesOPlenty:flowers", 13)
 some(10003, "BiomesOPlenty:flowers", 14)
 some(10001, "BiomesOPlenty:flowers", *range(13), 15)
 
+# ---------- 一节一节往上叠的植物：整根一起摆，根部只有最底下那节暗 ----------
+for plant in ("minecraft:reeds", "BiomesOPlenty:bamboo", "GalaxySpace:barnardaCreed"):
+    taken[plant] = 10007
+some(10007, "BiomesOPlenty:coral1", 8, 9, 10, 11)                          # 巨藻
+some(10001, "BiomesOPlenty:coral1", 12, 13, 14, 15)
+
+# ---------- 只有菜单里的某些选项才用得上的编号，默认画法不变 ----------
+put(10008, exact("minecraft:grass  BiomesOPlenty:originGrass  BiomesOPlenty:longGrass  BiomesOPlenty:newBopGrass  Natura:GrassBlock"))
+put(10032, exact("minecraft:redstone_wire"))
+put(10033, exact("minecraft:redstone_block  ExtraUtilities:color_blockRedstone  chisel:redstone_block"))
+put(10034, exact("minecraft:sand  minecraft:snow  minecraft:snow_layer  minecraft:ice  minecraft:packed_ice  BiomesOPlenty:hardSand  etfuturum:blue_ice  etfuturum:frosted_ice  GalacticraftMars:tile.denseIce  ThaumicExploration:meltyIce  witchery:snowstairs  witchery:snowslab  witchery:snowdoubleslab  witchery:perpetualice  witchery:icestairs  witchery:iceslab  witchery:icedoubleslab"))
+put(10034, named(r"^chisel:(packed)?ice(_pillar|_stairs\.\d)?$"))
+
 # ---------- 灯火 ----------
 put(10024, named(r"soul_?(torch|lantern|fire|campfire)"))
 put(10023, exact("minecraft:redstone_torch  minecraft:powered_repeater  minecraft:powered_comparator  minecraft:lit_redstone_ore  etfuturum:deepslate_lit_redstone_ore  Automagy:blockTorchInversion"))
@@ -92,7 +105,7 @@ put(10005, named(r"^harvestcraft:pam(Apple|Almond|Apricot|Avocado|Banana|Cashew|
 put(10006, exact("minecraft:waterlily  minecraft:cocoa  minecraft:pumpkin_stem  minecraft:melon_stem  BiomesOPlenty:lilyBop  TwilightForest:tile.HugeLilyPad  TwilightForest:tile.HugeWaterLily  witchery:lilypad  witchery:leapinglily  ProjRed|Exploration:projectred.exploration.lily  IC2:blockCrop  cropsnh:cropSticks  Botania:buriedPetals  etfuturum:pink_petals  etfuturum:glow_lichen  Forestry:pods  harvestcraft:beehive  Botania:mushroom  minecraft:brown_mushroom  minecraft:red_mushroom  BiomesOPlenty:mushrooms  Forestry:mushroom  etfuturum:chorus_plant  etfuturum:chorus_flower  TConstruct:trap.punji  Botania:specialFlower  Botania:flower_structurelib"))
 put(10004, lambda n, r: (r["材质"] == LEAVES or re.search(r"leaves", n, re.I)) and not re.search(r"berr(y|ies)|tile\.null|pile", n, re.I))
 put(10001, lambda n, r: r["渲染类型"] in ("1", "6") and not re.search(NOT_PLANT, n, re.I) and r["材质"] != ROCK)
-put(10001, exact("Botania:flower  Botania:shinyFlower  Botany:flower  Natura:N Crops  BiomesOPlenty:bamboo  Forestry:saplingGE  HardcoreEnderExpansion:crossed_decoration  TwilightForest:tile.TFPlant  witchery:grassper  ThaumicTinkerer:infusedGrainBlock  ThaumicMachina:metaphysicalRose"))
+put(10001, exact("Botania:flower  Botania:shinyFlower  Botany:flower  Natura:N Crops  Forestry:saplingGE  HardcoreEnderExpansion:crossed_decoration  TwilightForest:tile.TFPlant  witchery:grassper  ThaumicTinkerer:infusedGrainBlock  ThaumicMachina:metaphysicalRose"))
 
 # ---------- 金属 ----------
 POLISHED = r"gt\.blockmetal\d+|^miscutils:blockBlock|gt\.sheetmetal|bw\.sheetmetal|^minecraft:(iron|gold|diamond|emerald|lapis)_block|^chisel:(gold|iron|copper|bronze|silver|steel|tin|titanium|platinum|aluminum|tungstensteel|stainlesssteel|castiron|lead|cobalt|electrum|invar|uranium|nickel|ardite|manyullyn|brass|sheetmetal|gold2|iron2|gold_block|iron_block).*|metalblock|metalsblock|blockmetalstorage|werkstoffblocks\.|^etfuturum:.*copper_block|ingotstorage|blockingot"
@@ -115,12 +128,21 @@ NOT_METAL = r"glass|bars|pane|lamp|light|rail|wire|cable|pipe|conduit|rune|marki
 shiny(10041, lambda n, r: r["材质"] == IRON and light(r) == 0 and not re.search(NOT_METAL, n, re.I))
 
 # ---------- 矿石 ----------
-put(10030, lambda n, r: re.search(r"(^|[^a-z])ores?([^a-z]|$)|blockores|Ore(s|[A-Z0-9_.]|$)", n) and not re.search(r"core|store|ore\.berries|berry", n, re.I) and light(r) == 0)
+ORE = lambda n, r: re.search(r"(^|[^a-z])ores?([^a-z]|$)|blockores|Ore(s|[A-Z0-9_.]|$)", n) and not re.search(r"core|store|ore\.berries|berry", n, re.I) and light(r) == 0
+put(10031, lambda n, r: ORE(n, r) and r["渲染层"] == "1")                       # 格雷、GT++ 的矿石：石头照普通方块画，矿点在半透明那一层
+put(10030, ORE)
+
+# ---------- 怪物不会刷在上面的方块（凿子的方块、格雷的混凝土砖……） ----------
+# 照各个模组的代码（canCreatureSpawn）和整合包的设置整理出来的，不要手改。只有“标出会刷怪的地方”用得上，已经有编号的不动
+for name, which in (x.split("\t") for x in (HERE / "nospawn.tsv").read_text("utf-8").splitlines()):
+    if name in names and name not in taken:
+        if which == "*": taken[name] = 10035
+        else: some(10035, name, *which.split(","))
 
 TITLES = {10001: "花草、庄稼：随风摆，透光", 10002: "两格高的植物，下半截", 10003: "两格高的植物，上半截", 10004: "树叶（带 minecraft:leaves 的这一行，Angelica 会自动把所有模组的树叶也加进来）", 10005: "藤蔓、挂在树上的果子", 10006: "贴地、贴水、贴墙的植物：不摆",
-          10010: "水", 10011: "岩浆", 10012: "熔融金属：发自己颜色的光", 10013: "其他液体",
+          10007: "一节一节往上叠的植物：整根一起摆", 10008: "草方块：跟着季节变颜色", 10010: "水", 10011: "岩浆", 10012: "熔融金属：发自己颜色的光", 10013: "其他液体",
           10021: "火把、蜡烛、灯笼", 10022: "火、炉子、南瓜灯", 10023: "红石火把、中继器", 10024: "灵魂火", 10025: "传送门",
-          10030: "矿石", 10040: "金属块：亮面", 10041: "机器外壳：微微有光泽",
+          10030: "矿石", 10031: "矿石，石头和矿点分两层画的：只有矿点发光", 10032: "红石线", 10033: "红石块", 10034: "雪、冰、沙子：太阳照着会闪", 10035: "怪物不会刷在上面的", 10040: "金属块：亮面", 10041: "机器外壳：微微有光泽",
           10050: "末地门", 10051: "星空创造仪", 10052: "末影箱：里面是星空", 10060: "染色玻璃"}
 
 
@@ -136,6 +158,13 @@ def main():
         out += [f"# {TITLES[block]}", f"block.{block} = {text}"]
     out += ["#endif", ""]
     (HERE.parent / "shaders/block.properties").write_text("\n".join(out), "utf-8", newline="\n")
+    # 会发光的物品：拿在手里、掉在地上、摆在展示框里时，火苗、灯芯自己发亮
+    lamps = [n for n, r in names.items() if light(r) >= 7 and re.search(r"torch|candle|lantern|lamp|chandelier|candelabra|glowstone|lightgem|luminator|froglight|end_rod|glowglobe|redstoneLight", n, re.I)]
+    both = sorted({x for n in lamps for x in (n, n.split(":")[0].lower() + ":" + n.split(":", 1)[1])}, key=lambda n: (not n.startswith("minecraft:"), n.lower()))
+    f = HERE.parent / "shaders/item.properties"
+    keep = [x for x in f.read_text("utf-8").splitlines() if x and "20010" not in x and not x.startswith("# 会发光的物品")]
+    f.write_text("\n".join([*keep, "# 会发光的物品：火苗、灯芯自己发亮（tools/blockmap.py 生成）", "item.20010 = " + " ".join(f'"{n}"' if " " in n else n for n in both), ""]), "utf-8", newline="\n")
+    print(20010, "会发光的物品", len(lamps))
     for block in sorted(set(groups) | set(split)):
         print(block, TITLES[block].split("：")[0], len(groups[block]) + len(split[block]), " ".join(groups[block][:7])[:150])
 

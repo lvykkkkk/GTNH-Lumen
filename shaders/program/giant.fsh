@@ -46,7 +46,7 @@ void main() {
     if (!aboveClouds(weatherNow())) {                                                                  // 飞在云上面时下一步的判断更细，这里就每格都算
         bool seen;
         vec2 was = skyWas(dir, seen);
-        if (seen && skyRests() && skySane(textureLod(colortex3, was, 0.0))) return;                  // 要和下一步的判断一样，不然会留下空格子
+        if (seen && skyRests() && !skyRush() && skySane(textureLod(colortex3, was, 0.0))) return;                  // 要和下一步的判断一样，不然会留下空格子
     }
     vec3 light, top, low;
     cloudLight(dir, sunDir, lightDir, lightColor, skyLight, bounce, light, top, low);

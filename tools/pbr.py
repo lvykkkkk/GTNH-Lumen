@@ -21,20 +21,25 @@ import numpy as np
 from PIL import Image
 
 HOME = Path(__file__).resolve().parent.parent
-VERSION = "1.0"
+VERSION = "1.1"
 
 # ---------- 每类材质 ----------
-# deep 缝陷多深；micro 表面细小的起伏；rim 缝边的倒角；gloss 表面有多光滑；vary 亮处比暗处光滑多少；metal 是不是金属
+# deep 缝陷多深；micro 表面细小的起伏；rim 缝边的倒角；gloss 表面有多光滑；vary 亮处比暗处光滑多少；metal 是不是金属；
+# grain 平均至少要歪多少：沙子、粘土这些颜色很匀的贴图，照明暗算出来几乎是平的，放大到这个程度。没写就是不放大
+# lumpy 一粒一粒的高低有多大：泥土、沙子、粘土没有缝，但也不是平的；patch 起伏连成多大一片，0 是一粒一粒，1 是一大块一大块
 KINDS = {
-    "stone":    dict(deep=0.80, micro=0.30, rim=0.22, gloss=0.14, vary=0.10, metal=0),
+    "stone":    dict(deep=0.80, micro=0.30, rim=0.22, gloss=0.14, vary=0.10, metal=0, grain=0.034),
     "cobble":   dict(deep=1.00, micro=0.30, rim=0.30, gloss=0.14, vary=0.10, metal=0),
     "brick":    dict(deep=0.90, micro=0.20, rim=0.34, gloss=0.18, vary=0.10, metal=0),
     "polished": dict(deep=0.60, micro=0.05, rim=0.26, gloss=0.64, vary=0.10, metal=0),
     "tile":     dict(deep=0.60, micro=0.04, rim=0.30, gloss=0.78, vary=0.08, metal=0),
     "wood":     dict(deep=0.75, micro=0.16, rim=0.22, gloss=0.28, vary=0.14, metal=0),
     "bark":     dict(deep=1.00, micro=0.30, rim=0.24, gloss=0.07, vary=0.05, metal=0),
-    "soil":     dict(deep=0.00, micro=0.40, rim=0.00, gloss=0.03, vary=0.03, metal=0),
-    "sand":     dict(deep=0.00, micro=0.26, rim=0.00, gloss=0.08, vary=0.06, metal=0),
+    "soil":     dict(deep=0.00, micro=0.40, rim=0.00, gloss=0.03, vary=0.03, metal=0, grain=0.050),       # 草地
+    "earth":    dict(deep=0.00, micro=0.40, rim=0.10, gloss=0.03, vary=0.03, metal=0, grain=0.060, lumpy=0.52, patch=0.20),       # 泥土、沙砾
+    "sand":     dict(deep=0.00, micro=0.26, rim=0.10, gloss=0.08, vary=0.06, metal=0, grain=0.060, lumpy=0.20, patch=0.55),
+    "clay":     dict(deep=0.00, micro=0.26, rim=0.12, gloss=0.26, vary=0.06, metal=0, grain=0.046, lumpy=0.30, patch=0.90),       # 湿的，有点反光
+    "snow":     dict(deep=0.00, micro=0.20, rim=0.08, gloss=0.08, vary=0.06, metal=0, grain=0.030),
     "cloth":    dict(deep=0.35, micro=0.30, rim=0.10, gloss=0.02, vary=0.02, metal=0),
     "rubber":   dict(deep=0.60, micro=0.10, rim=0.24, gloss=0.30, vary=0.08, metal=0),
     "plastic":  dict(deep=0.65, micro=0.05, rim=0.28, gloss=0.46, vary=0.10, metal=0),
@@ -82,7 +87,7 @@ def kind_of(name, users):
 def by_material(name, users):
     mats = collections.Counter(u.split("|")[1] for u in users.split(";") if u)
     main_ = mats.most_common(1)[0][0] if mats else ""
-    for some, answer in (({IRON, ANVIL}, "casing"), ({WOOD}, "wood"), ({GLASS}, "glass"), ({CLOTH, CARPET}, "cloth"), ({ICE, PACKED}, "ice"), ({SAND_}, "sand"), ({GROUND, GRASS, CLAY}, "soil"), ({CIRCUITS}, "plastic"), ({ROCK}, "stone")):
+    for some, answer in (({IRON, ANVIL}, "casing"), ({WOOD}, "wood"), ({GLASS}, "glass"), ({CLOTH, CARPET}, "cloth"), ({ICE, PACKED}, "ice"), ({SAND_}, "sand"), ({CLAY}, "clay"), ({GROUND}, "earth"), ({GRASS}, "soil"), ({CIRCUITS}, "plastic"), ({ROCK}, "stone")):
         if main_ in some: return (answer, None)
     return ("casing" if name.partition(":")[0].lower() in TECH else "stone", None)
 
@@ -120,6 +125,8 @@ def by_name(name, users):
         return ("stone", 0.18)
     if has(r"(grass|snow|mycel|podzol|nylium).*overlay"):
         return ("soil", None)
+    if has(r"(grass|mycel|podzol|nylium)\w*side|side\w*(grass|mycel|podzol)"):
+        return ("earth", None)
     if has(r"infopanel"):
         return ("plastic", 0.80)
     if has(r"overlay|controllerfaces|_front|front_|frontactive|screen|monitor|terminal|display|interface|largeturbine|/te_|hatch|lights?_\d|drive|_glow|glow$", short) or "controllerfaces" in low:
@@ -167,8 +174,12 @@ def by_name(name, users):
         return ("ice", None)
     if has(r"diamond|emerald|crystal|gem|amethyst|ruby|sapphire|jewel|lapis_block"):
         return ("gem", None)
-    if has(r"dirt|grass|podzol|mycel|farmland|soil|mud|peat|clay|gravel|ground|turf|loam|silt"):
+    if has(r"clay") and not has(r"dirt|grass|podzol|farmland|soil"):
+        return ("clay", None)
+    if has(r"grass|podzol|mycel|turf"):
         return ("soil", None)
+    if has(r"dirt|farmland|soil|mud|peat|gravel|ground|loam|silt"):
+        return ("earth", None)
     if has(r"sandstone|sand_stone"):
         return ("stone", 0.16)
     if has(r"\bsand(?!snake|st)|sand_|_sand|soul_"):
@@ -255,7 +266,7 @@ def work(rgba, kinds, glosses, bases, names, e, sheet, under):
     n, h, w = rgba.shape[:3]
     c, a = rgba[..., :3], rgba[..., 3]
     solid, unit = a > 0.3, e * e
-    P = {k: np.array([KINDS[x][k] for x in bases], np.float32)[:, None, None] for k in ("deep", "micro", "rim", "gloss", "vary", "metal")}
+    P = {k: np.array([KINDS[x].get(k, 0) for x in bases], np.float32)[:, None, None] for k in ("deep", "micro", "rim", "gloss", "vary", "metal", "grain", "lumpy", "patch")}
     gloss = np.where(np.isnan(glosses), P["gloss"][:, 0, 0], glosses)[:, None, None].astype(np.float32)
     count = np.maximum(solid.sum((1, 2)), 1)
     mean = (c * solid[..., None]).sum((1, 2)) / count[:, None]
@@ -302,7 +313,7 @@ def work(rgba, kinds, glosses, bases, names, e, sheet, under):
     depth = np.clip(np.round(np.clip(level - 0.10, 0, 1) * 4) / 4, 0, 1) * mask
     # 很淡、但又细又长又直的，也是缝（浅色的砖、石英、混凝土）
     made = named(r"brick|tile|slab|smooth|panel|bevel|concrete|polish|carved|encased|pillar|column|square|ornate")
-    calm = ~is_("cobble", "soil", "sand", "bark", "cloth", "ore", "gem") & (~is_("stone") | made)              # 天然石头的纹路不算缝，砌出来的才算
+    calm = ~is_("cobble", "soil", "earth", "sand", "clay", "snow", "bark", "cloth", "ore", "gem") & (~is_("stone") | made)              # 天然石头的纹路不算缝，砌出来的才算
     fade = (around - l) / np.maximum(around, 0.06)
     thin = (fade >= np.where(iron, 0.075, 0.035)) & solid & calm
     lines = (opened(thin, 1, 6 * e) | opened(thin, 6 * e, 1)) & ~opened(thin, 3 * e, 3 * e)
@@ -330,6 +341,17 @@ def work(rgba, kinds, glosses, bases, names, e, sheet, under):
     seam = depth > np.where(is_("ore"), 0.36, 0)
     share = (depth > 0).mean((1, 2))[:, None, None]
     depth *= np.where((share > np.where(iron, 0.74, 0.62)) & ~is_("ore"), 0.0, 1.0)                                 # 大半张都是“缝”，说明看反了，不做
+    # 泥土、沙子、粘土：按明暗分成几级高低，一粒一粒的。照每张贴图自己的明暗范围算，颜色再匀的也有。草方块侧面那一条绿的不动，上面还要盖一层草
+    def spread(q):                                                                     # 减去平均，除以起伏的大小
+        mid = (q * solid).sum((1, 2))[:, None, None] / count[:, None, None]
+        wide = np.sqrt((((q - mid) ** 2) * solid).sum((1, 2))[:, None, None] / count[:, None, None])
+        return np.where(solid, np.clip((q - mid) / np.maximum(1.5 * wide, 1e-3), -1, 1), 0)
+    z = spread(l)
+    z = spread((1 - P["patch"]) * z + P["patch"] * box(box(z, e), e) * 2.5)            # 和周围匀一匀，孤零零一个暗点不会陷成一个洞
+    step = np.clip(np.round((0.28 - 0.66 * z) * 4) / 4, 0, 1)                           # 0 是表面
+    green = (c[..., 1] > c[..., 0] * 1.06) & (c[..., 1] > c[..., 2] * 1.06)
+    lumps = np.where((P["lumpy"] > 0) & solid & ~green & (l.max((1, 2)) - l.min((1, 2)) > 0.004)[:, None, None], step * P["lumpy"], 0)          # 纯色的没有起伏
+    depth, seam = np.maximum(depth, lumps), seam & (lumps == 0)
     height = 1 - depth
 
     # 法线：缝边倒个角，再按明暗加一点细小的起伏
@@ -338,16 +360,22 @@ def work(rgba, kinds, glosses, bases, names, e, sheet, under):
     nx, ny = (drop(0, -1) - drop(0, 1)) * P["rim"], (drop(-1, 0) - drop(1, 0)) * P["rim"]
     ramp = np.zeros((h, w), np.float32); ramp[:, e:2 * e] = -1; ramp[:, -2 * e:-e] = 1
     nx, ny = nx + ramp[None] * tilt * (nx == 0), ny + ramp.T[None] * tilt * (ny == 0)
-    nx, ny = np.where(depth > 0, 0, nx), np.where(depth > 0, 0, ny)
+    low_ = (depth > 0) & (lumps == 0)
+    nx, ny = np.where(low_, 0, nx), np.where(low_, 0, ny)
     even = np.where(solid, l, m)
     ev, eh = (roll(even, 1, 0) + 2 * even + roll(even, -1, 0)) / 4, (roll(even, 0, 1) + 2 * even + roll(even, 0, -1)) / 4             # 横竖都先和旁边匀一匀，斜边上不会一格亮一格暗
     gx, gy = (roll(ev, 0, -1) - roll(ev, 0, 1)) / m, (roll(eh, -1, 0) - roll(eh, 1, 0)) / m
     calmly = lambda g: np.sign(g) * np.maximum(np.abs(g) - 0.04, 0)                       # 差一点点的不算，免得到处是麻点
     flat = np.where(seam, 0.35, 1.0)
-    nx, ny = nx - np.clip(calmly(gx) * P["micro"], -0.30, 0.30) * flat, ny - np.clip(calmly(gy) * P["micro"], -0.30, 0.30) * flat
+    much = lambda x, y: (np.hypot(x, y) * solid).sum((1, 2))[:, None, None] / count[:, None, None]                  # 平均歪多少
+    fx, fy = np.clip(calmly(gx) * P["micro"], -0.30, 0.30), np.clip(calmly(gy) * P["micro"], -0.30, 0.30)
+    weak = much(fx, fy) < P["grain"]                                                      # 太平了：不去掉小的起伏，整张放大到该有的程度，最多 4 倍
+    more = np.minimum(P["grain"] / np.maximum(much(gx, gy), 1e-4), 4.0)
+    fx, fy = np.where(weak, np.clip(gx * more, -0.30, 0.30), fx), np.where(weak, np.clip(gy * more, -0.30, 0.30), fy)
+    nx, ny = nx - fx * flat, ny - fy * flat
     size_ = np.maximum(np.sqrt(nx * nx + ny * ny) / 0.62, 1)
     nx, ny = nx / size_, ny / size_
-    ao = np.clip(1 - 1.0 * np.maximum(box(height, e) - height, 0) - 0.16 * np.where(seam, depth, 0), 0.45, 1)
+    ao = np.clip(1 - np.where(P["lumpy"] > 0, 0.6, 1.0) * np.maximum(box(height, e) - height, 0) - 0.16 * np.where(seam, depth, 0), 0.45, 1)
 
     # 反光
     s = np.clip(gloss + P["vary"] * rel * 1.5, 0, 1) * np.where(seam, 0.55, 1)
@@ -487,7 +515,7 @@ def build(sprites):
         kind, gloss = got[0], got[1]
         base, size = got[2] if len(got) > 2 else kind, a.shape[0]
         sheet = size > 16 and re.search(r"-(ctm[hv]?|[vr]\d+)$", name) is not None                     # 凿子模组：一张图里拼着好几块 16×16
-        if kind in ("stone", "polished", "sand", "soil") and (a[..., 3] > 250).all(): rocks.setdefault(size, []).append(np.asarray(a))
+        if kind in ("stone", "polished", "sand", "soil", "earth", "clay") and (a[..., 3] > 250).all(): rocks.setdefault(size, []).append(np.asarray(a))
         groups.setdefault((size, 1 if sheet else max(1, size // 16), sheet), []).append((name, path, kind, np.nan if gloss is None else gloss, base, a))
     jobs = []
     for (size, e, sheet), items in sorted(groups.items()):

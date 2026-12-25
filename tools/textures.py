@@ -125,6 +125,44 @@ def undersides(size=512):
     (ROOT / "tex/underside.bin.mcmeta").write_text('{"texture": {"blur": true, "clamp": false}}\n', "utf-8", newline="\n")
 
 
+def snowfield(size=512):
+    """积雪的表面，一个像素管一小格（十六分之一块），32 格一轮，四边能接上。
+    红：雪先盖哪里、后盖哪里，小的先盖；绿、蓝：雪面往东、往南斜多少，128 是平的，差 100 是走一小格低一小格；透明度：这一小格的深浅。"""
+    rng = np.random.default_rng(300)
+    f = np.fft.fftfreq(size) * size
+    ease = lambda t: t * t * (3 - 2 * t)
+
+    def field(lo, hi, stretch, fall):
+        """顺着风（往东，偏南二十来度）拉长的随机起伏，0 到 1。一轮里起伏 lo 到 hi 次。"""
+        along, across = f[None] * 0.94 + f[:, None] * 0.34, f[:, None] * 0.94 - f[None] * 0.34
+        k = np.hypot(along * stretch, across)
+        k[0, 0] = 1
+        keep = k ** (-fall / 2) / (1 + np.exp(np.clip((lo - k) * 4 / lo, -50, 50))) / (1 + np.exp(np.clip((k - hi) * 4 / hi, -50, 50)))
+        a = np.fft.ifft2(np.fft.fft2(rng.standard_normal((size, size))) * keep).real
+        return ease(np.clip((a - a.mean()) / a.std() / 4 + 0.5, 0, 1))
+
+    def pick(a, y, x):
+        i, j = np.floor(y).astype(int), np.floor(x).astype(int)
+        u, v = y - i, x - j
+        g = lambda p, q: a[p % size, q % size]
+        return (g(i, j) * (1 - v) + g(i, j + 1) * v) * (1 - u) + (g(i + 1, j) * (1 - v) + g(i + 1, j + 1) * v) * u
+
+    y, x = np.mgrid[0:size, 0:size].astype(float)
+    still = high = field(6.4, 36.0, 1.9, 1.5)
+    for _ in range(3):                                                  # 高的地方被风往前推：迎风一侧缓，背风一侧陡
+        high = pick(still, y - 0.34 * 20.0 * high, x - 0.94 * 20.0 * high)
+    low = 2.2 * (1 - high)                                              # 比最高处低几小格
+    lean = lambda axis: np.maximum(np.roll(low, -1, axis) - low, 0) - np.maximum(np.roll(low, 1, axis) - low, 0)              # 旁边比自己低，就往那边斜
+    cover = 0.9 * field(3.0, 14.0, 1.2, 1.6) + 0.8 * field(10.0, 60.0, 1.5, 1.2) + 0.2 * high             # 大片的、小块的，高处的雪先被吹走
+    cover = np.clip((cover - cover.mean()) / cover.std() * 0.142 + 0.449, 0, 1)
+    round_ = [(a, b) for a in range(-2, 3) for b in range(-2, 3) if a * a + b * b < 6]
+    near = lambda a, f: f([np.roll(a, s, (0, 1)) for s in round_])      # 比五格小的洞和尖都抹掉，不然雪边上碎成一条条的
+    cover = near(near(near(near(cover, np.minimum.reduce), np.maximum.reduce), np.maximum.reduce), np.minimum.reduce)
+    byte = lambda a: np.clip(a + 0.5, 0, 255).astype(np.uint8)
+    (ROOT / "tex/snow.bin").write_bytes(np.stack([byte(cover * 255), byte(128 + 100 * lean(1)), byte(128 + 100 * lean(0)), byte(rng.random((size, size)) * 255)], -1).tobytes())
+    (ROOT / "tex/snow.bin.mcmeta").write_text('{"texture": {"blur": true, "clamp": false}}\n', "utf-8", newline="\n")
+
+
 def feathers(size=1024):
     """高空的薄云：一缕一缕被风拉开，粗细不一、有浓有淡，边上带着更细的丝。四边能接上。做一次半分钟左右。"""
     rng = np.random.default_rng(11)
@@ -173,4 +211,5 @@ if __name__ == "__main__":
     noise()
     puffs()
     undersides()
+    snowfield()
     feathers()

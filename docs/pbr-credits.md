@@ -1,4 +1,4 @@
-# GTNH-Lumen PBR 1.0
+# GTNH-Lumen PBR 1.1
 
 Normal (`_n`) and specular (`_s`) maps for 20088 block textures of GT New Horizons, in LabPBR format.
 给 GT New Horizons 的 20088 张方块贴图配的凹凸图（`_n`）和反光图（`_s`），LabPBR 格式。

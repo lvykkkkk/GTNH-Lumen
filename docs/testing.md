@@ -6,7 +6,7 @@
 
 RTX 3060 (laptop), 2560×1440, render distance 10, GTNH 2.9.3 in single player. Your frame rates will differ, but the gaps between the columns should be a useful guide.
 
-The first two sections are for version 0.3. The others were measured with 0.2 unless they say otherwise.
+The first two sections are for version 0.3, with 0.4 and 0.5 compared at the end of the first (0.4 was never released on its own). The tables were measured at different times, so only compare numbers within one table. The others were measured with 0.2 unless they say otherwise.
 
 ## Compared with shaders off
 
@@ -31,6 +31,33 @@ With the PBR pack installed, Extreme stays within 5% of these numbers and uses a
 | Lake | 253 | 230 | 226 | 204 |
 
 0.3 is 7 to 12% slower. That pays for the new clouds and for 3D textures that reach further. Both tables were measured before the weather system was added; with it, clear weather is about 3% slower again. While thunderstorms or lenticular clouds are in the sky, it can lose about 5% more. A laptop card that runs hot lowers its own power, and then all of these numbers drop by about 10%.
+
+**0.4 compared with 0.3.** 0.4 redoes the clouds but works out the costly part one sixteenth at a time, so it is not slower. Same riverside base, Extreme with the PBR pack, measured in turn in one session:
+
+| Scene | 0.3 | 0.4 |
+|---|---|---|
+| Day | 206 | 216 |
+| Looking up at the sky | 246 | 263 |
+| Rain | 170 | 169 |
+| Night | 183 | 190 |
+
+**0.5 against 0.4.** Clouds in 0.5 have lumpy detail and shaded undersides. Working out only a quarter to an eighth of the sky each frame wins most of that back; 0.5 is still 3 to 10% slower. Same riverside base, Extreme with the PBR pack, measured in turns:
+
+| Scene | 0.4 | 0.5 |
+|---|---|---|
+| Day | 196 | 178 |
+| Looking up at the sky | 231 | 216 |
+| Rain | 153 | 138 |
+| Night | 185 | 180 |
+
+While the weather turns, about ten seconds, the moving part of the sky is worked out every frame, and 180 fps drops to between 135 and 150. It comes back right after, with no stutter in between (slowest frame 14 ms).
+
+The block clouds of the **Pixel style** cost a little more than the real ones. Seasons that follow the calendar cost a few percent (measured on the first day of spring, with thin snow on the ground):
+
+| Scene | Default | Pixel style | Seasons on |
+|---|---|---|---|
+| Day | 178 | 164 | 166 |
+| Looking up at the sky | 216 | 186 | 201 |
 
 ## In rain and snow
 
@@ -133,7 +160,7 @@ Average brightness of the lower half of the picture, out of 255, with no lamps a
 
 ## What was checked
 
-Flicker, settings and weather were checked with 0.3, the rest with the two earlier versions.
+The last four were checked with 0.5; flicker, settings and weather with 0.3; the rest with the two earlier versions.
 
 - **Blocks:** 3,990 kinds, compared one by one with shaders on and off.
 - **Machines:** the 890 in the factory above, looked at while filled and running.
@@ -146,11 +173,17 @@ Flicker, settings and weather were checked with 0.3, the rest with the two earli
 - **Weather:** light rain, heavy rain, thunderstorms, snow and the time after rain, at the lake, in the village, in snowy hills and in the Twilight Forest, by day and at night, and from above the rain clouds. How the clouds gather and break up was recorded and watched as video. It was also looked at without GTNH Lumen Fix.
 - **Worlds:** 52 of the 55 that GTNH registers, compared by day and at midnight. They include 33 planets and moons, 3 asteroid belts, 4 gas giants (no ground, so only the sky), the Nether, End, Twilight Forest and Underdark.
 
+- **Settings new in 0.5:** every value was compiled, and every setting was seen in the game with at least one value other than the default, compared picture by picture to make sure something changes.
+- **Seasons:** the spring equinox and both solstices, three latitudes away from the equator, and both hemispheres. Also winter rain turning into snow, the notice for a new solar term, and the sun that never sets or never rises inside the polar circle. The angles of the sun and shadows were checked by a program as well. Films taken while time was running show no trembling shadows.
+- **Footprints and ripples:** the feet of all 424 registered creatures in the pack were measured from their models. Players, cows, pigs, chickens, wolves, horses, skeletons, spiders and iron golems were watched walking across snow blocks, sand and snow-covered grass, by day, at dusk and at night, along with jumps from a height and old prints crumbling. People, animals and boats in water were filmed.
+- **Snow on the ground:** thin winter snow and deep snow after a storm on grass, sand, roofs, snow blocks and snow layers, by day, at dusk and at night, next to lamps and under eaves. Snow edges were also filmed while turning and walking.
+- **Sandstorms and blizzards:** seen in a hot desert and on an ice plain. Fog in marshes and jungles was checked too.
+
 ## What was not checked
 
 - Guide lines and markers that about forty mods draw in the world. Only the GregTech wrench grid and the block outline were checked.
 - AMD and Intel graphics.
-- Playing on a server.
+- Playing on a server. Seasons, footprints and ripples should look the same there, since your own client works them out, but nobody has joined a server to look.
 - Weather on a server, and rain and snow with Distant Horizons. For the delay and loudness of thunder only the calculated numbers were checked, not the sound itself.
 - Space stations and personal dimensions, and three worlds that could not be entered: the Spectre World, the Spirit World and the Outer Lands.
 - Angelica's experimental SDL_GPU backend.
