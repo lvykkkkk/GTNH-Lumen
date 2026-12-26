@@ -7,6 +7,7 @@
 #include "/lib/fog.glsl"
 #include "/lib/water.glsl"
 #include "/lib/sparkle.glsl"
+#include "/lib/pool.glsl"
 uniform sampler2D gtexture, colortex4, colortex6;             // 画方块的程序里只读得到 4 号以后的图
 uniform int isEyeInWater;
 uniform ivec2 eyeBrightnessSmooth;
@@ -18,9 +19,10 @@ flat in int mat;
 flat in float stained, power;                   // 是不是染色玻璃；自己发多少光
 in float sunny;
 flat in vec3 sunDir, lightDir, lightColor, skyLight, bounce;
-/* RENDERTARGETS: 0,1 */
+/* RENDERTARGETS: 0,1,7 */
 layout(location = 0) out vec4 color;
 layout(location = 1) out vec4 data;             // 最后一项是 0 时不改下面那层（见 shaders.properties 里的混合方式）
+layout(location = 2) out vec4 mark;             // 哪里有水，画水那几步照着它找（lib/pool.glsl）
 void main() {
 #if defined NETHER || defined END
     const float outside = 1.0;
@@ -32,6 +34,7 @@ void main() {
         float grain = 0.0;
         if (WATER_TEXTURE > 0.0) grain = luma(texture(gtexture, uv).rgb) / max(luma(textureLod(gtexture, uv, 4.0).rgb), 0.01) - 1.0;             // 贴图缩到最小就是平均的颜色
         color = vec4(0.0);
+        mark = vec4(0.0, POOL_WATER, 0.0, 0.0);
         data = vec4(packWater(normal, lm, WATER_BIOME > 0.0 ? tint.rgb / max(max(tint.r, max(tint.g, tint.b)), 0.01) : vec3(1.0), grain, ign(gl_FragCoord.xy, frameCounter)), 1.0);       // 群系的颜色乘在顶点颜色里，有的加载方式还把四面的明暗也乘在里面。只要颜色、不要明暗，就按最亮的那一项算
         return;
     }
@@ -57,13 +60,19 @@ void main() {
     vec3 lamp = lampHere(world + n * 0.55, lm.x, aim.x, mat == M_GLOW);
     at.x = max(at.x, torch);
     vec3 lit = lightSurface(albedo, n, at, mat, power, shadow, ao, dir, Sun(lightDir, lightColor, skyLight, bounce, lamp, aim));
+    if (stained < -0.5) {                       // 石油、焦油、血、蜂蜜这些浓稠的：看不穿。不能照贴图的透明度来：石油写的是 96%，漏过来的那点天光比黑油本身还亮，就成了黑玻璃。这里照好它自己的颜色，倒影和淌动由 composite 加
+        color = vec4(lit, 1.0);
+        mark = vec4(0.0, POOL_WATER, 0.0, 0.0);
+        data = vec4(packWater(normal, lm, vec3(0.0), 0.0, ign(gl_FragCoord.xy, frameCounter)), 1.0);
+        return;
+    }
     float f = min((0.03 + 0.97 * pow(saturate(1.0 + dot(dir, n)), 5.0)) * GLASS_SHINE, 1.0);
     vec3 r = reflect(dir, n);
     vec3 mirror = skyColorAt(colortex6, vec3(r.x, abs(r.y), r.z), sunDir) * lm.y * lm.y * mix(0.3, 1.0, smoothstep(-0.15, 0.15, r.y)) + lightColor * specular(n, dir, lightDir, 0.12) * shadow * 0.2;
     float a = c.a;
     vec3 sum = lit * a + mirror * f;
     a = saturate(a + f * 0.6);
-    if (SNOW_SPARKLE > 0.0 && stained > 0.2 && stained < 0.3) { float spark = glintAt(world, n, dir, lightDir, max(length(dFdx(world)), length(dFdy(world))) * 16.0); sum += lightColor * shadow * spark * GLINT_LIGHT; a = max(a, spark); }             // 冰上的亮点
+    if (SNOW_SPARKLE > 0.0 && stained > 0.2 && stained < 0.3) { float spark = glintAt(world, n, dir, lightDir, max(length(dFdx(world)), length(dFdy(world))) * 16.0, mix(0.35, 1.0, smoothstep(-0.05, 0.10, sunDir.y))); sum += lightColor * shadow * spark * GLINT_LIGHT; a = max(a, spark); }             // 冰上的亮点
     if (stained > 0.5) {
         // 染色玻璃：每种颜色的光透过来的不一样多。混合只能让背后整体变淡，差的那部分照背后大概有多亮补上，叠几层也对
         float peak = max(albedo.r, max(albedo.g, albedo.b));
@@ -78,5 +87,5 @@ void main() {
     }
     vec4 fog = isEyeInWater == 0 ? fogAt(skyBase(colortex6, dir, sunDir), dist, dir, outside, lm.y, rainHaze(rainNow()), lightDir, lightColor, skyLight) : vec4(0.0);
     color = vec4(mix(sum / max(a, 1e-3), fog.rgb, fog.a), a);
-    data = vec4(0.0);
+    data = mark = vec4(0.0);
 }

@@ -71,7 +71,7 @@ void main() {
     color = vec4(c.rgb * 0.9 * sqrt(GLINT), c.a);             // 附魔光效：混合方式是颜色乘颜色再叠加，按原值给。自己乘自己，所以强弱要开方
 #elif defined RAW
     color = c;                                  // 挖方块的裂纹是按原值相乘的
-    cover = vec4(saturate(1.0 - 2.0 * luma(c.rgb)));
+    cover = vec4(saturate(1.0 - 2.0 * luma(c.rgb)), 0.0, 0.0, 1.0);
 #else
     color = vec4(toLinear(c.rgb) * POWER, c.a);
 #ifdef BOLT
@@ -79,7 +79,7 @@ void main() {
 #endif
     data = vec4(0.5, 0.0, surfaceTag(0.5, M_LIT, 0.0), c.a > 0.95 ? 1.0 : 0.0);
 #ifdef COVERS
-    cover = vec4(max(c.r, max(c.g, c.b)) < 0.03 ? c.a : 0.0);            // 只记黑的细线
+    cover = vec4(max(c.r, max(c.g, c.b)) < 0.03 ? c.a : 0.0, 0.0, 0.0, 1.0);            // 只记黑的细线
 #endif
 #endif
 }

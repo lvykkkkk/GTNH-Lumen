@@ -1,7 +1,7 @@
 // 影子。近处的影子图放大、远处缩小，所以 2048 也够清楚
 uniform sampler2DShadow shadowtex0HW;
 uniform sampler2D shadowtex0;
-uniform mat4 shadowModelView, shadowProjection;
+uniform mat4 shadowModelView, shadowProjection, shadowProjectionInverse;
 
 const float SHADOW_NEAR = 0.88;         // 越大近处越清楚
 
@@ -30,13 +30,13 @@ float behindBy = 0.0;                   // 上一次 sunShadow 查到的：挡�
 
 /** 这一点有没有太阳照到，0 到 1。noise 是这一帧这个像素的噪声。thick 大的时候（树叶花草）不挑剔，也量一量前面隔着多厚。 */
 float sunShadow(vec3 world, vec3 normal, float NoL, float noise, float thick) {
-    float texel = 2.0 * shadowDistance / float(shadowMapResolution);
+    const float TEXEL = 2.0 * shadowDistance / float(shadowMapResolution);
     vec3 p = shadowSpace(world);
-    float shrink = shadowShrink(p.xy), dist2 = dot(world, world);
     float edge = max(abs(p.x), abs(p.y));
-    shrink *= sqrt(shrink / (1.0 - SHADOW_NEAR));                      // 远处沿着半径方向压得更厉害，取两个方向的中间值
     if (edge > 0.98) return 1.0;
-    p = shadowSpace(world + normal * texel * shrink * (1.6 + 2.2 * (1.0 - NoL)) + normal * 0.012);
+    float shrink = shadowShrink(p.xy), dist2 = dot(world, world);
+    shrink *= sqrt(shrink / (1.0 - SHADOW_NEAR));                      // 远处沿着半径方向压得更厉害，取两个方向的中间值
+    p = shadowSpace(world + normal * (TEXEL * shrink * (1.6 + 2.2 * (1.0 - NoL)) + 0.012));
     vec3 s = shadowDistort(p) * 0.5 + 0.5;
     s.z -= 0.00006 + thick * 0.0009;
 
@@ -46,22 +46,42 @@ float sunShadow(vec3 world, vec3 normal, float NoL, float noise, float thick) {
 
     // 挡住光的东西离得越远，影子边缘越虚。太远的看不出来，不找了
     float gap = 2.0;
+    int hidden = -1;                                                   // 旁边两处有几处被挡住了，-1 是没去看
     if (dist2 < SOFT_TO || thick > 0.5) {
         vec2 look = spin * 0.55 * scale;
         float d1 = s.z - textureLod(shadowtex0, s.xy + look, 0.0).r, d2 = s.z - textureLod(shadowtex0, s.xy - look * 0.5, 0.0).r;
-        gap = max(max(d1, d2), 0.0) * 2.0 / 0.2 / abs(shadowProjection[2].z);           // 换成格
+        hidden = int(d1 > 0.0) + int(d2 > 0.0);
+        gap = max(max(d1, d2), 0.0) * 10.0 * abs(shadowProjectionInverse[2].z);           // 换成格
         behindBy = gap;
         if (dist2 >= SOFT_TO) gap = 2.0;
     }
     float radius = (0.022 + min(gap * 0.022, 0.30)) * SHADOW_SOFTNESS * ART_SOFT * scale;
     radius = max(radius, 0.7 / float(shadowMapResolution));
 
-    float sum = 0.0;
-    int times = dist2 > 3600.0 ? (SHADOW_SAMPLES + 1) / 2 : SHADOW_SAMPLES;            // 六十格以外边缘虚不虚看不出来，少取一半
-    for (int i = 0; i < times; i++) {
-        float r = sqrt((float(i) + 0.35 + noise * 0.3) / float(times));
-        sum += textureLod(shadowtex0HW, vec3(s.xy + spin * r * radius, s.z), 0.0);
-        spin = vec2(spin.x * -0.7373689 - spin.y * 0.6754903, spin.x * 0.6754903 + spin.y * -0.7373689);      // 转一个黄金角
-    }
-    return mix(sum / float(times), 1.0, smoothstep(SHADOW_ENDS, 0.98, edge));
+    // 先在四个方向上远近不同的地方各看一眼。四眼都亮、都暗的，就是全亮、全暗，不用再看：影子的虚边只占画面的一小部分
+    vec2 a = spin * radius, b = vec2(-a.y, a.x);
+#if SHADOW_SAMPLES < 4
+    float sum = 0.5 * (textureLod(shadowtex0HW, vec3(s.xy + a * 0.50, s.z), 0.0) + textureLod(shadowtex0HW, vec3(s.xy - a * 0.87, s.z), 0.0));
+#if SHADOW_SAMPLES == 3
+    sum = sum * 0.6666667 + 0.3333333 * textureLod(shadowtex0HW, vec3(s.xy + b * 0.71, s.z), 0.0);
+#endif
+#else
+    float sum = textureLod(shadowtex0HW, vec3(s.xy + a * 0.354, s.z), 0.0) + textureLod(shadowtex0HW, vec3(s.xy + b * 0.791, s.z), 0.0) + textureLod(shadowtex0HW, vec3(s.xy - a * 0.935, s.z), 0.0) + textureLod(shadowtex0HW, vec3(s.xy - b * 0.612, s.z), 0.0);
+#if SHADOW_SAMPLES > 4
+    const int MORE = SHADOW_SAMPLES - 4;
+    int more = dist2 > 3600.0 ? (SHADOW_SAMPLES + 1) / 2 - 4 : MORE;                   // 六十格以外边缘虚不虚看不出来，少取一半
+    if (more > 0 && (sum > 0.0 && sum < 4.0 || sum <= 0.0 && (hidden == 0 || hidden == 1) || sum >= 4.0 && hidden > 0)) {              // 四眼说的和旁边那两处对不上，也补满：栅栏、树枝那样细的影子，四眼可能全漏过去
+        float each = 1.0 / float(more);
+        spin = (a + b) * 0.7071068;                                    // 和前四眼错开八分之一圈
+        for (int i = 0; i < more; i++) {
+            sum += textureLod(shadowtex0HW, vec3(s.xy + spin * sqrt((float(i) + 0.5) * each), s.z), 0.0);
+            spin = vec2(spin.x * -0.7373689 - spin.y * 0.6754903, spin.x * 0.6754903 + spin.y * -0.7373689);      // 转一个黄金角
+        }
+        sum /= float(4 + more);
+    } else sum *= 0.25;
+#else
+    sum *= 0.25;
+#endif
+#endif
+    return mix(saturate(sum), 1.0, smoothstep(SHADOW_ENDS, 0.98, edge));                 // 限在 0 到 1：见过一次显卡给回来的是坏数，晒得到太阳的地方全黑了
 }

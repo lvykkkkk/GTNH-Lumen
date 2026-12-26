@@ -3,6 +3,15 @@
 
 #define PI 3.14159265
 #define saturate(x) clamp(x, 0.0, 1.0)
+// 自带的 smoothstep 规定前一个数要比后一个小，倒着写的结果没有定义，有的显卡会出错。这里到处都有倒着写的，换成自己的
+float ramp(float a, float b, float x) { x = clamp((x - a) / (b - a), 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
+vec2 ramp(float a, float b, vec2 x) { x = clamp((x - a) / (b - a), 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
+vec3 ramp(float a, float b, vec3 x) { x = clamp((x - a) / (b - a), 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
+vec4 ramp(float a, float b, vec4 x) { x = clamp((x - a) / (b - a), 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
+vec2 ramp(vec2 a, vec2 b, vec2 x) { x = clamp((x - a) / (b - a), 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
+vec3 ramp(vec3 a, vec3 b, vec3 x) { x = clamp((x - a) / (b - a), 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
+vec4 ramp(vec4 a, vec4 b, vec4 x) { x = clamp((x - a) / (b - a), 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
+#define smoothstep ramp
 
 uniform int frameCounter;
 uniform float viewWidth, viewHeight, far, near, frameTimeCounter, rainStrength, wetness;
@@ -48,16 +57,17 @@ float surfaceTag(float face, int mat, float param) {
 }
 /** 立体贴图的凹处被自己挡住了多少太阳，还有方块的这个面本来朝哪边（凹处侧壁的方向已经改掉了，铺雪、积水要知道）：0 是没做立体效果，1 是侧面，2 是顶面。藏在第四个数里（0.992 到 1）。 */
 float packCarve(float lit, bool top) { return 1.0 - (1.0 - lit) * 0.0015 - (top ? 0.006 : 0.003); }
+float packSnowTop(float lit) { return 1.0 - (1.0 - lit) * 0.0015 - 0.009; }                  // 真的雪块、薄雪的顶面，carvedSide 是 3：上面不用再画一层积雪
 int carvedSide(float a) { return int((1.0 - a) / 0.003 + 0.02); }
 float unpackCarve(float a) { return saturate(1.0 - (1.0 - a - float(carvedSide(a)) * 0.003) / 0.0015); }
 /** 读出来。返回 false 就是乱码。 */
 bool readSurface(vec4 data, out vec3 n, out vec2 lm, out int mat, out float param) {
-    uint z = uint(data.z * 65535.0 + 0.5);
+    uint z = uint(data.z * 65535.0 + 0.5), f = uint(data.x * 65535.0 + 0.5);
     mat = int(z & 15u);
     param = float(z >> 4 & 31u) / 31.0;
     lm = unpack2(data.y);
     n = octDecode(unpack2(data.x));
-    return abs(surfaceTag(data.x, mat, param) - data.z) < 1e-5 && data.a > 0.99;
+    return z >> 9 == ((f ^ f >> 7 ^ (z & 511u) * 37u ^ 85u) & 127u) && data.a > 0.9885;                 // 和 surfaceTag 同一套算式
 }
 
 // ---------- 坐标 ----------
@@ -106,10 +116,11 @@ float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx +
 
 // ---------- 时域抗锯齿的抖动 ----------
 
-const vec2 JITTER[8] = vec2[8](vec2(0.125, -0.375), vec2(-0.125, 0.375), vec2(0.625, 0.125), vec2(-0.375, -0.625), vec2(-0.625, 0.625), vec2(-0.875, -0.125), vec2(0.375, -0.875), vec2(0.875, 0.875));
+/** 这一帧挪几分之几个像素，八帧一轮。八个位置压在两个整数里，每个占四位：写成数组的话，显卡每画一个点都要先把整个数组搬进一块很慢的内存，再从那里查。 */
+vec2 jitterStep(int frame) { int k = (frame & 7) << 2; return vec2(float(0xFB135D79u >> k & 15u), float(0xF17D39B5u >> k & 15u)) * 0.125 - 1.0; }
 vec2 jitterAt(int frame) {
 #ifdef TAA
-    return JITTER[frame & 7] / vec2(viewWidth, viewHeight);
+    return jitterStep(frame) / vec2(viewWidth, viewHeight);
 #else
     return vec2(0.0);
 #endif

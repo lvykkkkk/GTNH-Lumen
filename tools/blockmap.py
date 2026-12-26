@@ -75,7 +75,9 @@ some(10001, "BiomesOPlenty:coral1", 12, 13, 14, 15)
 put(10008, exact("minecraft:grass  BiomesOPlenty:originGrass  BiomesOPlenty:longGrass  BiomesOPlenty:newBopGrass  Natura:GrassBlock"))
 put(10032, exact("minecraft:redstone_wire"))
 put(10033, exact("minecraft:redstone_block  ExtraUtilities:color_blockRedstone  chisel:redstone_block"))
-put(10034, exact("minecraft:sand  minecraft:snow  minecraft:snow_layer  minecraft:ice  minecraft:packed_ice  BiomesOPlenty:hardSand  etfuturum:blue_ice  etfuturum:frosted_ice  GalacticraftMars:tile.denseIce  ThaumicExploration:meltyIce  witchery:snowstairs  witchery:snowslab  witchery:snowdoubleslab  witchery:perpetualice  witchery:icestairs  witchery:iceslab  witchery:icedoubleslab"))
+put(10034, exact("minecraft:sand  minecraft:snow  minecraft:ice  minecraft:packed_ice  BiomesOPlenty:hardSand  etfuturum:blue_ice  etfuturum:frosted_ice  GalacticraftMars:tile.denseIce  ThaumicExploration:meltyIce  witchery:snowstairs  witchery:snowslab  witchery:snowdoubleslab  witchery:perpetualice  witchery:icestairs  witchery:iceslab  witchery:icedoubleslab"))
+some(10036, "minecraft:snow_layer", 0)                                   # 薄薄一层，近处换成光影画的雪；叠厚了的照原样
+some(10034, "minecraft:snow_layer", *range(1, 8))
 put(10034, named(r"^chisel:(packed)?ice(_pillar|_stairs\.\d)?$"))
 
 # ---------- 灯火 ----------
@@ -96,7 +98,10 @@ put(10010, exact("minecraft:water  minecraft:flowing_water  IC2:fluidDistilledWa
 put(10011, exact("minecraft:lava  minecraft:flowing_lava  IC2:fluidPahoehoeLava"))
 put(10012, lambda n, r: r["材质"] == LAVA)                                # 熔融金属：发自己颜色的光
 FLUID = re.compile(r"fluid|liquid|molten|oil$|fuel|blood$|honey$|poison$|life|brew|sludge|distillation|hootch|sunshine|seed|vapor|spiritflowing|hollowtears|methane|cracked|tar$|promotor|steam|plasma|mutagen", re.I)
-put(10013, lambda n, r: r["材质"] == WATER and FLUID.search(n))            # 其他液体
+FLOWS = lambda r: r["材质"] == WATER or r["渲染类型"] == "42"                 # 42 是 Forge 画液体的方式，有的模组材质不是水
+THICK = re.compile(r"blockOil$|tar$|asphalt|creosote|sludge|honey$|blood$|lifeEssence|blockFluid(Milk|Mushroom|Vishroom|Death)|liquid\.(glue|slime)$|biomass|constructionfoam|uumatter|redplasma|pigiron|fluid\.ender$|FluidEnder$|goo$|concrete$|coloredFluidBlock|juice", re.I)
+put(10014, lambda n, r: FLOWS(r) and THICK.search(n))                      # 浓稠的：石油、焦油、血、蜂蜜、混凝土……看不穿
+put(10013, lambda n, r: FLOWS(r) and (FLUID.search(n) or r["渲染类型"] == "42"))            # 其他液体
 
 # ---------- 花草树叶 ----------
 NOT_PLANT = r"web$|manapod|chandelier|stoneformations|witchsladder|crittersnare|glowglobe|daylightcollector|plantmine|trollvidr|unripetrollber|tile\.trollber|dreamcatcher|spike$|ectoplasm|circle"
@@ -140,9 +145,9 @@ for name, which in (x.split("\t") for x in (HERE / "nospawn.tsv").read_text("utf
         else: some(10035, name, *which.split(","))
 
 TITLES = {10001: "花草、庄稼：随风摆，透光", 10002: "两格高的植物，下半截", 10003: "两格高的植物，上半截", 10004: "树叶（带 minecraft:leaves 的这一行，Angelica 会自动把所有模组的树叶也加进来）", 10005: "藤蔓、挂在树上的果子", 10006: "贴地、贴水、贴墙的植物：不摆",
-          10007: "一节一节往上叠的植物：整根一起摆", 10008: "草方块：跟着季节变颜色", 10010: "水", 10011: "岩浆", 10012: "熔融金属：发自己颜色的光", 10013: "其他液体",
+          10007: "一节一节往上叠的植物：整根一起摆", 10008: "草方块：跟着季节变颜色", 10010: "水", 10011: "岩浆", 10012: "熔融金属：发自己颜色的光", 10013: "其他液体", 10014: "浓稠的液体：石油、焦油、血、蜂蜜、混凝土……看不穿",
           10021: "火把、蜡烛、灯笼", 10022: "火、炉子、南瓜灯", 10023: "红石火把、中继器", 10024: "灵魂火", 10025: "传送门",
-          10030: "矿石", 10031: "矿石，石头和矿点分两层画的：只有矿点发光", 10032: "红石线", 10033: "红石块", 10034: "雪、冰、沙子：太阳照着会闪", 10035: "怪物不会刷在上面的", 10040: "金属块：亮面", 10041: "机器外壳：微微有光泽",
+          10030: "矿石", 10031: "矿石，石头和矿点分两层画的：只有矿点发光", 10032: "红石线", 10033: "红石块", 10034: "雪、冰、沙子：太阳照着会闪", 10035: "怪物不会刷在上面的", 10036: "地上薄薄一层雪：压到贴地，边上往外漫开", 10040: "金属块：亮面", 10041: "机器外壳：微微有光泽",
           10050: "末地门", 10051: "星空创造仪", 10052: "末影箱：里面是星空", 10060: "染色玻璃"}
 
 

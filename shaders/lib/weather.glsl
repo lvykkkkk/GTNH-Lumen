@@ -2,6 +2,7 @@
 // 配套模组再补上光影自己看不到的：周围每一处下的是雨还是雪，还有单机时快要下雨了。没装它就只按脚下这一格来
 #ifndef WEATHER_READY
 #define WEATHER_READY
+#include "/lib/toplight.glsl"
 uniform float thunderStrength, rain_gather, rain_size, rain_storm, rain_after, rain_wet, rain_white, rain_snow, rain_dry;
 uniform sampler2D weather_map;          // 配套模组给的。64×64 格，一格管地上 4×4，红是下雨，绿是下雪，蓝是玻璃屋顶有多高（没有就是 0）；最底下多出来的一行放别的数
 /** 第 n 段时间的第 k 个随机数，0 到 1。用整数算，各家显卡结果才一样。 */
@@ -51,21 +52,45 @@ float underRain() {
 #endif
 }
 
-/** 这个地方下的是雨（x）还是雪（y），0 到 1。place 是以人为原点的位置。 */
-/** 晴天也要用的“积不积得住雪”。模组只在下雨前后和冬天画那张图；图是空的，就按脚下这一处的算。falls 是 fallsAt 查到的。 */
-float holdsSnow(vec2 falls) { return helped() && texelFetch(weather_map, ivec2(1, 64), 0).b > 0.0 ? min(falls.x + falls.y, 1.0) : 1.0 - rain_dry; }
-vec2 fallsAt(vec3 place) {
-    if (!helped()) return vec2((1.0 - rain_snow) * (1.0 - rain_dry), rain_snow);
+/** 镜头在模组那张图上的什么位置（xy，一格管 4×4，绕着用），z 是 0 没装模组、1 装了、2 这会儿图上有东西。整个画面都一样，一个点查好几次的程序在顶点里算好传进来。 */
+vec3 mapFrom() {
+    if (!helped()) return vec3(0.0);
     // 光影拿到的坐标在很远的地方会整块挪开，挪的都是 16 的倍数，和模组报的真坐标一比就知道挪了多少
-    vec2 told = floor(texelFetch(weather_map, ivec2(1, 64), 0).rg * 255.0 + 0.5), moved = floor((told - mod(floor(cameraPosition.xz), 256.0)) / 16.0 + 0.5) * 16.0;
-    vec2 p = (place.xz + cameraPosition.xz + moved) / 4.0 - 0.5, f = fract(p);
+    vec3 told = floor(texelFetch(weather_map, ivec2(1, 64), 0).rgb * 255.0 + 0.5);
+    vec2 moved = floor((told.xy - mod(floor(cameraPosition.xz), 256.0)) / 16.0 + 0.5) * 16.0;
+    return vec3(mod(cameraPosition.xz + moved, 256.0) / 4.0 - 0.5, told.z > 0.0 ? 2.0 : 1.0);
+}
+#ifdef MAP_GIVEN
+flat in vec3 mapHere;
+#define MAP_FROM mapHere
+#else
+#define MAP_FROM mapFrom()
+#endif
+/** 晴天也要用的“积不积得住雪”。模组只在下雨前后和冬天画那张图；图是空的，就按脚下这一处的算。falls 是 fallsAt 查到的。 */
+float holdsSnow(vec2 falls) { return MAP_FROM.z > 1.5 ? min(falls.x + falls.y, 1.0) : 1.0 - rain_dry; }
+/** 空旷的地方雪积了多少，0 到 1。falls 是 fallsAt 查到的，winter 是冬天那层薄雪有多白：树冠的侧面没有，沙漠、玻璃屋顶下面也没有。 */
+float fallen(vec2 falls, float winter) { return max(rain_white * falls.y * SNOW_COVER, winter * holdsSnow(falls)); }
+/** 这里的雪积了多少，0 到 1。 */
+float whiteAt(vec2 falls, vec2 lm, float winter) { return fallen(falls, winter) * keeps(lm); }
+/** 这个地方下的是雨（x）还是雪（y），0 到 1。place 是以人为原点的位置。 */
+vec2 fallsAt(vec3 place) {
+    vec3 from = MAP_FROM;
+    if (from.z < 0.5) return vec2((1.0 - rain_snow) * (1.0 - rain_dry), rain_snow);
+    vec2 p = place.xz / 4.0 + from.xy, f = fract(p);
     ivec2 c = ivec2(floor(p));
     f = f * f * (3.0 - 2.0 * f);
-    vec3 a = texelFetch(weather_map, c & 63, 0).rgb, b = texelFetch(weather_map, (c + ivec2(1, 0)) & 63, 0).rgb, d = texelFetch(weather_map, (c + ivec2(0, 1)) & 63, 0).rgb, e = texelFetch(weather_map, (c + ivec2(1, 1)) & 63, 0).rgb;
-    vec4 roof = step(vec4(place.y + cameraPosition.y + 1.5), vec4(a.b, b.b, d.b, e.b) * 255.0);            // 在玻璃屋顶下面：天光一样亮，可是淋不到
-    float dry = smoothstep(0.35, 0.65, mix(mix(roof.x, roof.y, f.x), mix(roof.z, roof.w, f.x), f.y));
+    // 四格一格一格地加：雨、雪，和是不是在玻璃屋顶下面（天光一样亮，可是淋不到）。一起取出来再混的话占的寄存器多一倍
+    float high = (place.y + cameraPosition.y + 1.5) / 255.0;
+    vec3 sum = vec3(0.0), a = texelFetch(weather_map, c & 63, 0).rgb;
+    sum += vec3(a.rg, step(high, a.b)) * ((1.0 - f.x) * (1.0 - f.y));
+    a = texelFetch(weather_map, (c + ivec2(1, 0)) & 63, 0).rgb;
+    sum += vec3(a.rg, step(high, a.b)) * (f.x * (1.0 - f.y));
+    a = texelFetch(weather_map, (c + ivec2(0, 1)) & 63, 0).rgb;
+    sum += vec3(a.rg, step(high, a.b)) * ((1.0 - f.x) * f.y);
+    a = texelFetch(weather_map, (c + ivec2(1, 1)) & 63, 0).rgb;
+    sum += vec3(a.rg, step(high, a.b)) * (f.x * f.y);
     float close = 1.0 - smoothstep(104.0, 124.0, max(abs(place.x), abs(place.z)));              // 图只有 256 格宽，再远就按脚下的
-    return mix(vec2((1.0 - rain_snow) * (1.0 - rain_dry), rain_snow), mix(mix(a.rg, b.rg, f.x), mix(d.rg, e.rg, f.x), f.y) * (1.0 - dry), close);
+    return mix(vec2((1.0 - rain_snow) * (1.0 - rain_dry), rain_snow), sum.xy * (1.0 - smoothstep(0.35, 0.65, sum.z)), close);
 }
 
 /** 雨雪天的天色要调亮多少倍，菜单里“雨天变暗”是 100% 时不变。地面、云、雾的亮度都从天色来，只改天色就全跟着变。早晚少调一些；夜里下雨本来就不比平时暗，不管。 */

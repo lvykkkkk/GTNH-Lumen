@@ -6,7 +6,7 @@
 
 RTX 3060 (laptop), 2560×1440, render distance 10, GTNH 2.9.3 in single player. Your frame rates will differ, but the gaps between the columns should be a useful guide.
 
-The first two sections are for version 0.3, with 0.4 and 0.5 compared at the end of the first (0.4 was never released on its own). The tables were measured at different times, so only compare numbers within one table. The others were measured with 0.2 unless they say otherwise.
+The first two sections are for version 0.3, with 0.4, 0.5 and 0.6 compared at the end of the first (0.4 was never released on its own). The tables were measured at different times, so only compare numbers within one table. The others were measured with 0.2 unless they say otherwise.
 
 ## Compared with shaders off
 
@@ -30,7 +30,7 @@ With the PBR pack installed, Extreme stays within 5% of these numbers and uses a
 | Flower field | 262 | 240 | 243 | 214 |
 | Lake | 253 | 230 | 226 | 204 |
 
-0.3 is 7 to 12% slower. That pays for the new clouds and for 3D textures that reach further. Both tables were measured before the weather system was added; with it, clear weather is about 3% slower again. While thunderstorms or lenticular clouds are in the sky, it can lose about 5% more. A laptop card that runs hot lowers its own power, and then all of these numbers drop by about 10%.
+0.3 is 7 to 12% slower. That pays for the new clouds and for parallax mapping that reaches further. Both tables were measured before the weather system was added; with it, clear weather is about 3% slower again. While thunderstorms or lenticular clouds are in the sky, it can lose about 5% more. A laptop card that runs hot lowers its own power, and then all of these numbers drop by about 10%.
 
 **0.4 compared with 0.3.** 0.4 redoes the clouds but works out the costly part one sixteenth at a time, so it is not slower. Same riverside base, Extreme with the PBR pack, measured in turn in one session:
 
@@ -52,12 +52,25 @@ With the PBR pack installed, Extreme stays within 5% of these numbers and uses a
 
 While the weather turns, about ten seconds, the moving part of the sky is worked out every frame, and 180 fps drops to between 135 and 150. It comes back right after, with no stutter in between (slowest frame 14 ms).
 
-The block clouds of the **Pixel style** cost a little more than the real ones. Seasons that follow the calendar cost a few percent (measured on the first day of spring, with thin snow on the ground):
+In 0.5 the block clouds of the **Pixel style** cost a little more than the real ones. Seasons that follow the calendar cost a few percent (measured on the first day of spring, with thin snow on the ground):
 
 | Scene | Default | Pixel style | Seasons on |
 |---|---|---|---|
 | Day | 178 | 164 | 166 |
 | Looking up at the sky | 216 | 186 | 201 |
+
+**0.6 against 0.5.** Same riverside base, Extreme with the PBR pack, both with GTNH Lumen Fix 0.6, measured alternately. The Pixel style gains the most, because its block clouds are now looked up in a table instead of being worked out again for every pixel:
+
+| Scene | 0.5 | 0.6 | 0.5, Pixel style | 0.6, Pixel style |
+|---|---|---|---|---|
+| Day | 180 | 190 | 165 | 198 |
+| Looking up at the sky | 215 | 217 | 177 | 231 |
+| Rain | 142 | 145 | not measured | not measured |
+| Night | 187 | 195 | not measured | not measured |
+
+The ten to twenty seconds in which rain clouds gather or break up cost more than in 0.5, because clouds are now drawn at full screen resolution: right after a shower at night, 150 fps became 131.
+
+In all of these tables the time of day stood still. When the sun moves, Angelica redraws the shadows of the whole terrain more than twenty times a second, in uneven bursts. GTNH Lumen Fix 0.6 evens that out to ten: in a forest, 163 fps became 169, and only half as many frames are held up by it.
 
 ## In rain and snow
 
@@ -79,7 +92,7 @@ Most of the cost is drawing the streaks and snowflakes. Without shaders, rain at
 | Flower field | 261 | 195 | 234 | 147 |
 | Lake | 249 | 174 | 224 | 114 |
 
-The two "without" columns were measured with 0.1, before 3D textures were added, so the real gap is a little larger.
+The two "without" columns were measured with 0.1, before parallax mapping was added, so the real gap is a little larger.
 
 ## A factory full of machines
 
@@ -116,11 +129,11 @@ At the lake, starting from the default settings at 242 fps:
 | Change | fps |
 |---|---|
 | Anti-aliasing off | 273 |
-| Sun and moon shadows off | 286 |
+| Real-time shadows off | 286 |
 | Both off | 335 |
 | Depth of field on | 192 |
 
-Turning off volumetric clouds, light shafts, water reflections, coloured light or caustics on their own makes no clear difference.
+Turning off volumetric clouds, volumetric light, water reflections, coloured lighting or caustics on their own makes no clear difference.
 
 ## With Distant Horizons
 
@@ -160,8 +173,9 @@ Average brightness of the lower half of the picture, out of 255, with no lamps a
 
 ## What was checked
 
-The last four were checked with 0.5; flicker, settings and weather with 0.3; the rest with the two earlier versions.
+The first was checked with 0.6, the last four with 0.5; flicker, settings and weather with 0.3; the rest with the two earlier versions.
 
+- **Changes in 0.6:** every value of all 320 settings, the four new ones included, was compiled again. Snow edges were looked at on grass, sand, steps, walls, treetops and next to torches, by day and at night, and filmed while walking. Tool tables of Tinkers' Construct, slabs, stairs and farmland were put next to torches at the edge of the snow and photographed in bursts to make sure the snow does not flicker. Billowing clouds, water, underwater, snowfall and the time after it, the End, sunset and the night sky were compared picture by picture with the version before the changes. Terrain shadows were filmed with the sun moving, the old and the new rhythm side by side. Ripples, footprints and parted plants of other players were checked with a stand-in that is moved the way the game moves players on a server, not on a real server with other people. Two other AI models reviewed the last changes, and the points that held up were fixed.
 - **Blocks:** 3,990 kinds, compared one by one with shaders on and off.
 - **Machines:** the 890 in the factory above, looked at while filled and running.
 - **Items in hand:** all 12,541 photographed and compared by a script; the 160 that differed most were then checked by eye.
@@ -183,7 +197,7 @@ The last four were checked with 0.5; flicker, settings and weather with 0.3; the
 
 - Guide lines and markers that about forty mods draw in the world. Only the GregTech wrench grid and the block outline were checked.
 - AMD and Intel graphics.
-- Playing on a server. Seasons, footprints and ripples should look the same there, since your own client works them out, but nobody has joined a server to look.
+- Servers, other than a small one on a local network, where snow, seasons and your own footprints work. The footprints and ripples of other players were checked with a stand-in for a remote player, not with two people online together.
 - Weather on a server, and rain and snow with Distant Horizons. For the delay and loudness of thunder only the calculated numbers were checked, not the sound itself.
 - Space stations and personal dimensions, and three worlds that could not be entered: the Spectre World, the Spirit World and the Outer Lands.
 - Angelica's experimental SDL_GPU backend.

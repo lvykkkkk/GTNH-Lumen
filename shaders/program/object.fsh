@@ -25,7 +25,7 @@ flat in vec3 sunDir, lightDir, lightColor, skyLight, bounce;
 flat in float outside;
 #ifdef EARLY
 /* RENDERTARGETS: 0,1,7 */
-layout(location = 2) out vec4 cover;            // 盖住了多少，后面是天空的时候要用
+layout(location = 2) out vec4 cover;            // 盖住了多少，后面是天空的时候要用。第二个数是水和粒子的记号，不能动
 #else
 /* RENDERTARGETS: 0,1 */
 #endif
@@ -46,7 +46,7 @@ void main() {
         data.xy = vec2(pack2(octEncode(face)), pack2(lm));
         data.zw = vec2(surfaceTag(data.x, M_LIT, 0.0), 1.0);
 #ifdef EARLY
-        cover = vec4(1.0);
+        cover = vec4(1.0, 0.0, 0.0, 1.0);
 #endif
         return;
     }
@@ -59,7 +59,7 @@ void main() {
     bool solid = true;
 #endif
 #ifdef EARLY
-    cover = vec4(c.a);
+    cover = vec4(c.a, 0.0, 0.0, c.a);
 #endif
 #ifndef HAND
     c.rgb = mix(c.rgb, entityColor.rgb, entityColor.a);                        // 受伤变红、苦力怕变白

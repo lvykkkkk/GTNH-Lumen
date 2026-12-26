@@ -125,19 +125,70 @@ def undersides(size=512):
     (ROOT / "tex/underside.bin.mcmeta").write_text('{"texture": {"blur": true, "clamp": false}}\n', "utf-8", newline="\n")
 
 
-def snowfield(size=512):
-    """积雪的表面，一个像素管一小格（十六分之一块），32 格一轮，四边能接上。
-    红：雪先盖哪里、后盖哪里，小的先盖；绿、蓝：雪面往东、往南斜多少，128 是平的，差 100 是走一小格低一小格；透明度：这一小格的深浅。"""
+def tidy(a, least):
+    """比 least 小格还小的尖顶都削平，削到这么大为止，别处一点不动。这样不管雪盖到多高，都不会冒出一两小格的碎点。四边是接着的。"""
+    size, flat = a.shape[0], a.ravel().tolist()
+    order, root = np.argsort(-a.ravel(), kind="stable").tolist(), [None] * a.size         # root：没轮到是 None，负数是这一块有多大，其他是跟着谁
+
+    def top(q):
+        while root[q] >= 0:
+            if root[root[q]] >= 0: root[q] = root[root[q]]
+            q = root[q]
+        return q
+
+    for p in order:
+        root[p] = -1
+        y, x = divmod(p, size)
+        for q in ((y - 1) % size * size + x, (y + 1) % size * size + x, y * size + (x - 1) % size, y * size + (x + 1) % size):
+            if root[q] is None: continue
+            r = top(q)
+            if r == p: continue
+            if flat[r] == flat[p] or -root[r] < least:
+                root[p] += root[r]
+                root[r] = p
+            else: root[p] = min(root[p], -least)
+    for p in reversed(order):
+        if root[p] >= 0: flat[p] = flat[root[p]]
+    return np.array(flat).reshape(a.shape)
+
+
+def snowcover(size=1024):
+    """积雪先盖哪里、后盖哪里，小的先盖。一个像素管一小格（十六分之一块），64 格一轮，四边能接上。
+    一大片一大片的，边上是缓缓的弯。细碎的起伏不能有，不然雪边稀碎，旁边还撒着一堆脱离出来的小块。大片的疏密也画在这张图里：另外拿一张花纹来加的话，两张花纹又会切出小碎块。"""
     rng = np.random.default_rng(300)
     f = np.fft.fftfreq(size) * size
     ease = lambda t: t * t * (3 - 2 * t)
 
     def field(lo, hi, stretch, fall):
-        """顺着风（往东，偏南二十来度）拉长的随机起伏，0 到 1。一轮里起伏 lo 到 hi 次。"""
+        """顺着风拉长的随机起伏。一轮里起伏 lo 到 hi 次，比这更细的几乎不留，弯才圆。平均是 0，起伏大小是 1。"""
         along, across = f[None] * 0.94 + f[:, None] * 0.34, f[:, None] * 0.94 - f[None] * 0.34
         k = np.hypot(along * stretch, across)
         k[0, 0] = 1
-        keep = k ** (-fall / 2) / (1 + np.exp(np.clip((lo - k) * 4 / lo, -50, 50))) / (1 + np.exp(np.clip((k - hi) * 4 / hi, -50, 50)))
+        keep = k ** (-fall / 2) / (1 + np.exp(np.clip((lo - k) * 4 / lo, -50, 50))) * np.exp(-0.7 * (k / hi) ** 2)
+        a = np.fft.ifft2(np.fft.fft2(rng.standard_normal((size, size))) * keep).real
+        return ease(np.clip((a - a.mean()) / a.std() / 4 + 0.5, 0, 1))
+
+    even = lambda a: (a - a.mean()) / a.std()
+    cover = 0.449 + 0.108 * even(field(6.0, 18.0, 1.15, 1.6) + 0.22 * field(18.0, 32.0, 1.2, 1.4)) + 0.048 * even(field(1.0, 4.0, 1.0, 1.0))
+    cover = np.fft.ifft2(np.fft.fft2(np.clip(cover, 0, 1)) * np.exp(-2 * (np.pi * 1.5 / size) ** 2 * (f[None] ** 2 + f[:, None] ** 2))).real
+    cover = -tidy(-tidy(np.round(cover * 255).astype(int), 600), 160)               # 雪地中间不留小洞：孤零零一个洞，旁边又没有灯，看着像打的补丁
+    (ROOT / "tex/snowcover.bin").write_bytes(np.clip(cover, 0, 255).astype(np.uint8).tobytes())
+    (ROOT / "tex/snowcover.bin.mcmeta").write_text('{"texture": {"blur": true, "clamp": false}}\n', "utf-8", newline="\n")
+
+
+def snowfield(size=512):
+    """积雪的表面，一个像素管一小格（十六分之一块），32 格一轮，四边能接上。
+    红：挂着的、堆着的雪一团团有多厚，小的厚；绿、蓝：雪面往东、往南斜多少，128 是平的，差 100 是走一小格低一小格；透明度：这一小格的深浅。"""
+    rng = np.random.default_rng(300)
+    f = np.fft.fftfreq(size) * size
+    ease = lambda t: t * t * (3 - 2 * t)
+
+    def field(lo, hi, stretch, fall, soft=False):
+        """顺着风（往东，偏南二十来度）拉长的随机起伏，0 到 1。一轮里起伏 lo 到 hi 次；soft 是更细的起伏几乎不留，弯才圆。"""
+        along, across = f[None] * 0.94 + f[:, None] * 0.34, f[:, None] * 0.94 - f[None] * 0.34
+        k = np.hypot(along * stretch, across)
+        k[0, 0] = 1
+        keep = k ** (-fall / 2) / (1 + np.exp(np.clip((lo - k) * 4 / lo, -50, 50))) * (np.exp(-0.7 * (k / hi) ** 2) if soft else 1 / (1 + np.exp(np.clip((k - hi) * 4 / hi, -50, 50))))
         a = np.fft.ifft2(np.fft.fft2(rng.standard_normal((size, size))) * keep).real
         return ease(np.clip((a - a.mean()) / a.std() / 4 + 0.5, 0, 1))
 
@@ -153,13 +204,10 @@ def snowfield(size=512):
         high = pick(still, y - 0.34 * 20.0 * high, x - 0.94 * 20.0 * high)
     low = 2.2 * (1 - high)                                              # 比最高处低几小格
     lean = lambda axis: np.maximum(np.roll(low, -1, axis) - low, 0) - np.maximum(np.roll(low, 1, axis) - low, 0)              # 旁边比自己低，就往那边斜
-    cover = 0.9 * field(3.0, 14.0, 1.2, 1.6) + 0.8 * field(10.0, 60.0, 1.5, 1.2) + 0.2 * high             # 大片的、小块的，高处的雪先被吹走
-    cover = np.clip((cover - cover.mean()) / cover.std() * 0.142 + 0.449, 0, 1)
-    round_ = [(a, b) for a in range(-2, 3) for b in range(-2, 3) if a * a + b * b < 6]
-    near = lambda a, f: f([np.roll(a, s, (0, 1)) for s in round_])      # 比五格小的洞和尖都抹掉，不然雪边上碎成一条条的
-    cover = near(near(near(near(cover, np.minimum.reduce), np.maximum.reduce), np.maximum.reduce), np.minimum.reduce)
+    lump = field(3.0, 9.0, 1.15, 1.6, True) + 0.22 * field(9.0, 16.0, 1.2, 1.4, True)
+    lump = np.clip((lump - lump.mean()) / lump.std() * 0.142 + 0.449, 0, 1)
     byte = lambda a: np.clip(a + 0.5, 0, 255).astype(np.uint8)
-    (ROOT / "tex/snow.bin").write_bytes(np.stack([byte(cover * 255), byte(128 + 100 * lean(1)), byte(128 + 100 * lean(0)), byte(rng.random((size, size)) * 255)], -1).tobytes())
+    (ROOT / "tex/snow.bin").write_bytes(np.stack([byte(lump * 255), byte(128 + 100 * lean(1)), byte(128 + 100 * lean(0)), byte(rng.random((size, size)) * 255)], -1).tobytes())
     (ROOT / "tex/snow.bin.mcmeta").write_text('{"texture": {"blur": true, "clamp": false}}\n', "utf-8", newline="\n")
 
 
@@ -207,9 +255,32 @@ def feathers(size=1024):
     (ROOT / "tex/feather.bin.mcmeta").write_text('{"texture": {"blur": true, "clamp": false}}\n', "utf-8", newline="\n")
 
 
+def waves():
+    """水波的坡度。画水要在三种大小的波纹上各看几处、相减，才知道水面朝哪边，一个像素十三次；这里先减好，只要两三次。
+    一张里四个数：往东、往南走 0.09 格矮多少，走 0.30 格矮多少（平缓的那份，折射用）；最细的一层只要前两个。大的一张铺 23 格，中的 9 格（转了九十度），细的 3.7 格。"""
+    h = np.asarray(Image.open(ROOT / "tex/noise.png"))[..., 2].astype(np.float64) / 255
+
+    def fall(k, axis):
+        """往前走 k 个像素矮多少。显卡在两个像素之间是直着过渡的，这里也一样。"""
+        i, f = int(k), k % 1
+        return h - (np.roll(h, -i, axis) * (1 - f) + np.roll(h, -i - 1, axis) * f)
+
+    for name, wide, turned, fine in (("wave1", 23.0, False, False), ("wave2", 9.0, True, False), ("wave3", 3.7, False, True)):
+        east, south = (0, 1) if turned else (1, 0)
+        d = np.stack([fall(step / wide * 256, a) for step in ((0.09,) if fine else (0.09, 0.30)) for a in (east, south)], -1)
+        for k in range(0, d.shape[-1], 2):                             # 前两个、后两个各自放大到用满 8 位
+            most = np.abs(d[..., k:k + 2]).max()
+            print(name, "第", k + 1, "个数起，乘回", round(float(most), 6))
+            d[..., k:k + 2] /= most
+        (ROOT / f"tex/{name}.bin").write_bytes((d * 127 + 128 + 0.5).astype(np.uint8).tobytes())
+        (ROOT / f"tex/{name}.bin.mcmeta").write_text('{"texture": {"blur": true, "clamp": false}}\n', "utf-8", newline="\n")
+
+
 if __name__ == "__main__":
     noise()
+    waves()
     puffs()
     undersides()
     snowfield()
+    snowcover()
     feathers()

@@ -149,7 +149,7 @@ final class Presets extends GuiScreen {
             error = null;
         } catch (Exception e) {
             LumenFix.LOG.warn("换预设时光影没有重新加载成功", e);
-            error = chinese ? "没换成，看日志里的 GTNH Lumen Fix" : "Failed, see GTNH Lumen Fix in the log";
+            error = chinese ? "切换失败，请查看日志中的 GTNH Lumen Fix 条目" : "Could not switch, see GTNH Lumen Fix in the log";
         }
     }
 
@@ -197,8 +197,17 @@ final class Presets extends GuiScreen {
     }
 
     private void middle(String s, int x, int w, int y, int color) {
-        s = field_146289_q.func_78269_a(s, w);
-        field_146289_q.func_78261_a(s, x + (w - field_146289_q.func_78256_a(s)) / 2, y, color);
+        final int wide = field_146289_q.func_78256_a(s);
+        if (wide <= w) {
+            field_146289_q.func_78261_a(s, x + (w - wide) / 2, y, color);
+            return;
+        }
+        final float k = Math.max(w / (float) wide, 0.6F);                       // 放不下就缩小一点，不截字
+        GL11.glPushMatrix();
+        GL11.glTranslatef(x, y + 4.0F * (1.0F - k), 0.0F);
+        GL11.glScalef(k, k, 1.0F);
+        field_146289_q.func_78261_a(field_146289_q.func_78269_a(s, (int) (w / k) + 1), 0, 0, color);
+        GL11.glPopMatrix();
     }
 
     @Override
@@ -241,9 +250,9 @@ final class Presets extends GuiScreen {
         for (Object o : field_146289_q.func_78271_c(words, wide - 12)) if (line < 2) field_146289_q.func_78261_a((String) o, 6, b - 23 + 10 * line++, error != null ? 0xFF7070 : 0xB8C0CC);
         Gui.func_73734_a(6, b, half - 2, b + 16, at == 0 ? 0xFF4A505C : 0xFF2C3038);
         Gui.func_73734_a(half + 2, b, wide - 6, b + 16, at == 1 ? 0xFF4A505C : 0xFF2C3038);
-        middle(chinese ? "这一组恢复默认" : "Reset this tab", 6, half - 8, b + 4, 0xFFFFFF);
+        middle(chinese ? "恢复本页默认值" : "Reset this tab", 6, half - 8, b + 4, 0xFFFFFF);
         middle(chinese ? "完成" : "Done", half + 2, half - 8, b + 4, 0xFFFFFF);
-        if (field_146297_k.field_71441_e != null) middle(chinese ? "拖动这边可以转头看" : "Drag here to look around", wide + 8, field_146294_l - wide - 16, 8, 0xFFFFFF);
+        if (field_146297_k.field_71441_e != null) middle(chinese ? "拖动此区域可调整视角" : "Drag here to look around", wide + 8, field_146294_l - wide - 16, 8, 0xFFFFFF);
         super.func_73863_a(mx, my, part);
     }
 

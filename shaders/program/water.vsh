@@ -31,7 +31,7 @@ void main() {
     tint = gl_Color;
     normal = normalize(mat3(gbufferModelViewInverse) * (gl_NormalMatrix * gl_Normal));
     mat = int(mc_Entity.x + 0.5) == 10010 ? M_WATER : max(at_midBlock.w, 0.0) > 0.5 || lm.x > 0.985 ? M_GLOW : M_BLOCK;
-    stained = int(mc_Entity.x + 0.5) == 10060 ? 1.0 : int(mc_Entity.x + 0.5) == 10034 ? 0.25 : 0.0;               // 0.25 是冰
+    stained = int(mc_Entity.x + 0.5) == 10060 ? 1.0 : int(mc_Entity.x + 0.5) == 10034 ? 0.25 : int(mc_Entity.x + 0.5) == 10014 ? -1.0 : 0.0;               // 0.25 是冰，-1 是石油这类浓稠的液体
     power = int(mc_Entity.x + 0.5) == 10025 ? 0.6 * PORTAL_GLOW : 0.6;
 #if defined GLOWING_ORES || MODE == 1
     if (int(mc_Entity.x + 0.5) == 10031) { mat = M_GLOW; power = oreGlow(lm, (gbufferModelViewInverse * (gl_ModelViewMatrix * gl_Vertex)).xyz + cameraPosition + at_midBlock.xyz / 64.0); }                    // 石头和矿点分两层画的矿石，只有矿点发光
@@ -46,13 +46,16 @@ void main() {
     }
 #ifdef COLORED_LIGHT
     int id = int(mc_Entity.x + 0.5), level = int(at_midBlock.w + 0.5);
-    if ((gl_VertexID & 3) == 0 && id != 10010 && (level > 0 || id == 10060)) {
+    if ((gl_VertexID & 3) == 0 && id != 10010 && id != 10014 && (level > 0 || id == 10060)) {
         vec3 p = world + at_midBlock.xyz / 64.0;
         if (nearEnough(p)) {
             vec3 c = toLinear(textureLod(gtexture, mc_midTexCoord, 3.0).rgb * gl_Color.rgb);
             imageStore(voxel_img, voxelCell(p), uvec4(level > 0 ? packVoxel(false, level, lampColor(id, c)) : packGlass(glassColor(c))));
         }
     }
+#endif
+#ifdef COLORED_LIGHT
+    if ((gl_VertexID & 3) == 0 && id == 10014 && nearEnough(world + at_midBlock.xyz / 64.0)) imageStore(voxel_img, voxelCell(world + at_midBlock.xyz / 64.0), uvec4(packThick(textureLod(gtexture, mc_midTexCoord, 3.0).rgb * gl_Color.rgb)));               // 人泡在里面时用（water2.vsh）
 #endif
 #if SPAWN_MARKS > 0 && defined COLORED_LIGHT
     if ((gl_VertexID & 3) == 0 && id == 10010 && nearEnough(world + at_midBlock.xyz / 64.0)) imageStore(voxel_img, voxelCell(world + at_midBlock.xyz / 64.0), uvec4(packWater()));               // 水底不刷怪，marks.glsl 要知道哪里有水

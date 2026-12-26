@@ -6,12 +6,12 @@ const vec2 SKY_SIZE = vec2(96.0, 64.0);
 /** 查找表的坐标：横向是和太阳的水平夹角，纵向是仰角，地平线附近分得细一些。 */
 vec2 skyUv(vec3 dir, vec3 sunDir) {
     vec2 a = dir.xz, b = sunDir.xz;
-    float c = dot(a, b) / max(sqrt(dot(a, a) * dot(b, b)), 1e-4);
-    vec2 uv = vec2(sqrt(saturate(0.5 - 0.5 * c)), sqrt(saturate(dir.y)));
+    float c = dot(a, b) * inversesqrt(max(dot(a, a) * dot(b, b), 1e-8));
+    vec2 uv = sqrt(saturate(vec2(0.5 - 0.5 * c, dir.y)));
 #ifdef OTHER
     uv.x = 0.5;                         // 四面一样，最右边一列另有用处
 #endif
-    return (uv * (SKY_SIZE - 1.0) + 0.5) / SKY_SIZE;
+    return uv * ((SKY_SIZE - 1.0) / SKY_SIZE) + 0.5 / SKY_SIZE;
 }
 
 vec3 skyColorAt(sampler2D lut, vec3 dir, vec3 sunDir) {

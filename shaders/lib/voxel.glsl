@@ -12,7 +12,7 @@ bool nearEnough(vec3 p) { return all(lessThan(abs(p), vec3(VOX) * 0.5 - 1.5)); }
 ivec3 voxelCell(vec3 p) { return ivec3(floor(p + cameraPosition)) & (VOX - 1); }
 uint voxelStamp() { return uint(frameCounter) & 255u; }
 
-// 每格 32 位：0-1 有没有实心方块、是不是灯；2-5 多亮（不是灯却写着 1 的是染色玻璃，写着 2 的是甘蔗、竹子，写着 3 的是水）；6-23 颜色；24-31 什么时候记的
+// 每格 32 位：0-1 有没有实心方块、是不是灯；2-5 多亮（不是灯却写着 1 的是染色玻璃，写着 2 的是甘蔗、竹子，写着 3 的是水，写着 4 的是地上薄薄一层雪，写着 5 的是树叶，写着 6 的是石油这类浓稠的液体）；6-23 颜色；24-31 什么时候记的
 uint packVoxel(bool solid, int level, vec3 c) {
     uint v = (solid ? 1u : 0u) | voxelStamp() << 24;
     if (level > 0) {
@@ -27,6 +27,12 @@ uint packStalk() { return 8u | voxelStamp() << 24; }                    // 一�
 bool isStalk(uint v) { return (v & 63u) == 8u; }
 uint packWater() { return 12u | voxelStamp() << 24; }                   // 水面，标刷怪的地方时要知道哪里在水底
 bool isWater(uint v) { return (v & 63u) == 12u; }
+uint packSnow() { return 16u | voxelStamp() << 24; }                    // 原版那层薄雪
+bool isSnow(uint v) { return (v & 63u) == 16u; }
+uint packLeaf() { return 20u | voxelStamp() << 24; }                    // 树叶：上面的薄雪要留着厚度
+bool isLeaf(uint v) { return (v & 63u) == 20u; }
+uint packThick(vec3 c) { uvec3 q = uvec3(saturate(c) * 63.0 + 0.5); return 24u | q.r << 6 | q.g << 12 | q.b << 18 | voxelStamp() << 24; }              // 浓稠的液体：人泡在里面时，要知道是什么颜色
+bool isThick(uint v) { return (v & 63u) == 24u; }
 const float NO_GLASS = -9999.0;
 /** 附近最高的一块染色玻璃在多高，没有就是 NO_GLASS。每帧只查一半的格子，所以两帧合起来看。 */
 float highestGlass(usampler2D at, vec3 lightColor) {

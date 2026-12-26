@@ -14,15 +14,45 @@ layout(rgba16f) writeonly uniform image3D cloud_img;
 layout(r32ui) uniform uimage2D cloud_mark;                 // 每根柱子里现在装的是哪一格
 
 uniform vec3 shadowLightPosition;
+#ifdef BLOCK_CLOUDS
+const bool BILLOWS = CLOUD_BILLOW > 0.0;                                 // 方块云在翻涌，柱子更新得勤一倍，动起来才顺
+#else
+const bool BILLOWS = false;
+#endif
 void column(ivec2 i, ivec2 cell, Weather w) {
     vec2 q = (vec2(cell) + 0.5) * CELL, xz = q - carried(), map = cloudMap(xz), rule = cloudRule(xz, map, w), low = blownFar(q, 0.0), high = blownFar(q, 1.0);
     float over = w.front > 0.0 ? frontAt(xz, w, map.g) : 0.0;
     if (w.front > 0.0) { vec2 flow = flowAt(xz, w, over); low += flow; high += flow; }
     float life = cloudLife(q - low) * (1.0 - smoothstep(0.25, 0.65, cloudCover(w)));                         // 满天厚云里没有“一朵”，不然会漏出亮洞
+    float top = cloudTop(rule.y), much = CLOUD_BILLOW * (1.0 - 0.5 * smoothstep(0.35, 0.75, cloudCover(w))) * (1.0 - w.calm), raise = 0.0, clock = 0.0, core = 0.0;            // raise 是翻涌把方块云的底抬高了几层，core 是这里的云有多厚实，attached 是这里或者旁边一格有没有云
+    float attached = 0.0;
+    vec2 way = vec2(0.0);
+    if (CLOUD_BILLOW > 0.0) {
+        vec2 from = q - mix(low, high, 0.2), e = vec2(CELL, 0.0);
+#ifdef BLOCK_CLOUDS
+        rule.x += 0.004 * much;
+#else
+        rule.x += 0.018 * much;                                                    // 鼓包是往外加的，云本身收一点，云量才不变
+#endif
+        float firm = cloudBody(from, 0.2, rule, life);
+        core = smoothstep(0.02, 0.12, firm);
+        vec4 round_ = vec4(cloudBody(from + e, 0.2, rule, life), cloudBody(from - e, 0.2, rule, life), cloudBody(from + e.yx, 0.2, rule, life), cloudBody(from - e.yx, 0.2, rule, life));          // 前后左右四格
+        attached = smoothstep(-0.03, 0.02, max(firm, max(max(round_.x, round_.y), max(round_.z, round_.w))));
+        way = churnWay((round_.xz - round_.yw) / (2.0 * CELL));
+        clock = churnClock(q);
+#ifdef BLOCK_CLOUDS
+        raise = TIERS / 24.0 * 2.5 * much * smoothstep(0.34, 0.70, churn(q, 0.05, way, 0.0, clock)) * smoothstep(0.07, 0.20, firm);              // 薄的地方不抬，抬穿了就是一个洞
+#endif
+    }
     for (int y = 0; y < FIELD.y; y++) {
         float h = (float(y) + 0.5) / float(FIELD.y) * TALL;
         vec2 moved = mix(low, high, min(h, 1.0));
         vec4 v = vec4(cloudBody(q - moved, h, w.front > 0.0 ? rule + vec2(taper(w, over, h), 0.0) : rule, life), rule.y, moved);
+        float x = h / top, deep = v.x - x * x * 0.34;                              // 离云的表面多深，外面是负的
+        if (CLOUD_BILLOW > 0.0 && deep > -0.09) v.x += SWELL * much * attached * (smoothstep(0.30, 0.74, churn(q, h, way, RISE, clock)) - DENT * core) * smoothstep(-0.09, -0.01, deep);          // 只长在云身上，不会凭空冒出小碎云；薄的地方只往外鼓、不往里凹，不然会破洞
+#ifdef BLOCK_CLOUDS
+        v.zw = vec2(raise, 0.0);
+#endif
         // 图是首尾相接的，边上多抄一圈，查图时接缝处才连得上
         bvec2 first = equal(i, ivec2(0)), last = equal(i, FIELD.xz - 1);
         ivec2 far_ = ivec2(first.x ? FIELD.x + 1 : last.x ? 0 : -1, first.y ? FIELD.z + 1 : last.y ? 0 : -1);
@@ -37,7 +67,7 @@ void main() {
     Weather w = weatherNow();
     turnSpot = spotOf(normalize(mat3(gbufferModelViewInverse) * shadowLightPosition));
     ivec2 mid = ivec2(floor((cameraPosition.xz + carried()) / CELL)), corner = ivec2(gl_GlobalInvocationID.xy) * 4;
-    int turn = frameCounter * 7 & 15, share = turning(w) > 0.0 ? 3 : 15;                      // 打散了轮，相邻的柱子不会一起更新。变天的那十来秒更新得勤一些，不然云会一格一格地跳
+    int turn = frameCounter * 7 & 15, share = turning(w) > 0.0 ? 3 : BILLOWS ? 7 : 15;                      // 打散了轮，相邻的柱子不会一起更新。变天的那十来秒更新得勤一些，不然云会一格一格地跳
     for (int k = 0; k < 16; k++) {
         ivec2 i = corner + ivec2(k & 3, k >> 2), cell = mid + ((i - mid + 128) & 255) - 128;
         uint mark = uint(cell.x & 4095) | uint(cell.y & 4095) << 12 | 0x5A000000u;

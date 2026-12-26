@@ -22,20 +22,41 @@ float airy = 1.0;                       // 有没有空气，真空里不起雾
 float covered = 0.0;                    // 头顶被雨云盖住了多少，画之前填好
 
 const bool FOG_TIMED = DAWN_FOG != 1.0 || NOON_FOG != 1.0 || DUSK_FOG != 1.0 || NIGHT_FOG != 1.0;
-/** 空气有多浑浊，0 到 1。outside 是人在不在室外（天光 0 到 1），open 是被看的地方露不露天，wet 是雨雪有多密（rainHaze）。 */
-float airFog(float dist, float worldY, float outside, float open, float wet) {
-#ifdef NETHER
-    return 1.0 - exp(-dist * 0.0085 * NETHER_FOG - pow4(dist / SIGHT) * 3.0 * min(NETHER_FOG * 2.0, 1.0));
-#endif
-    float thick = 0.00050 * FOG_AMOUNT * ART_HAZE * MODE_HAZE * LOOK_FOG * WORLD_HAZE * airy;
+/** 这会儿空气本身有多浑。整个画面都一样。 */
+float airThick() {
+    float thick = 0.00050 * FOG_AMOUNT * ART_HAZE * MODE_HAZE * LOOK_FOG * WORLD_HAZE;
 #if !defined NETHER && !defined END && !defined OTHER
     if (FOG_TIMED) thick *= byTime(DAWN_FOG, NOON_FOG, DUSK_FOG, NIGHT_FOG);
     if (TERMED) thick *= max(1.0 + byTerm(0.25, -0.30, -0.35, 0.30), 0.2);                    // 夏天、秋天通透，冬天和早春朦胧一点
     if (BIOME_FOG > 0.0) thick += dot(vec3(biome_swamp, biome_jungle, biome_desert), vec3(0.0060, 0.0030, 0.0018)) * BIOME_FOG * MODE_HAZE;
 #endif
-    float air = 1.0 - exp(-dist * (thick + wet * 0.0024 * RAIN_FOG * MODE_RAIN) * mix(1.0, exp(-max(worldY - 70.0, 0.0) * 0.02), 0.6));
+    return thick;
+}
+/** 这会儿该有多浓的薄雾，0 是没有。整个画面都一样。 */
+float mistNow() {
+    float s = sunAngle, dawn = s < 0.5 ? 1.0 - smoothstep(0.030, 0.110, s) : smoothstep(0.88, 0.97, s), dusk = smoothstep(0.42, 0.49, s) * (1.0 - smoothstep(0.52, 0.60, s)), night = smoothstep(0.50, 0.58, s);
+    float now = MIST * (GROUND_FOG_WHEN == 0 ? dawn : GROUND_FOG_WHEN == 1 ? max(dawn, dusk) : GROUND_FOG_WHEN == 2 ? 1.0 : max(dawn, night));
+    if (TERMED) now = now * max(1.0 + byTerm(0.0, -0.5, 0.0, 0.0), 0.0) + dawn * byTerm(0.34, 0.0, 0.42, 0.0);          // 立春到清明的晨雾，白露到霜降的露雾；夏天早晚雾少
+    return now;
+}
+#ifdef FOG_GIVEN                        // 上面两样在顶点里算好，传进来
+flat in vec2 foggy;
+#define THICK_NOW foggy.x
+#define MIST_NOW foggy.y
+#else
+#define THICK_NOW airThick()
+#define MIST_NOW mistNow()
+#endif
+
+/** 空气有多浑浊，0 到 1。outside 是人在不在室外（天光 0 到 1），open 是被看的地方露不露天，wet 是雨雪有多密（rainHaze）。 */
+float airFog(float dist, float worldY, float outside, float open, float wet) {
+#ifdef NETHER
+    return 1.0 - exp(-dist * 0.0085 * NETHER_FOG - pow4(dist / SIGHT) * 3.0 * min(NETHER_FOG * 2.0, 1.0));
+#endif
+    float air = 1.0 - exp(-dist * (THICK_NOW * airy + wet * 0.0024 * RAIN_FOG * MODE_RAIN) * (0.4 + 0.6 * exp(-max(worldY - 70.0, 0.0) * 0.02)));
     if (INDOOR_HAZE < 1.0) air *= mix(INDOOR_HAZE, 1.0, smoothstep(0.55, 0.95, max(outside, open)));               // 人和被看的地方都在屋里才算，窗外的雾照旧
-    float edge = FOG_EDGE < 1.0 ? pow(smoothstep(SIGHT * FOG_EDGE, SIGHT, dist), 1.7) : 0.0;                    // 到最后一小段才很快变淡，半透明的树影少一些
+    float edge = 0.0;
+    if (FOG_EDGE < 1.0 && dist > SIGHT * FOG_EDGE) edge = pow(smoothstep(SIGHT * FOG_EDGE, SIGHT, dist), 1.7);                    // 到最后一小段才很快变淡，半透明的树影少一些
     float all = max(air * (0.35 + 0.65 * outside), edge);
 #ifdef OTHER
     all = max(all, thickFog(dist));
@@ -46,9 +67,7 @@ float airFog(float dist, float worldY, float outside, float open, float wet) {
 const bool MISTY = MIST > 0.0 || TERMED;                 // 会不会有薄雾：菜单里打开的，或者春天、秋天的清晨自己来的
 /** 贴着地面、水面的薄雾：沿 dir 看出去 dist 格，一路上穿过多少，0 到 1。 */
 float mist(float dist, vec3 dir) {
-    float s = sunAngle, dawn = s < 0.5 ? 1.0 - smoothstep(0.030, 0.110, s) : smoothstep(0.88, 0.97, s), dusk = smoothstep(0.42, 0.49, s) * (1.0 - smoothstep(0.52, 0.60, s)), night = smoothstep(0.50, 0.58, s);
-    float now = MIST * (GROUND_FOG_WHEN == 0 ? dawn : GROUND_FOG_WHEN == 1 ? max(dawn, dusk) : GROUND_FOG_WHEN == 2 ? 1.0 : max(dawn, night));
-    if (TERMED) now = now * max(1.0 + byTerm(0.0, -0.5, 0.0, 0.0), 0.0) + dawn * byTerm(0.34, 0.0, 0.42, 0.0);          // 立春到清明的晨雾，白露到霜降的露雾；夏天早晚雾少
+    float now = MIST_NOW;
     if (now <= 0.0) return 0.0;
     // 雾顶以下一样浓，往上越来越淡。沿着视线把浓度加起来有现成的公式
     const float H = 4.0;
@@ -122,6 +141,6 @@ vec3 veil(vec3 c, vec4 fog) {
 #else
     const vec3 BLUER = vec3(0.92, 1.0, 1.10);                   // 没有远景时，雾多半是用来遮视距边缘的，太蓝会像一圈青色的影子
 #endif
-    return mix(c, fog.rgb, 1.0 - pow(vec3(1.0 - fog.a), mix(BLUER, vec3(1.0), covered)));
+    return mix(fog.rgb, c, exp2(log2(max(1.0 - fog.a, 1e-6)) * mix(BLUER, vec3(1.0), covered)));
 #endif
 }

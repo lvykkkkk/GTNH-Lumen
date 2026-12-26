@@ -7,6 +7,8 @@ out vec2 lm;
 flat out vec2 surface;
 flat out float seeThrough;
 flat out int kind;
+flat out float firm;                // 是不是云杉这样一年到头都绿的树
+#include "/lib/season.glsl"
 void main() {
     vec4 view = gl_ModelViewMatrix * gl_Vertex;
     place = (gbufferModelViewInverse * view).xyz;
@@ -16,10 +18,11 @@ void main() {
     int mat = M_BLOCK;
     float param = 0.0;
     kind = dhMaterialId;
+    firm = 0.0;
 #ifdef WATER
     if (kind == DH_BLOCK_WATER) mat = M_WATER;
 #else
-    if (kind == DH_BLOCK_LEAVES) mat = M_LEAF;
+    if (kind == DH_BLOCK_LEAVES) { mat = M_LEAF; firm = evergreen(gl_Color.rgb); }
     else if (kind == DH_BLOCK_LAVA) mat = M_LAVA;
     else if (kind == DH_BLOCK_ILLUMINATED) { mat = M_GLOW; param = 0.8; }
 #endif

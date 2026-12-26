@@ -18,7 +18,7 @@ import org.apache.logging.log4j.Logger;
  * 另外给 GTNH-Lumen 省时间（Fast、Calm、Thrift、Order），再补几处小毛病（Quirks、Steady），给它的预设做一页带图的界面（Presets），
  * 告诉它周围哪里下雨、哪里下雪、什么时候要下，雨声雷声也跟着变（Weather）；让太阳、雨雪和日历跟着二十四节气走（Season、Sun、Terms）。
  */
-@Mod(modid = "gtnhlumenfix", name = "GTNH Lumen Fix", version = "0.5", acceptableRemoteVersions = "*", dependencies = "after:angelica")
+@Mod(modid = "gtnhlumenfix", name = "GTNH Lumen Fix", version = "0.6", acceptableRemoteVersions = "*", dependencies = "after:angelica")
 public final class LumenFix {
     static final Logger LOG = LogManager.getLogger("GTNH Lumen Fix");
 

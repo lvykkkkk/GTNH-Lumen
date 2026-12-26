@@ -82,10 +82,10 @@ struct Weather {
     float scud;             // 云底挂着的碎云有多少
     float murk;             // 雨雪里看不远，远处的云多早融进天边
 };
-/** 随机配一种天：低处的云、卷云、鱼鳞云、薄云各抽各的，再偶尔来一种少见的。 */
+/** 随机配一种天：低处的云、卷云、鱼鳞云、薄云各抽各的，再偶尔来一种少见的。高处的云不能老有，鱼鳞云十来次才碰上一回，天才干净。 */
 Weather wildSky(int n) {
     float low = chance(n, 1), c = chance(n, 2), odd = chance(n, 6);
-    Weather w = Weather(mix(-0.11, 0.045, chance(n, 7)), low < 0.32 ? mix(0.20, 0.38, c) : low < 0.72 ? mix(0.42, 0.62, c) : mix(0.75, 1.0, c), max(chance(n, 3) - 0.74, 0.0) * 2.4, max(chance(n, 4) - 0.64, 0.0) * 2.8, max(chance(n, 5) - 0.80, 0.0) * 5.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    Weather w = Weather(mix(-0.11, 0.045, chance(n, 7)), low < 0.32 ? mix(0.20, 0.38, c) : low < 0.72 ? mix(0.42, 0.62, c) : mix(0.75, 1.0, c), max(chance(n, 3) - 0.80, 0.0) * 3.1, chance(n, 4) < 0.91 ? 0.0 : mix(0.40, 0.75, chance(n, 14)), max(chance(n, 5) - 0.80, 0.0) * 5.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
     if (low < 0.10) { w.cover = 0.25; w.kind = 0.05; }                                            // 一大片碎云
     if (odd < 0.06) {                                                                              // 铺满天的鼓包云、波浪云不自己来：看着不像真的。想看的在预设里选
         w.storm = 1.0; w.cover = -0.05; w.kind = 0.55; }
@@ -141,7 +141,14 @@ Weather rainSky(Rain r) {
     w = blend(w, Weather(1.30, 0.20, 0.0, 0.0, 0.0, 0.0, 0.0, 0.16, 0.0, mix(-1.10, -0.60, r.size), 14.0, 0.84, 0.0, 0.0, 0.0, 1.0), r.snow);
     return blend(w, Weather(0.70, 0.30, 0.3, 0.0, 0.4, 0.0, 0.0, 0.10, 0.0, -0.40, -8.0, 0.2, 0.0, 0.0, 0.0, 0.30), r.dry);
 }
-Weather weatherNow() {
+#ifdef WEATHER_HERE                                       // 计算着色器没有顶点帮忙先算好：每个线程开头调一次 weatherNew 存着，后面都用存着的
+Weather keptWeather;
+Weather weatherNow() { return keptWeather; }
+#define TODAY weatherNew
+#else
+#define TODAY weatherNow
+#endif
+Weather TODAY() {
     Weather w = fairSky();
     Rain r = rainNow();
     if (max(r.gather, mod(r.front, 2.0)) <= 0.002) return w;
@@ -268,8 +275,49 @@ uniform sampler3D cloud_at;
 vec4 cloudFar(vec2 xz, float h, Weather w) {
     vec2 map = cloudMap(xz), rule = cloudRule(xz, map, w), moved = vec2(0.0);
     if (w.front > 0.0) { float over = frontAt(xz, w, map.g); moved = flowAt(xz, w, over); rule.x += taper(w, over, h); }
+#ifdef BLOCK_CLOUDS
+    moved = vec2(0.0);                                   // 方块云不雕花，后两个数改放翻涌时云底抬高了几层，远处没有
+#endif
     return vec4(cloudBody(xz + carried() - moved, h, rule, 0.0), rule.y, moved);
 }
+#ifdef FIELD_MAKER
+// 云的翻涌：一个个鼓包从云里冒出来，顺着流动的方向往前推，推到头化掉，换下一批；云底的高低也跟着一起走。中间始终是实的，不会撕出洞来。
+// 花纹顺着流动挪一段，挪到头换一层新的，两层轮着淡入淡出，所以能一直往一个方向流。都在云场里算好，画的时候不多查一次
+#ifdef BLOCK_CLOUDS
+const float CHURN = 100.0 * floor(6.4 * CLOUD_CHANGE + 0.5), SWELL = 0.190, DENT = 0.0;                   // 一小时换几层花纹，取 100 的倍数，每小时归零的那一下才接得上；鼓多高；凹多深。方块云不往里凹，不然云身上会破洞
+#else
+const float CHURN = 100.0 * floor(3.9 * CLOUD_CHANGE + 0.5), SWELL = 0.135, DENT = 0.36;
+#endif
+const float TRAVEL = 64.0 * PUFF;                                                                          // 一层花纹挪多远
+const float RISE = BILLOW_WAY == 0 ? 0.24 : BILLOW_WAY == 1 ? 0.30 : BILLOW_WAY == 2 ? -0.30 : 0.0;       // 往外翻的时候，云顶上的鼓包同时往上拱
+/** 这里往哪边流。slope 是往哪边走云越来越厚、有多陡；云的正中间没有方向，慢慢过渡，花纹就从那里化开。 */
+vec2 churnWay(vec2 slope) {
+    vec2 out_ = -slope / (length(slope) + 1.2 / SPAN);
+#if BILLOW_WAY == 1
+    return out_;
+#elif BILLOW_WAY == 2
+    return -out_;
+#elif BILLOW_WAY == 3
+    return DOWNWIND;
+#elif BILLOW_WAY == 4
+    return -DOWNWIND;
+#else
+    return out_ * 0.80 + DOWNWIND * 0.45;
+#endif
+}
+/** 走到第几层了，小数是这一层挪了多少。各处错开一点，不然满天的云一起一伏像在喘气。 */
+float churnClock(vec2 q) { return frameTimeCounter * (CHURN / 3600.0) + 2.0 * textureLod(cloud_noise, vec3(q.x / (2.0 * SPAN), 0.61, q.y / (2.0 * SPAN)), 0.0).g; }
+/** 这里现在鼓起来多少，0 到 1。q 是跟着云走的位置。 */
+float churn(vec2 q, float h, vec2 way, float rise, float clock) {
+    vec2 sum = vec2(0.0);
+    for (int i = 0; i < 2; i++) {
+        float c = clock + 0.5 * float(i), n = floor(c), u = c - n - 0.5, w = 1.0 - 2.0 * abs(u);
+        vec2 at = (q - way * u * TRAVEL) / SPAN * 4.0;
+        sum += vec2((textureLod(cloud_noise, vec3(at.x, h * 0.55 - rise * u + fract(n * 0.37), at.y), 0.0).g - 0.5) * w, w * w);
+    }
+    return 0.5 + sum.x / sqrt(sum.y);
+}
+#endif
 vec4 cloudField(vec2 xz, float h, Weather w) {
 #ifdef BLOCK_CLOUDS                                                                       // 一格就是一块，同一块里处处一样，云影也就是方的
     xz = (floor((xz + carried()) / BRICK_WIDE) + 0.5) * BRICK_WIDE - carried();
@@ -504,12 +552,26 @@ float cloudShadow(vec3 worldPos, vec3 lightDir) {
 // ---------- 像素风格的云：一块块方块堆起来的 ----------
 // 整片跟着风走；哪一格有、哪一格没有，和真实风格的云是同一份，所以一样会长大、散开
 const float PUFFED = 0.62, BRICK = THICK * TALL * PUFFED / TIERS;              // 一块是扁的，像原版的云：堆得太高、太方的话，天上是一坨一坨的
+// 每一格有没有方块、多大、多实，由 bricks.csh 每帧算好一部分，存进立体图 brick_at，画的时候只查一次。以前是每个像素一路走一路现算，一个像素要查上百次噪声。
+// 图是首尾相接的：格子的编号除以边长取余数，就是它在图里的位置，云飘走了、人走开了都不用搬
+#if CLOUD_RANGE == 0
+const int WALL = BRICK_SIZE == 0 ? 320 : BRICK_SIZE == 2 ? 80 : 160;
+#elif CLOUD_RANGE == 2
+const int WALL = BRICK_SIZE == 0 ? 1280 : BRICK_SIZE == 2 ? 320 : 640;
+#else
+const int WALL = BRICK_SIZE == 0 ? 704 : BRICK_SIZE == 2 ? 176 : 352;                                          // 横着有多少格。shaders.properties 里照这个建图
+#endif
+const int STOREYS = int(TIERS), PILE = STOREYS / 6;                                                             // 竖着有多少层；四格见方、PILE 层高的一堆算一个大格，大格空着的话一步跨过去。图的最上面多两层：第一层记这一列的底抬高了几层，第二层记这一片从下到上六个大格里各有没有方块，一位一个
+int around(int x, int n) { return int(uint(x + n * 30000) % uint(n)); }                                      // 负数取余在规范里没有定义，先挪成正的
+#ifdef BRICK_MAKER
+float heave = 0.0;                           // 上一次查的那根柱子，翻涌把云底抬高了几层
 /** 这一格有多实，小于 0 就是空的。k 是格子的编号。底层不收边，整朵云的底是平的，往上才一层层收拢。 */
 float bulk(vec3 k, Weather w) {
     if (k.y < 0.0 || k.y > TIERS - 0.5) return -1.0;
     float h = (k.y + 0.5) / TIERS * TALL;
     vec4 f = cloudField((k.xz + 0.5) * BRICK_WIDE - carried(), h, w);
     float x = h / cloudTop(f.y);
+    heave = f.z;
 #if BRICK_SIZE == 0                                 // 小块的形状是从大格之间匀出来的，太光滑，像一个个蘑菇。再加一层小疙瘩
     float bumpy = smoothstep(-0.10, 0.07, f.x);                                      // 只往云身上加。离云远的地方加了，云边会撒一圈孤零零的碎方块
     if (bumpy > 0.0) f.x += ((textureLod(cloud_noise, k / vec3(24.0, 36.0, 24.0) - blown(20.0 * GROW), 0.0).g - 0.5) * 0.17 + (textureLod(cloud_noise, k.zxy / vec3(12.0, 12.0, 18.0) - blown(GROW * 41.0).zxy, 0.0).g - 0.5) * 0.11) * bumpy;
@@ -524,18 +586,24 @@ float hang(vec2 c) {
     float n = textureLod(cloud_noise, vec3(c.x, 0.0, c.y) * (BRICK_WIDE / (CELL * 48.0)) + vec3(0.0, 0.41, 0.0) + blown(9.0 * GROW), 0.0).g;
     return low + ceiling_ * TIERS / 24.0 * (2.6 * smoothstep(0.30, 0.74, n) + 0.24 * hash12(mod(c, 48.0)));                // 都是 48 格一轮：每小时归零的那一下，格子的编号正好跳过整数轮，看不出来
 }
-/** 这一格里的方块长到多大了，0 是没有，1 是占满一格。云聚拢、散开时，方块一点点长大、缩小，始终是实心的，不会半透明，也不会一下子蹦出来。 */
-float grown(vec3 k, Weather w) {
-    float s = bulk(k, w);
+/** 这一格里的方块长到多大了，0 是没有，1 是占满一格。s 是 bulk。云聚拢、散开时，方块一点点长大、缩小，始终是实心的，不会半透明，也不会一下子蹦出来。 */
+float grown(vec3 k, float s) {
     if (popping > 0.0) {                                    // 变天的时候，像爆米花：一块块先后不一地弹出来，弹过头一点再缩回去
         s += (hash12(mod(k.xz, 48.0) + k.y * 7.3) - 0.5) * 0.22 * popping;
-        s = smoothstep(0.040, 0.130, s) * 1.10;
-        return min(s, 1.0) * (1.0 + 0.30 * popping * sin(min(s, 1.0) * 3.14159));
+        s = min(smoothstep(0.040, 0.130, s) * 1.10, 1.0);
+        return min(s * (1.0 + 0.30 * popping * sin(s * 3.14159)), 1.0);
     }
     return min(smoothstep(0.040, 0.130, s) * 1.10, 1.0);
 }
-float brick(vec3 k, Weather w) { return min(grown(k, w), 1.0) * saturate(1.0 - hang(k.xz) + k.y); }
-/** 沿着视线一格一格走过去。返回颜色和背后还能透过来多少光。 */
+#else
+uniform sampler3D brick_at;
+float popping = 0.0;
+/** 查一格。返回的数：0 是空的，到 0.5 是从小长到占满一格，再往上是有多实。 */
+float brick(ivec3 k) { return uint(k.y) >= uint(STOREYS) ? 0.0 : texelFetch(brick_at, ivec3(around(k.x, WALL), k.y, around(k.z, WALL)), 0).r; }
+float sized(float v) { return min(v * 2.0, 1.0); }
+/** 有多实，和 bulk 一样的数。 */
+float solid(vec3 at) { float v = brick(ivec3(floor(at))); return v <= 0.0 ? 0.0 : v < 0.5 ? 0.04 + 0.15 * v : mix(0.115, 0.250, v * 2.0 - 1.0); }
+/** 沿着视线一格一格走过去，空的大格一步跨过。返回颜色和背后还能透过来多少光。 */
 vec4 brickMarch(vec3 eye, vec3 dir, float limit, vec3 lightDir, vec3 light, vec3 ambientTop, vec3 ambientLow) {
     Weather sky = weatherNow();
     eye.y += sky.drop;
@@ -544,21 +612,34 @@ vec4 brickMarch(vec3 eye, vec3 dir, float limit, vec3 lightDir, vec3 light, vec3
     float peak = min(cloudTop(min(sky.kind + 0.24, 1.0)) * 1.04, TALL), high = CLOUD_LOW + THICK * PUFFED * peak, t0 = (CLOUD_LOW - eye.y) / dir.y, t1 = (high - eye.y) / dir.y;
     if (t0 > t1) { float t = t0; t0 = t1; t1 = t; }
     t0 = max(t0, 0.0);
-    if (t1 <= 0.0 || t0 >= min(2600.0 * SPREAD, limit)) return vec4(0.0, 0.0, 0.0, 1.0);
-    t1 = min(t1, limit);
+    float flat_ = max(length(dir.xz), 1e-4), reach = float(WALL / 2 - 10) * BRICK_WIDE / flat_;                      // 图里装得下多远
+    t1 = min(t1, min(limit, reach));
+    if (t1 <= 0.0 || t0 >= min(2600.0 * SPREAD, t1)) return vec4(0.0, 0.0, 0.0, 1.0);
     vec3 grid = vec3(BRICK_WIDE, BRICK, BRICK_WIDE), way = vec3(dir.x < 0.0 ? -1.0 : 1.0, dir.y < 0.0 ? -1.0 : 1.0, dir.z < 0.0 ? -1.0 : 1.0), slope = way * max(abs(dir), vec3(1e-5)) / grid;
     vec3 from = (eye + dir * (t0 + 0.02) + vec3(carried().x, -CLOUD_LOW, carried().y)) / grid, k = floor(from), pace = 1.0 / abs(slope), next = (way * (k - from) + way * 0.5 + 0.5) * pace;            // next 是往三个方向各走多远碰到下一格
-    vec3 sum = vec3(0.0), to = lightDir / grid * BRICK_WIDE, came = vec3(0.0, -way.y, 0.0);                              // came 是从哪一面走进这一格的
-    float through = 1.0, first = -1.0, gone = 0.0, glow = min(0.24 * phaseMie(dot(dir, lightDir), 0.6) * 12.566, 1.3) * CLOUD_GLOW;
-    ceiling_ = overcast(sky);
-    popping = turning(sky);
-    const int BRICKS = (40 + CLOUD_STEPS * 3) * (BRICK_SIZE == 0 ? 8 : 5) / 5 * (CLOUD_RANGE == 2 ? 3 : 2) / 2;
-    for (int i = 0; i < BRICKS; i++) {
-        float size = grown(k, sky), lift = saturate(hang(k.xz) - k.y);
-        if (size > 0.10 && lift < 0.98) {
-            float in_ = gone, out_ = 1e9;
+    vec3 sum = vec3(0.0), came = vec3(0.0, -way.y, 0.0);                              // came 是从哪一面走进这一格的
+    float through = 1.0, first = -1.0, gone = 0.0;
+    const vec3 HEAP = vec3(4.0, float(PILE), 4.0);
+    const int MOST = WALL / 2 + 64;                                                                  // 走到图的边上为止，斜着走步数最多；平常一二十步就结束了
+    for (int i = 0; i < MOST; i++) {
+        ivec3 h = ivec3(k), c = ivec3(around(h.x, WALL), h.y, around(h.z, WALL));
+        uint filled = uint(texelFetch(brick_at, ivec3(c.x, STOREYS + 1, c.z), 0).r * 255.0 + 0.5);
+        if (uint(h.y) >= uint(STOREYS) || (filled >> (h.y / PILE) & 1u) == 0u) {                 // 这一大格是空的，直接走到它的对面。整根柱子都空的，上下也不用管
+            vec3 heap = floor(k / HEAP), edge = (heap + way * 0.5 + 0.5) * HEAP, far_ = (edge - from) / slope;
+            if (filled == 0u) far_.y = 1e9;
+            gone = min(far_.x, min(far_.y, far_.z));
+            if (t0 + gone > t1) break;
+            vec3 out_ = step(far_, min(far_.yzx, far_.zxy)), spot = from + slope * gone;
+            k = mix(clamp(floor(spot), vec3(heap.x * HEAP.x, filled == 0u ? -1.0 : heap.y * HEAP.y, heap.z * HEAP.z), vec3(heap.x * HEAP.x + 3.0, filled == 0u ? TIERS : heap.y * HEAP.y + HEAP.y - 1.0, heap.z * HEAP.z + 3.0)), edge + way * 0.5 - 0.5, out_);
+            next = (way * (k - from) + way * 0.5 + 0.5) * pace;
+            came = dot(out_, vec3(1.0)) > 1.5 ? vec3(0.0, -way.y, 0.0) : -way * out_;
+            continue;
+        }
+        float v = texelFetch(brick_at, c, 0).r;
+        if (v > 0.0) {
+            float size = sized(v), lift = k.y < 0.45 * TIERS ? saturate(texelFetch(brick_at, ivec3(c.x, STOREYS, c.z), 0).r * 0.5 * TIERS - k.y) : 0.0, in_ = gone, out_ = 1e9;
             vec3 face = came;
-            if (size != 1.0 || lift > 0.0) {
+            if (size < 1.0 || lift > 0.0) {
                 // 没长满的：这一格里放一个按 size 缩小的方块，左右居中、贴着底，像站在下面那一块上，云底始终是平的。看视线碰不碰得到它
                 float half_ = 0.5 * size + 0.002;                                                  // 多出一丝丝，挨着的两块之间才不会漏出针眼
                 vec3 lo = vec3(k.x + 0.5 - half_, k.y + lift - 0.002, k.z + 0.5 - half_), hi = vec3(k.x + 0.5 + half_, k.y + max(size, lift + 0.05) + 0.002, k.z + 0.5 + half_);
@@ -567,18 +648,18 @@ vec4 brickMarch(vec3 eye, vec3 dir, float limit, vec3 lightDir, vec3 light, vec3
                 face = in_ <= 0.0 || enter.y >= max(enter.x, enter.z) ? vec3(0.0, -way.y, 0.0) : enter.x >= enter.z ? vec3(-way.x, 0.0, 0.0) : vec3(0.0, 0.0, -way.z);           // 一开始就在里面的，是从云底、云顶进来的
             }
             if (in_ < out_ && out_ > 0.0 && t0 + in_ < t1) {
-                float t = t0 + max(in_, 0.0), d = smoothstep(2.0, 16.0, t) * smoothstep(float(BRICKS), float(BRICKS) * 0.8, float(i));                 // 贴着脸的让开，不然飞进去满屏是白的；走不到头的，慢慢淡掉
+                float t = t0 + max(in_, 0.0), d = smoothstep(2.0, 16.0, t) * smoothstep(1.0, 0.9, t / reach);                 // 贴着脸的让开，不然飞进去满屏是白的；图的边上慢慢淡掉
                 // 每个朝向一个底色，和游戏里方块的画法一样：顶上最亮，两对侧面一深一浅，底下最暗。没有太阳的夜里，全靠它看得出一块一块
                 float tone_ = face.y > 0.5 ? 1.0 : face.y < -0.5 ? 0.46 : abs(face.x) > 0.5 ? 0.66 : 0.84;
                 // 凹角、贴着墙根和被上面压住的地方暗下去：看这个面前方最近的几格。正前方也有一块的，是两块之间的窄缝，更暗
-                vec3 at = from + slope * max(in_, 0.0) - k - 0.5, u = abs(face.x) > 0.5 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), v = abs(face.z) > 0.5 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0), front = k + face;
-                float p = dot(at, u) * 2.0, q = dot(at, v) * 2.0, pp = p * p, qq = q * q;
-                u *= p < 0.0 ? -1.0 : 1.0; v *= q < 0.0 ? -1.0 : 1.0;
-                float ao = (1.0 - 0.44 * max(max(brick(front + u, sky) * pp, brick(front + v, sky) * qq), brick(front + u + v, sky) * pp * qq)) * (1.0 - 0.70 * brick(front, sky));
+                vec3 at = from + slope * max(in_, 0.0) - k - 0.5, u = abs(face.x) > 0.5 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), w = abs(face.z) > 0.5 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0), front = k + face;
+                float p = dot(at, u) * 2.0, q = dot(at, w) * 2.0, pp = p * p, qq = q * q;
+                u *= p < 0.0 ? -1.0 : 1.0; w *= q < 0.0 ? -1.0 : 1.0;
+                float ao = (1.0 - 0.44 * max(max(sized(brick(ivec3(front + u))) * pp, sized(brick(ivec3(front + w))) * qq), sized(brick(ivec3(front + u + w))) * pp * qq)) * (1.0 - 0.70 * sized(brick(ivec3(front))));
                 // 朝太阳那边还隔着多厚的云。看的是有多实，不是有没有，所以整朵云从向阳的一头到背阳的一头慢慢暗下去，才有体积
-                vec3 o = k + 0.5 + face * 0.55;
-                float block = saturate(bulk(floor(o + to * 1.1), sky) * 7.0) + 0.9 * saturate(bulk(floor(o + to * 2.7), sky) * 5.0) + 0.8 * saturate(bulk(floor(o + to * 5.2), sky) * 4.0);
-                float straight = max(dot(face, lightDir), 0.0), tall = saturate((k.y + 0.5) / TIERS * TALL / (0.75 * peak));
+                vec3 o = k + 0.5 + face * 0.55, to = lightDir / grid * BRICK_WIDE;
+                float block = saturate(solid(o + to * 1.1) * 7.0) + 0.9 * saturate(solid(o + to * 2.7) * 5.0) + 0.8 * saturate(solid(o + to * 5.2) * 4.0);
+                float straight = max(dot(face, lightDir), 0.0), tall = saturate((k.y + 0.5) / TIERS * TALL / (0.75 * peak)), glow = min(0.24 * phaseMie(dot(dir, lightDir), 0.6) * 12.566, 1.3) * CLOUD_GLOW;
                 vec3 lit = light * ((0.14 + 1.18 * straight) * exp(-block * 0.80) + (0.26 + glow * exp(-block * 0.4)) * tone_ * exp(-block * 0.30)) * (0.35 + 0.65 * ao)
                     + mix(ambientLow, ambientTop, 0.15 + 0.35 * (face.y * 0.5 + 0.5) + 0.50 * tall) * tone_ * ao * 2.05;
                 if (first < 0.0) first = t;
@@ -598,10 +679,11 @@ vec4 brickMarch(vec3 eye, vec3 dir, float limit, vec3 lightDir, vec3 light, vec3
     return vec4(sum * fade * CLOUD_BRIGHTNESS * DAY_LIGHT, mix(1.0, through, fade));
 }
 #endif
+#endif
 
 /** 返回云的颜色和背后还能透过来多少光。eye 是人在哪，limit 是最远看到哪（前面有地面时）。 */
 vec4 cloudMarch(vec3 eye, vec3 dir, float limit, vec3 lightDir, vec3 light, vec3 ambientTop, vec3 ambientLow, float noise) {
-#ifdef BLOCK_CLOUDS
+#if defined BLOCK_CLOUDS && !defined BRICK_MAKER
     return brickMarch(eye, dir, limit, lightDir, light, ambientTop, ambientLow);
 #endif
     Weather sky = weatherNow();
@@ -701,31 +783,25 @@ float cloudGap(vec3 p, vec3 lightDir) {
     return smoothstep(0.14, -0.02, cloudShape(cloudField(at, 0.14, w), 0.14, cloudLift(at, w)));
 }
 
-/** 高积云：高处一小块一小块排成片的云。at 是头顶那张平面上的位置，gate 越大云越少。返回 x 有多厚，y 朝着光的那面亮多少。 */
-vec2 fleece(vec2 at, float gate, vec3 lightDir) {
-#ifdef BLOCK_CLOUDS
-    at = (floor(at * 11.0) + 0.5) / 11.0;                                // 方块云：高处也是一片一片的方块
-#endif
+/** 高积云里的一粒粒。at 是头顶那张平面上的位置，inside 是在这一片的多里面，0 是边上、1 是正中。返回 x 有多厚，y 朝着光的那面亮多少。 */
+vec2 fleece(vec2 at, float inside, vec3 lightDir) {
     const vec2 LEAN = vec2(0.37, 0.23);                                  // 斜着切过立体噪声：往前走一整格就换了一层，不会一遍遍看到同一朵云
-    vec3 q = vec3(at.x, dot(at, LEAN), at.y), sun = vec3(lightDir.x, dot(lightDir.xz, LEAN), lightDir.z), base = q + blown(vec3(38.0, 0.0, 14.0) * GALE + 62.0 * GROW);
-    float d = textureLod(cloud_noise, base, 0.0).g, x = (d - gate) / 0.30;
 #ifdef BLOCK_CLOUDS
-    return vec2(smoothstep(0.08, 0.24, x), 1.06);                        // 有就是有，没有就是没有：半透明的碎片看着像撒了一把纸屑
+    return vec2(smoothstep(0.10, 0.16, (textureLod(cloud_noise, vec3(at.x, dot(at - blown(vec3(38.0, 0.0, 14.0) * GALE).xz, LEAN), at.y) + blown(30.0 * GROW), 0.0).g - mix(0.80, 0.34, inside)) / 0.30), 1.06);              // 方块云：高处也是一片一片的方块。有就是有，没有就是没有
 #endif
-    if (x < -0.45) return vec2(0.0, 1.0);
-    // 再叠两层越来越细的：只查一次图的话，头顶上图里的一个点要铺满七八个像素，糊成一片
-    vec3 mid = q * 3.7 + 0.31 + blown(vec3(141.0, 0.0, 52.0) * GALE + 154.0 * GROW);
-    float lit = textureLod(cloud_noise, base + sun * 0.030, 0.0).g, a = textureLod(cloud_noise, mid, 0.0).g, a2 = textureLod(cloud_noise, mid + sun * 0.050, 0.0).g;
-    float b = textureLod(cloud_noise, q * 9.3 + 0.67 + blown(vec3(353.0, 0.0, 130.0) * GALE + 300.0 * GROW), 0.0).g;
-    b = mix(0.5, b, clamp(viewHeight / 1300.0 - 0.15, 0.25, 1.0));                       // 分辨率低的屏幕上，最细的一层会变成噪点
-    float bite = max((1.0 - a) * 0.62 + (1.0 - b) * 0.36 - 0.38, -0.08);                 // 往里咬多深。不许反过来往外长太多，不然云边上会撒一圈纸屑一样的碎渣
-    float y = x - bite * mix(0.60, 1.20, saturate(1.0 - x));
-    float shine = 1.0 + (d - lit) * 2.6 + (a - a2) * 1.25 + (b - 0.5) * 0.22;
-    return vec2(smoothstep(-0.02, 0.72, y), clamp(shine, 0.50, 1.75) * mix(1.14, 0.80, smoothstep(0.30, 1.15, y)));                  // 从边上往里慢慢变厚：一下子就变白的话，像剪出来的纸片
+    const vec2 GUST = vec2(0.94, 0.35), SIDE = vec2(-0.35, 0.94);        // 顺着高空的风压扁一些，排成一道道
+    at = vec2(dot(at, GUST) * 3.9, dot(at, SIDE) * 2.1);
+    vec2 to = vec2(dot(lightDir.xz, GUST) * 1.8, dot(lightDir.xz, SIDE));
+    vec3 q = vec3(at.x, dot(at, LEAN), at.y), sun = vec3(to.x, dot(to, LEAN), to.y);
+    vec3 base = q + blown(vec3(38.0, 0.0, 14.0) * GALE + 62.0 * GROW), mid = q * 3.7 + 0.31 + blown(vec3(141.0, 0.0, 52.0) * GALE + 154.0 * GROW);              // 再叠一层细的，头顶上才不糊
+    float d = textureLod(cloud_noise, base, 0.0).g, lit = textureLod(cloud_noise, base + sun * 0.030, 0.0).g, a = textureLod(cloud_noise, mid, 0.0).g, a2 = textureLod(cloud_noise, mid + sun * 0.050, 0.0).g;
+    float x = (d - mix(0.66, 0.30, inside)) / 0.40, thick = smoothstep(-0.20, 1.15, x - max((1.0 - a) * 0.50 - 0.23, -0.04) * mix(0.35, 0.90, saturate(1.0 - x)));
+    return vec2(thick, clamp(1.0 + (d - lit) * 1.5 + (a - a2) * 0.6, 0.72, 1.30) * mix(1.04, 0.90, thick));
 }
 
 /** 高空的三种薄云，都不用一步步走，直接查图。返回 x 有多浓，y 朝着光的那面亮多少（1 是平均）。 */
 vec2 highClouds(sampler2D feather, vec3 dir, vec3 lightDir, Weather w) {
+    if (dir.y <= 0.02) return vec2(0.0, 1.0);                                // 地平线以下没有，往下算还会除以零
     float low = smoothstep(0.02, 0.28, dir.y), thin = 0.0, shine = 1.0;
     vec2 p = dir.xz / (dir.y + 0.16) * 0.34;
     // 这一片有没有，跟着时间慢慢换地方
@@ -739,12 +815,27 @@ vec2 highClouds(sampler2D feather, vec3 dir, vec3 lightDir, Weather w) {
         float plume = textureLod(feather, a + blown(vec3(10.0, 0.0, 7.0) * GALE).xz, 0.0).r, silk = textureLod(feather, a * vec2(3.0, 1.5) + bent + 0.37 + blown(vec3(60.0, 0.0, 56.0) * GALE).xz, 0.0).r;
         thin = plume * (0.62 + 0.95 * silk) * smoothstep(0.46, 0.80, where.r + 0.34 * max(w.wisps - 0.3, 0.0)) * min(w.wisps, 1.3);
     }
-    if (w.scales > 0.01) {
-        float band = sin(dot(p, vec2(9.0, 21.0)) + where.r * 11.0), gate = mix(0.70, 0.26, smoothstep(0.18, 0.72, where.g)) - 0.07 * band - 0.05 * w.scales + 0.22 * saturate(1.0 - w.scales);         // 云少的时候是朵数少、个头小，不是整片变透明
-        vec2 puff = fleece(dir.xz / (dir.y + 0.10) * vec2(1.80, 2.60), gate, lightDir);
-        float flock = puff.x * smoothstep(0.0, 0.45, w.scales) * smoothstep(0.05, 0.25, dir.y);
-        shine = mix(1.0, puff.y, flock);
-        thin = max(thin, flock * 1.55);
+    if (w.scales > 0.01) {                                                 // 高积云：只占一块天，里面挨得紧，缝里也蒙着淡淡一层，到边上才一粒粒散开、化掉。要是满天均匀地撒，就像爆米花
+        vec2 flat_ = dir.xz / (dir.y + 0.10);
+#ifdef BLOCK_CLOUDS
+        // 高空的方片跟着风整片挪。一片里处处用正中那一点来算：在不在这一片云里也是，不然云边会把方片切掉一角
+        const vec2 SHEET = vec2(1.80, 2.60);
+        vec2 drift = blown(vec3(38.0, 0.0, 14.0) * GALE).xz, mid = (floor((flat_ * SHEET + drift) * 11.0) + 0.5) / 11.0;
+        p = (mid - drift) / SHEET * 0.32;
+        flat_ = mid;
+#endif
+        float big = textureLod(cloud_noise, vec3(p.x * 0.38 + 0.4, 0.3, p.y * 0.38 + 0.2) + blown(vec3(9.0, 0.0, 4.0) * GALE + 13.0 * GROW), 0.0).r + 0.10 * (where.g - 0.45);
+        big += 0.34 * (textureLod(cloud_noise, vec3(p.x * 1.25, 0.7, p.y * 1.25) + blown(vec3(28.0, 0.0, 11.0) * GALE + 41.0 * GROW), 0.0).g - 0.45);              // 边上碎一些
+        float inside = smoothstep(0.0, 0.36, big - 0.90 + 0.52 * w.scales), high = smoothstep(0.05, 0.25, dir.y);
+        if (inside > 0.0 && high > 0.0) {
+            vec2 puff = fleece(flat_, inside, lightDir);
+#ifdef BLOCK_CLOUDS
+            thin = max(thin, puff.x * high * 1.20);
+#else
+            thin = max(thin, pow(inside, 0.8) * high * (0.28 + 0.88 * puff.x));
+#endif
+            shine = mix(1.0, puff.y, saturate(puff.x * 1.4));
+        }
     }
     if (w.veil > 0.01) thin = max(thin, w.veil * (0.20 + 0.42 * where.r + 0.26 * textureLod(feather, p * 0.5 + 0.21 + blown(vec3(6.0, 0.0, 5.0) * GALE).xz, 0.0).r));              // 薄幕：有浓有淡，带一点丝
     return vec2(thin * HIGH_CLOUDS * DAY_HIGH * low, shine * (1.0 + 0.55 * w.veil));
@@ -775,6 +866,6 @@ vec3 nightShine(vec3 dir, vec3 sunDir) {
 /** 日晕：薄云里的冰晶把光折成一圈，离太阳 22 度，里圈锐利偏红，外圈柔和发白。 */
 vec3 iceHalo(vec3 dir, vec3 lightDir, Weather w) {
     float a = degrees(acos(clamp(dot(dir, lightDir), -1.0, 1.0)));
-    vec3 ring = smoothstep(vec3(21.2, 21.5, 21.8), vec3(22.2, 22.5, 22.8), vec3(a)) * exp(-max(vec3(a) - vec3(22.2, 22.5, 22.8), 0.0) * 0.30);
+    vec3 ring = smoothstep(vec3(19.0, 19.6, 20.2), vec3(22.4, 22.7, 23.0), vec3(a)) * exp(-max(vec3(a) - vec3(22.2, 22.5, 22.8), 0.0) * 0.30);
     return ring * w.veil * smoothstep(0.02, 0.2, dir.y);
 }

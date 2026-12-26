@@ -43,10 +43,12 @@ float winterSnow() {
 /** 是不是草：草和蕨的颜色是游戏按地方染的绿，花和庄稼的绿画在贴图上，没染过。 */
 bool grassy(vec3 tint) { return tint.g > max(tint.r, tint.b) * 1.02; }
 
-/** 针叶树和丛林的树，颜色是游戏里写死的那几种，按它认：一年到头差不多。 */
-float evergreen(vec3 tint) {
-    vec2 hue = tint.rb / max(tint.g, 1e-3);
-    return max(smoothstep(0.08, 0.04, abs(hue.x - 0.634) + abs(hue.y - 0.634)), smoothstep(0.36, 0.28, hue.x));
+/** 针叶树和丛林的树一年到头差不多。leaf 是这种树叶整张贴图的平均颜色，已经染过色，没有换成线性的。云杉红和蓝都是绿的 0.634，冷杉更蓝一些，丛林的树几乎没有红。
+    只能按颜色认：远景里的树没有别的记号，远近用同一个办法，走近、走远时一棵树才不会换颜色。 */
+float evergreen(vec3 leaf) {
+    vec2 hue = leaf.rb / max(leaf.g, 1e-3);
+    float fir = saturate((hue.y - 0.634) / 0.066);
+    return max(smoothstep(0.050, 0.028, abs(hue.x - mix(0.634, 0.612, fir)) + abs(hue.y - mix(0.634, 0.700, fir))), smoothstep(0.36, 0.28, hue.x));
 }
 
 #ifdef SEASONAL
@@ -100,15 +102,15 @@ vec3 verdant(vec3 c, vec4 rest, vec3 flower) {
     }
     return max(c, vec3(0.0));
 }
-/** 远景里的草木：一面只有一个颜色，照着位置现算。 */
-vec3 greenFar(vec3 c, bool leaf, vec2 at) {
+/** 远景里的草木：一面只有一个颜色，照着位置现算。firm 是不是一年到头都绿的树，见 evergreen。 */
+vec3 greenFar(vec3 c, bool leaf, float firm, vec2 at) {
     vec4 rest = vec4(0.0, 0.0, 0.0, 1.0);
     vec3 flower = vec3(0.0);
 #ifdef SEASONAL
     vec4 turn;
     float bloom;
     treeAt(leaf ? at : at / 2.5, turn, bloom);
-    seasonShift(leaf, 0.0, turn, bloom, rest, flower);
+    seasonShift(leaf, firm, turn, bloom, rest, flower);
 #endif
     return verdant(c, rest, flower);
 }

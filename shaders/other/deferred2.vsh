@@ -1,3 +1,3 @@
 #version 430 compatibility
 #define OTHER
-#include "/program/light.vsh"
+#include "/program/half.vsh"

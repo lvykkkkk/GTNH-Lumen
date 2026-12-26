@@ -1,4 +1,5 @@
 #include "/lib/common.glsl"
+#include "/lib/pool.glsl"
 uniform sampler2D gtexture;
 uniform ivec4 blendFunc;
 in vec2 uv;
@@ -34,9 +35,10 @@ float flakesAt(vec2 p, vec2 seed, float much) {
 }
 #endif
 #endif
-/* RENDERTARGETS: 8,9 */
+/* RENDERTARGETS: 8,9,7 */
 layout(location = 0) out vec4 layer;            // 已经乘好透明度的颜色
 layout(location = 1) out vec4 away;             // 离眼睛多远，和水面比前后
+layout(location = 2) out vec4 mark;             // 哪里有粒子和雨雪，合到画面上去的那几步照着它找（lib/pool.glsl）
 #ifndef WEATHER
 /** 是不是水滴：雨点溅起的水花、树叶和屋檐滴的水。原版把它们画成纯蓝的小方块，天再暗也一样蓝。按贴图上的格子和原来的颜色认，别的粒子碰不着。 */
 bool droplet() {
@@ -74,6 +76,7 @@ void main() {
 #endif
     if (c.a < 0.004) discard;
     away = vec4(length(place));
+    mark = vec4(0.0, POOL_AIR, 0.0, 0.0);
 #if defined NEAR_PARTICLES && !defined WEATHER && !defined CLOUD
     float close = smoothstep(0.4, 1.2, away.x);       // 贴着脸的烟、火星慢慢变没，不糊住眼睛
     if (close < 0.02) discard;

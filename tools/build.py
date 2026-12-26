@@ -19,7 +19,7 @@ from pathlib import Path
 
 import options
 
-VERSION = "0.5"
+VERSION = "0.6"
 HOME = Path(__file__).resolve().parent.parent
 ROOT, MOD, DIST = HOME / "shaders", HOME / "mod", HOME / "dist"
 GLSL = "#version 430 compatibility"
@@ -59,16 +59,18 @@ WORLD = {
     "dh_terrain": ("distant", "distant", ""),                 # Distant Horizons 的远景，没装它就不会用到
     "dh_water": ("distant", "distant", "WATER"),
     "deferred": ("giant", "giant", ""),
-    "deferred1": ("half", "half", ""),
-    "deferred2": ("light", "light", ""),
-    "composite": ("water2", "water2", ""),
-    "composite1": ("quad", "taa", ""),
+    "deferred1": ("cloud", "cloud", ""),                      # 云、极光，只有主世界有。这一步搬旧的，新的在 deferred2.csh
+    "deferred2": ("half", "half", ""),
+    "deferred3": ("light", "light", ""),
+    "composite1": ("taa", "taa", ""),                         # 前面还有四个计算着色器，见 COMPUTE
     "composite2": ("quad", "bloom1", ""),
     "composite3": ("quad", "bloom2", ""),
     "composite4": ("quad", "lens1", ""),
     "composite5": ("quad", "lens", ""),
     "final": ("final", "final", ""),
 }
+# 计算着色器的入口文件 -> 程序。画水的四步挨个跑，见 lib/pool.glsl
+COMPUTE = {"deferred": "voxels", "composite": "pool1", "composite_a": "pool2", "composite_b": "water2", "composite_c": "pool3", "final": "final"}
 # 文件夹 -> (维度宏, 有没有影子)。哪个维度用哪个文件夹写在 dimension.properties
 FOLDERS = {"world0": ("", True), "world-1": ("NETHER", False), "world1": ("END", True), "twilight": ("OTHER TWILIGHT", True), "other": ("OTHER", True)}
 
@@ -81,15 +83,22 @@ def entries():
         for old in (ROOT / folder).glob("*.[vfc]sh"):
             old.unlink()
         for name, (vertex, fragment, define) in {**(SHADOW if shadow else {}), **WORLD}.items():
+            if vertex == "cloud" and place: continue
             for kind, program in (("vsh", vertex), ("fsh", fragment)):
                 words = " ".join((place, define)).split()
                 lines = [GLSL] + ["#define " + w.replace("=", " ") for w in words] + [f'#include "/program/{program}.{kind}"', ""]
                 (ROOT / folder / f"{name}.{kind}").write_text("\n".join(lines), "utf-8", newline="\n")
-        # 传播彩色灯光的计算着色器，挂在 deferred 前面
-        lines = [GLSL] + ["#define " + w for w in place.split()] + ['#include "/program/voxels.csh"', ""]
-        (ROOT / folder / "deferred.csh").write_text("\n".join(lines), "utf-8", newline="\n")
+        # 计算着色器：传播彩色灯光、水面、调色
+        for name, program in COMPUTE.items():
+            lines = [GLSL] + ["#define " + w for w in place.split()] + [f'#include "/program/{program}.csh"', ""]
+            (ROOT / folder / f"{name}.csh").write_text("\n".join(lines), "utf-8", newline="\n")
+        if place not in ("NETHER", "END"):                                      # 平地上的积雪，赶在光照前面算
+            lines = [GLSL] + ["#define " + w for w in place.split()] + ['#include "/program/snow.csh"', ""]
+            (ROOT / folder / "deferred3.csh").write_text("\n".join(lines), "utf-8", newline="\n")
         if not place:                                                          # 更新云场，只有主世界有云
             (ROOT / folder / "prepare.csh").write_text(f'{GLSL}\n#include "/program/skyfield.csh"\n', "utf-8", newline="\n")
+            (ROOT / folder / "deferred2.csh").write_text(f'{GLSL}\n#include "/program/skynew.csh"\n', "utf-8", newline="\n")          # 画云的第二步，排在 deferred1 后面
+            (ROOT / folder / "deferred_a.csh").write_text(f'{GLSL}\n#include "/program/bricks.csh"\n', "utf-8", newline="\n")          # 同一阶段的第二个计算着色器，名字后面加 _a
 
 
 def clash(keys):

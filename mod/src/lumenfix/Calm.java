@@ -78,5 +78,12 @@ final class Calm {
         lastState.set(world, now);
     }
 
+    /** 画影子用的区块名单，还没有就是空的。 */
+    static RenderListManager shadows() throws IllegalAccessException {
+        final CeleritasWorldRenderer world = sections == null || shadowList == null ? null : CeleritasWorldRenderer.getInstanceOrNull();
+        final Object manager = world == null ? null : sections.get(world);
+        return manager == null ? null : (RenderListManager) shadowList.get(manager);
+    }
+
     private static int cell(double at) { return (int) java.lang.Math.floor((float) at / step); }
 }

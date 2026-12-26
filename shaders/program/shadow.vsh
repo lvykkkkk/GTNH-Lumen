@@ -11,6 +11,9 @@ out vec2 uv;
 out vec3 self;                          // 离玩家的脚多远
 #endif
 void main() {
+#if SNOW_LAYER == 1 && defined COLORED_LIGHT
+    if (int(mc_Entity.x + 0.5) == 10036) { uv = vec2(0.0); gl_Position = vec4(-10.0, -10.0, -10.0, 1.0); return; }          // 薄雪在画面里压到贴地了，影子也不要，不然它自己全黑
+#endif
 #ifndef PLANT_SHADOWS
     int kind = int(mc_Entity.x + 0.5);
     if (kind >= 10001 && kind <= 10003 || kind == 10006 || kind == 10007) { uv = vec2(0.0); gl_Position = vec4(-10.0, -10.0, -10.0, 1.0); return; }

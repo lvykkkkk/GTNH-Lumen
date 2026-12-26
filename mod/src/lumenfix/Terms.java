@@ -10,13 +10,13 @@ import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.common.MinecraftForge;
 import org.lwjgl.opengl.GL11;
 
-/** 节气到了提醒一声：换节气的那天早上，和刚进世界的时候，屏幕上方出现一小行字，几秒就没。只画字，不挡鼠标；按 F1 藏起界面时不画。 */
+/** 节气提示：换节气的那天早上，和刚进世界的时候，屏幕上方出现一小行字，几秒就没。只画字，不挡鼠标；按 F1 藏起界面时不画。 */
 public final class Terms {
     private static final String[] CHINESE = {
-        "立春 · 天开始变长了", "雨水 · 雪少了，雨多了", "惊蛰 · 虫子醒了", "春分 · 白天和黑夜一样长", "清明 · 草绿了，花开了", "谷雨 · 雨水足，正好种庄稼",
-        "立夏 · 天热起来了", "小满 · 麦子快熟了", "芒种 · 忙着收，也忙着种", "夏至 · 白天最长的时候", "小暑 · 热得冒汗了", "大暑 · 一年里最热的时候",
-        "立秋 · 早晚开始凉快了", "处暑 · 暑气快散了", "白露 · 草叶上挂着露水", "秋分 · 白天和黑夜又一样长了", "寒露 · 露水凉了，树叶红了", "霜降 · 夜里要下霜了",
-        "立冬 · 天冷了，该囤柴了", "小雪 · 说不定要下雪了", "大雪 · 雪越下越厚了", "冬至 · 夜晚最长的时候", "小寒 · 冷得伸不出手", "大寒 · 最冷的几天，快到春天了"};
+        "立春 · 春季开始，白昼渐长", "雨水 · 降雪减少，降雨增多", "惊蛰 · 气温回升，春雷初响", "春分 · 昼夜等长", "清明 · 草木返青，天气晴暖", "谷雨 · 雨量充沛，适宜播种",
+        "立夏 · 夏季开始，气温升高", "小满 · 麦类籽粒渐满", "芒种 · 夏收与夏种时节", "夏至 · 全年白昼最长", "小暑 · 炎热天气来临", "大暑 · 全年最热时段",
+        "立秋 · 秋季开始，早晚转凉", "处暑 · 暑热消退", "白露 · 夜间转凉，清晨有露", "秋分 · 昼夜等长", "寒露 · 露水渐寒，树叶变红", "霜降 · 气温骤降，夜间有霜",
+        "立冬 · 冬季开始，气温下降", "小雪 · 气温降低，开始降雪", "大雪 · 降雪增多", "冬至 · 全年黑夜最长", "小寒 · 严寒天气来临", "大寒 · 全年最冷时段"};
     private static final String[] ENGLISH = {
         "Start of Spring", "Rain Water", "Awakening of Insects", "Spring Equinox", "Clear and Bright", "Grain Rain", "Start of Summer", "Grain Buds", "Grain in Ear", "Summer Solstice", "Minor Heat", "Major Heat",
         "Start of Autumn", "End of Heat", "White Dew", "Autumn Equinox", "Cold Dew", "Frost's Descent", "Start of Winter", "Minor Snow", "Major Snow", "Winter Solstice", "Minor Cold", "Major Cold"};

@@ -16,6 +16,8 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.item.EntityBoat;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.monster.EntitySlime;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeGenBase;
@@ -150,7 +152,7 @@ public final class Tracks {
             for (Object o : w.field_72996_f) {
                 final Entity e = (Entity) o;
                 final double dx = e.field_70165_t - eye.field_70165_t, dz = e.field_70161_v - eye.field_70161_v;
-                if (Math.abs(dx) > HALF - 3 || Math.abs(dz) > HALF - 3 || Math.abs(e.field_70163_u - eye.field_70163_u) > 24.0 || e.field_70128_L || e.field_70145_X) continue;
+                if (Math.abs(dx) > HALF - 3 || Math.abs(dz) > HALF - 3 || Math.abs(e.field_70163_u - eye.field_70163_u) > 24.0 || e.field_70128_L || e.field_70145_X && !other(e)) continue;
                 final boolean alive = e instanceof EntityLivingBase;
                 if (alive && e.func_82150_aj() && e != eye || e.field_70130_N > 4.0F) continue;               // 隐身的不能靠脚印认出来
                 Walk k = walks.get(e.func_145782_y());
@@ -177,6 +179,15 @@ public final class Tracks {
         } finally {
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, was);
         }
+    }
+
+    /** 联机时的别的玩家。游戏在自己的客户端里只照着服务器说的位置挪他们，不算碰撞：一直是“能穿墙”，也从来不算踩着地。 */
+    private boolean other(Entity e) { return e instanceof EntityPlayer && e != mc.field_71439_g; }
+    /** 踩在地上没有。别的玩家要自己看：脚底下紧挨着有没有东西托着。 */
+    private boolean stands(EntityLivingBase e) {
+        if (e.field_70122_E || !other(e)) return e.field_70122_E;
+        final AxisAlignedBB b = e.field_70121_D;
+        return !world.func_72945_a(e, AxisAlignedBB.func_72330_a(b.field_72340_a + 0.01, b.field_72338_b - 0.07, b.field_72339_c + 0.01, b.field_72336_d - 0.01, b.field_72338_b - 0.005, b.field_72334_f - 0.01)).isEmpty();
     }
 
     private static double far(Entity a, Entity b) {
@@ -208,7 +219,7 @@ public final class Tracks {
         k.px = x;
         k.pz = z;
         k.swing = swing;
-        if (!e.field_70122_E || e.func_70090_H() || e.field_70154_o != null) {
+        if (!stands(e) || e.func_70090_H() || e.field_70154_o != null) {
             k.air++;
             k.down = k.air > 1 ? Math.max(0.0, k.py - y) : 0.0;
             k.py = y;
@@ -461,7 +472,8 @@ public final class Tracks {
         for (int r = 0; r < MOST_RINGS; r++) {
             float age = time - ringBorn[r];
             if (age < -1800.0F) age += 3600.0F;                                          // 光影的钟每小时归零一次
-            if (ringPower[r] <= 0.0F || age < -1.0F || age > RING_LIFE) continue;
+            if (age > RING_LIFE) ringPower[r] = 0.0F;                                     // 散完了就忘掉，不然一小时后钟绕回来，它又冒出来一次
+            if (ringPower[r] <= 0.0F || age < -1.0F) continue;
             final int i = at + RINGS + 2 * rings++, born = (int) (ringBorn[r] * 16.0F) & 0xFFFF;
             data[i] = spot(ringX[r], ringZ[r]);
             data[i + 1] = (ringY[r] & 255) << 24 | born << 8 | Math.round(ringPower[r] * 255.0F);

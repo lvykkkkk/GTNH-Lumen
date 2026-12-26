@@ -1,35 +1,30 @@
 #include "/lib/common.glsl"
-uniform ivec2 eyeBrightnessSmooth;
-uniform float nightVision, rain_gather;
-uniform vec3 sunPosition;
+#include "/lib/expose.glsl"
 uniform sampler2D depthtex0, colortex3;
 #include "/lib/distant.glsl"
 out vec2 uv;
 flat out float expose;
-#if COMPARE_VIEW == 1
-flat out float plainExpose;     // 左右对比时，左半边用的
+#if COMPARE_VIEW == 1            // 左右对比时不查调色表，自己算。plainExpose 是左半边用的
+flat out float plainExpose, lush, fading;
 #endif
 flat out vec2 wideShape;        // 矫正广角变形要用的两个数
 flat out vec2 facing;           // 现在看着哪边，整圈是 1
 flat out vec3 rush;             // 速度线：往画面上哪一点飞、有多快
-flat out float lush, fading;     // “鲜艳”能加几成：露天的夜里少加，不然火把照着的草是荧光绿的；暗处褪色褪几成。都不管洞里和屋里：矿石要分得清
 flat out float hurt;            // 受伤发红有多重，跟着心跳变
 uniform float low_health, run_x, run_y, run_z;        // 在 shaders.properties 里算好的
 flat out vec4 sunSpot;          // 太阳在画面里的位置、露出来多少、有多低（低的时候偏金）
-/** 画面要乘多少倍。own 是菜单里的亮度，adapt 是眼睛适应多少，limit 是暗处最多提亮多少，vision 是夜视有多亮。 */
-float exposure(float own, float adapt, float limit, float vision) {
-    vec2 e = saturate(vec2(eyeBrightnessSmooth) / 240.0);
-    float bright = max(e.y * e.y, e.x * 0.35), power = own * LOOK_EXPOSURE * mix(mix(1.0, 1.55, adapt * limit), 0.98, sqrt(bright)) * (1.0 + nightVision * 2.5 * vision);      // 进屋、下矿时眼睛慢慢适应
-#if !defined NETHER && !defined END && !defined TWILIGHT
-    power *= 1.0 - 0.13 * adapt * e.y * smoothstep(0.05, 0.40, dot(normalize(sunPosition), gbufferModelView[1].xyz)) * (1.0 - rain_gather);       // 大太阳底下眯起眼睛，亮处不刺眼，影子也更沉
+#if DOF_MODE == 0 && MOTION_BLUR > 0
+uniform mat4 gbufferPreviousProjection, gbufferPreviousModelView;
+uniform vec3 previousCameraPosition;
+flat out float still;           // 1：镜头和上一帧比一点没动
 #endif
-    return power;
-}
 void main() {
     uv = gl_MultiTexCoord0.xy;
     expose = exposure(EXPOSURE, EYE_ADAPT, EYE_LIMIT, NIGHT_VISION);
 #if COMPARE_VIEW == 1
     plainExpose = exposure(1.0, 1.0, 1.0, 1.0);
+    lush = lushNow();
+    fading = fadingNow();
 #endif
     vec3 front = -gbufferModelViewInverse[2].xyz;
     facing = vec2(atan(front.x, -front.z), asin(clamp(front.y, -1.0, 1.0))) / 6.2831853;
@@ -54,13 +49,9 @@ void main() {
         hurt = low_health * (0.32 + 0.68 * max(one, 0.65 * two)) * HURT_EDGE;
     }
     sunSpot = vec4(0.0);
-    lush = 1.0;
-    float roofless = saturate(float(eyeBrightnessSmooth.y) / 240.0 * 1.4 - 0.2);
-    fading = mix(saturate(2.0 * DARK_FADE - 1.0), DARK_FADE, roofless);                               // 开到一半只管露天，再高洞里也褪
 #if !defined NETHER && !defined END && !defined TWILIGHT
     float up = dot(normalize(sunPosition), gbufferModelView[1].xyz);
 #ifndef OTHER
-    lush = mix(1.0, 0.35, roofless * smoothstep(0.16, -0.08, up));
     if ((SUN_STAR > 0.0 || LENS_FLARE > 0.0 || LENS_DIRT > 0.0) && sunPosition.z < 0.0 && rain_gather < 0.95) {
         vec2 at = screenFromView(sunPosition).xy;
         if (abs(at.x - 0.5) < 0.56 && abs(at.y - 0.5) < 0.56) {
@@ -79,13 +70,17 @@ void main() {
             }
             open *= 0.05;
 #ifdef CLOUDS
-            open *= textureLod(colortex3, clamp(at, 0.001, 0.999), 0.0).a;
+            float clear = textureLod(colortex3, clamp(at, 0.001, 0.999), 0.0).a;
+            if (clear >= 0.0) open *= clear;                      // 负的是还没画过的
 #endif
             vec2 edge = 0.56 - abs(at - 0.5);
             sunSpot = vec4(at, open * (1.0 - rain_gather) * smoothstep(-0.03, 0.02, up) * smoothstep(0.0, 0.06, min(edge.x, edge.y)), 1.0 - smoothstep(0.05, 0.35, up));
         }
     }
 #endif
+#endif
+#if DOF_MODE == 0 && MOTION_BLUR > 0
+    still = cameraPosition == previousCameraPosition && gbufferPreviousModelView == gbufferModelView && gbufferPreviousProjection == gbufferProjection ? 1.0 : 0.0;
 #endif
     gl_Position = ftransform();
 }

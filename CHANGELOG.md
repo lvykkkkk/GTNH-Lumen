@@ -1,5 +1,32 @@
 # Changelog / 更新记录
 
+## 0.6
+
+Update both files. The PBR pack is still 1.1. 两个文件都要换；PBR 材质包还是 1.1，已经是 1.1 的不用动。
+
+**Shader pack / 光影包**
+
+- The thin snow layer in snowy places looks like the pack's own snow now: same colour, drifts and footprints, and its edges spill a few pixels over the ground next to it instead of ending in a straight line. Snow blocks have the same colour. Only the look changes. Set by Vanilla snow appearance, on the Weather page; the thin layer needs Coloured lighting. 雪原上原版那层薄雪，现在和光影画的积雪一样：颜色、起伏、脚印都一致，边上往旁边的地面漫出去一点，不再是方方正正的一刀。雪块也是同样的颜色。改的只是外观。由“天气”页的“原版雪外观”控制，薄雪需启用“彩色光照”。
+- Snow hangs over the edges of steps, walls and treetops in soft lumps and piles up a little at the foot of walls, both the thin snow of the game and the pack's own snow cover. Snow on leaves no longer shows the holes of the leaves. Needs Coloured lighting; turning Snow relief off turns it off too. 雪在台阶边、墙头、树冠边上一团团挂下来，墙脚也堆起一点，原版的薄雪和光影画的积雪都这样。盖在树叶上的雪不再漏着树叶的洞。需启用“彩色光照”，关闭“积雪立体效果”后不显示。
+- The edge where snow meets bare ground is one clean line. It used to break up into crumbs, torn strips and tiny holes, worst around torches. Snow now lies in large, rounded patches, and its outermost pixels let a little of the ground show through. 雪地和露出来的地面之间，边是干净的一整条，不再碎成渣、撕成条、破出小洞（以前火把周围最明显）。雪一大片一大片地盖，最外沿的一小格像素薄薄的，透出一点地面。
+- Clouds are drawn at full screen resolution and no longer blur a little more with every frame, so their edges are as crisp as the blocks around them, real clouds and block clouds alike. Cloud resolution, on the Clouds page, turns this back to half resolution to save a little graphics time. 云按整个屏幕的分辨率画，也不再一帧帧越叠越糊，真实的云和方块云的边都和周围的方块一样清楚。“云”页的“云层分辨率”可改回半分辨率，以降低显卡开销。
+- Clouds billow: lumps keep rising out of a cloud, push outwards and dissolve at the edge, in real clouds and block clouds alike. Strength and direction (automatic, outward, inward, with or against the wind) are on the Clouds page. Single stray cubes are gone from the block-cloud sky. 云会翻涌了：鼓包不断从云里冒出来，往外推，到边上化开，写实云和方块云都有。强度和方向（自动、由内向外、由外向内、顺风、逆风）在“云”页。方块云的天上不再有零散的单个小方块。
+- The small high clouds no longer look like popcorn scattered over the whole sky. They are thinner and softer, gather in banks that cover part of the sky and dissolve at the edges, and in the Dynamic sky they show up only once in a while. 最高处的小碎云不再像爆米花一样撒满整片天：薄一些、软一些，聚成一片一片的，只占一块天，边上慢慢化掉；“动态变化”里也只是偶尔才出现。
+- Oil and other thick fluids (tar, creosote, blood, honey, milk, glue, slime, wet concrete, sludge and more) are no longer see-through. Their surface moves in broad, slow waves, mirrors what is around it and glints in thin, crisp lines; inside them you can see only a few blocks. 石油和别的浓稠液体（焦油、杂酚油、血、蜂蜜、牛奶、胶水、史莱姆、混凝土、污泥……）不再是透明的：起伏又大又慢，照得出周围的倒影，反光是又细又利落的亮条；人泡在里面只看得见两三格。
+- Blocks with a dark outline, such as furnaces and machines, no longer look as if they were sitting inside a thin dark shell. The outline stays level where a wall ends; between two blocks it is still a groove. 熔炉、机器这类贴图带黑边的方块，不再像外面又套了一层壳：墙到头的地方黑边是平的，两个方块之间还是一道缝。
+- Faster: drawing the ground, light, clouds, water and anti-aliasing takes less graphics time. The default style gains a few percent, the Pixel style 20 to 30% in clear weather. Only the ten to twenty seconds in which rain clouds gather or break up cost more than before, because clouds are now drawn at full resolution. Figures are in docs/testing.md. 更快：画地面、光照、云、水面和抗锯齿都省了显卡时间，默认风格快百分之几，像素风格晴天里快两三成。只有雨云聚拢、散开的那十几秒比以前费一些，因为云改成按整个屏幕的分辨率画了。具体数字在 docs/testing.zh-CN.md。
+- Distant spruces and other evergreens no longer turn red in autumn and green again as you walk up to them. 远处的云杉等常绿树，秋天不再是远看发红、走近又变绿。
+- Corners of snow, quartz and other very white blocks are less dark, and footprints in shaded snow are a calmer blue. 雪、石英这类很白的方块，角落没那么黑了；阴影里雪地上的脚印也没那么蓝。
+- The ring that ice clouds draw around the moon is soft and faint instead of a hard circle, lily pads no longer turn white in winter, and snow sparkles less at night. 薄云在月亮周围画出的那一圈又淡又柔，不再是一个生硬的圆；冬天睡莲不再变白；夜里雪地上的亮点少一些。
+- 320 options, four of them new. The settings menu uses standard terms throughout, and every description says what an option does, which way it goes, what it needs and what it costs. Nothing was moved or reset: your settings carry over. 共 320 个选项，新增 4 个。设置菜单统一改用规范术语，每项说明写明作用、取值方向、依赖的选项和性能开销。选项的位置和取值没有变，原有设置照常沿用。
+
+**GTNH Lumen Fix (companion mod / 配套模组)**
+
+- On a server, other players now leave footprints, send rings across the water and push plants aside, just like you and the animals. Before, the mod skipped them, which never showed in single player. Everyone who wants to see it needs the mod. 联机时，别的玩家也会留下脚印、荡开水波、让花草让路，和你自己、动物一样。以前漏掉了他们，单机看不出来。谁想看到，谁就要装。
+- While the sun moves, the shadows of the terrain are redrawn at an even pace, ten times a second, instead of more than twenty times in uneven bursts. That means fewer slow frames and a few more frames per second; the shadows look the same. 太阳走动时，地形的影子改成均匀地一秒重画 10 遍，不再忽快忽慢地画二十多遍：突然变慢的帧少了，帧数也高一点，影子看上去一样。
+- Names that are too long for their cell on the picture page of the presets are drawn a little smaller instead of being cut off. 带图的预设页上，放不下的名字缩小一点，不再截掉字母。
+- The picture page of the presets and the notices for new solar terms use the same standard terms as the menu. 带图的预设页和节气提示，也改用和菜单一样的规范用语。
+
 ## 0.5
 
 Update both files, and the PBR pack if you use it. 两个文件都要换，用着 PBR 材质包的话也一起换。

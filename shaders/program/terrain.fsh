@@ -1,27 +1,37 @@
 #include "/lib/common.glsl"
+#include "/lib/card.glsl"
 uniform sampler2D gtexture;
 in vec2 uv, lm;
-in vec3 tint;
-flat in vec2 surface;
-flat in vec4 sprite;
-in vec3 place;
-flat in vec4 light;                 // 太阳或月亮的方向；最后一个数是贴图缩小了几级
+in vec3 tint, place;
+flat in uint face, wall;            // 这个面的法线、材质、各种记号，见 card.glsl
+flat in int tag;                    // 低 16 位是 block.properties 里的编号，再往上是这个面旁边哪里有薄雪，见 tracks.glsl
 #ifndef CUTOUT
 in float whole;                     // 1 是铺满方块的一整面
+flat in uvec3 cut;                  // 贴图在图集里从哪一格开始、有多大，图集有多大
+flat in uvec2 axes;                 // 贴图的横着朝哪边，这个面朝哪边
+flat in vec2 sunRay;                // 阳光每往外走一格，在贴图上横着、竖着走几格
+flat in vec2 usual;                 // 整张贴图平常多亮、多鲜艳
 #endif
-flat in int what;                   // block.properties 里的编号
+#if defined ORE_PULSE && (defined GLOWING_ORES || MODE == 1)
+flat in float pulse;
+#endif
 #include "/lib/season.glsl"
 #ifdef SEASONAL
-flat in vec4 rest;                  // 这个季节草木的颜色怎么改，见 season.glsl 的 seasonShift
-flat in vec3 flower;
-#else
-const vec4 rest = vec4(0.0, 0.0, 0.0, 1.0);
-const vec3 flower = vec3(0.0);
+flat in uvec4 hues;                 // 这个季节草木的颜色怎么改，见 season.glsl 的 seasonShift
 #endif
 #include "/lib/lava.glsl"
 #include "/lib/sparkle.glsl"
+uniform vec3 shadowLightPosition;
+uniform float sunAngle;
+/** 太阳或月亮的方向。整屏都一样，用到时现算，不占着地方。 */
+vec3 sunward() { return normalize(mat3(gbufferModelViewInverse) * shadowLightPosition); }
+#define PIT_SUN sunward()
 #include "/lib/tracks.glsl"
 #include "/lib/marks.glsl"
+#ifdef SNOW_EDGES
+#define TOPS_READ
+#include "/lib/toplight.glsl"
+#endif
 #ifdef MARKED
 in float ground;
 #endif
@@ -29,98 +39,108 @@ in float ground;
 layout(location = 0) out vec4 color;
 layout(location = 1) out vec4 data;
 
+#ifdef SNOW_EDGES
+/** top 上面积了多少光影画的雪，和 snow.csh 算的一样：屋檐下、灯旁边积不住。top 是盖着雪的那个顶面上的一点，往下挪了一丝。 */
+float lying(vec3 top) {
+    float white = float(tag >> 25) / 63.0;
+    if (white <= 0.0) return 0.0;
+    vec2 there = topLight(snowCell(top), int(floor(top.y + fract(cameraPosition.y))) + int(floor(cameraPosition.y)));
+    return white * keeps(abs(there.x - lm.x) < 0.30 && abs(there.y - lm.y) < 0.20 ? there : lm);         // 顶面还没画过的，没有记下来，差得很远，就用这里自己的
+}
+/** 侧面上的这一点，雪是从哪个顶面上来的：上半截是从自己头顶挂下来的，下半截是在跟前的地上堆起来的。 */
+vec3 topOf(vec3 n) { return rowAt(place) > 8.5 ? place - n * 0.03 - vec3(0.0, 3e-5, 0.0) : place + n * 0.03 - vec3(0.0, 1.0, 0.0); }
+/** 这一小格盖着挂下来、堆起来的雪。n 是这个面朝哪边，drape 见 drapeAt。 */
+void snowed(vec3 n, vec3 drape, out vec3 paint, out uint facing, out uint made, out float mark) {
+    paint = vec3(0.76, 0.81, 0.89) * (n.y > 0.5 ? 1.0 : 1.0 + (flakes(snowCell(place - n * 0.03) + ivec2(rowAt(place) * vec2(5.0, 11.0))).a - 0.5) * 0.10);
+    facing = foldNormal(normalize(n + vec3(abs(n.x) > 0.5 ? 0.0 : drape.z, drape.y, abs(n.x) > 0.5 ? drape.z : 0.0) * min(SNOW_RELIEF, 1.5)));
+    made = uint(M_BLOCK);
+    mark = n.y > 0.5 ? packSnowTop(1.0) : packCarve(1.0, false);
+}
+#endif
+
 #ifdef PBR_PACK
 uniform sampler2D normals, specular;    // 材质包画的凹凸和反光，格式是 LabPBR
-bool mapped = false;                    // 这种方块包里有没有画
-
-/** 反光图：红是光滑度，绿 230 以上是金属，透明度是自己发多少光（255 是不发光）。 */
-void polish(vec4 s, inout int mat, inout float param) {
-    if (s.a > 0.004 && s.a < 0.998) { mat = M_GLOW; param = s.a; }
-    else { mat = M_PBR; param = (floor(saturate(s.r) * 15.0 + 0.5) + (s.g > 0.9 ? 16.0 : 0.0)) / 31.0; }
-}
-#else
-const bool mapped = false;
+/** 反光图：红是光滑度，绿 230 以上是金属，透明度是自己发多少光（255 是不发光）。返回材质编号和参数，见 card.glsl。 */
+uint polished(vec4 s) { return s.a > 0.004 && s.a < 0.998 ? material(M_GLOW, s.a) : uint(M_PBR) | uint(saturate(s.r) * 15.0 + 0.5) + (s.g > 0.9 ? 16u : 0u) << 4; }
 #endif
 
 #ifndef CUTOUT
-/** 整张贴图的平均颜色。 */
-vec3 averageOf(sampler2D t) {
-    float top = light.w;
-    if (top >= 4.0) return textureLod(t, sprite.xy, 4.0).rgb;
-    vec2 q = sprite.zw * 0.5;                       // 没开多级贴图，取几处凑合
-    return (textureLod(t, sprite.xy + q, top).rgb + textureLod(t, sprite.xy - q, top).rgb + textureLod(t, sprite.xy + vec2(q.x, -q.y), top).rgb + textureLod(t, sprite.xy + vec2(-q.x, q.y), top).rgb) * 0.25;
-}
+// ---------- 立体贴图 ----------
+// 循环里一直留着的数越少，显卡同时能算的像素越多，所以这里省得很细：格子都用图集里的整数坐标，方向都换算到贴图的横、竖、往外三个方向上
 
 float vivid(vec3 c) { float hi = max(c.r, max(c.g, c.b)); return (hi - min(c.r, min(c.g, c.b))) / max(hi, 0.05); }
 /** 这个颜色在整张贴图里算多低，0 是表面。比整张贴图暗的是缝；比整张贴图灰的也是缝（砖墙的灰缝），更鲜艳的是砖本身、矿石的矿点。 */
-float lowness(vec3 c, vec3 mean) {
-    float m = max(luma(mean), 0.06), dark = max((m - luma(c)) / m, 0.0) * 2.3, rich = (vivid(c) - vivid(mean)) * 3.0;
-    return max(dark - max(rich, 0.0), -rich);
-}
+float lowness(vec3 c) { float rich = vivid(c) * 3.0 - usual.y; return max(max(2.3 - luma(c) * usual.x, 0.0) - max(rich, 0.0), -rich); }
 /** 是不是慢慢变暗的（机器外壳上光滑的明暗过渡），不是缝。和自己周围 8×8 或者 4×4 的平均差不多就是；缝和周围差得多。 */
 bool smoothly(vec3 c, ivec2 texel) {
-    if (light.w < 3.0) return false;
+    if ((wall & 15u * LEVELS) < 3u * LEVELS) return false;
     float l = luma(c);
     return abs(luma(texelFetch(gtexture, texel >> 3, 3).rgb) - l) < 0.13 * max(l, 0.05) || abs(luma(texelFetch(gtexture, texel >> 2, 2).rgb) - l) < 0.08 * max(l, 0.05);
 }
+/** 走到旁边一块去了的格子，换成这张贴图里对应的那一格。 */
+ivec2 homed(ivec2 texel) {
+    ivec2 low = unfold(cut.x), wide = unfold(cut.y);
+    return texel + wide * (ivec2(lessThan(texel, low)) - ivec2(greaterThanEqual(texel, low + wide)));
+}
 /** 这一格贴图像素陷下去多深，0 到 1。分成四级，免得到处是碎小的台阶。 */
-float sunk(vec2 cell, ivec2 corner, vec2 wide, vec3 mean) {
-    ivec2 texel = corner + ivec2(mod(cell, wide));
+float sunk(ivec2 texel) {
 #ifdef PBR_PACK
-    if (mapped) return 1.0 - texelFetch(normals, texel, 0).a;
+    if ((wall & MAPPED) != 0u) return 1.0 - texelFetch(normals, texel, 0).a;
 #endif
     vec3 c = texelFetch(gtexture, texel, 0).rgb;
-    float own = lowness(c, mean);
+    float own = lowness(c);
     return own < 0.24 || smoothly(c, texel) ? 0.0 : floor(saturate(own - 0.12) * 4.0 + 0.5) * 0.25;
-}
-#ifdef COLORED_LIGHT
-#include "/lib/voxel.glsl"
-uniform usampler3D voxel_at;
-bool blockAt(vec3 p) { return (texelFetch(voxel_at, voxelCell(p), 0).r & 1u) != 0u; }
-#endif
-/** 视线在凹处里走到了贴图的边。边外面还是同一面墙的话，接着往下一块的贴图里走；是墙角、拐角、方块不满一格的话，就到此为止。
-    不分清楚的话，会照着贴图另一头画出一片立着的薄边，可那里根本没有方块。
-    at 是走到的位置，along 是往哪边走，n 是这个面朝哪边。 */
-bool goesOn(vec3 at, vec3 along, vec3 n) {
-    if (whole < 0.999) return false;
-#ifdef COLORED_LIGHT
-    if (!nearEnough(at)) return true;                       // 远处看不出薄边
-    vec3 p = at + along * 0.3;
-    return blockAt(p - n * 0.3) && !blockAt(p + n * 0.3);
-#else
-    return false;
-#endif
-}
-/** 贴图的横、竖各朝哪边、走一个贴图像素是多远，是拿相邻屏幕像素的差算的。图集有八千多个像素宽，脸贴着方块看时，差值只剩最后一两位，方向和长短每个像素都在抖，凹处的边就毛了。
-    平平正正的方块面，这两个方向必定顺着坐标轴，一格正好铺一张图：差得不多就直接取准。per 是一格有几个贴图像素，full 是不是铺满方块的一整面（是的话方向一定准，长短也放得更宽）。 */
-vec3 exactly(vec3 v, float per, bool full) {
-    float len = max(length(v), 1e-9), big = max(abs(v.x), max(abs(v.y), abs(v.z)));
-    if (!full && big < 0.9 * len) return v;
-    return sign(v) * step(big, abs(v)) * (abs(len * per - 1.0) < (full ? 0.45 : 0.3) ? 1.0 / per : len);
 }
 bool leafy(vec3 c) { return c.g > max(c.r, c.b) * 1.06; }
 /** 从贴图这一边走出去，再从对边走进来，两头对不对得上。草方块的侧面上边是草、下边是土，绕过去的话，土的底下会漏出一条绿线。 */
-bool joins(ivec2 corner, vec2 cell, vec2 next, vec2 wide) { return leafy(texelFetch(gtexture, corner + ivec2(mod(cell, wide)), 0).rgb) == leafy(texelFetch(gtexture, corner + ivec2(mod(next, wide)), 0).rgb); }
+bool joins(ivec2 a, ivec2 b) { return leafy(texelFetch(gtexture, homed(a), 0).rgb) == leafy(texelFetch(gtexture, homed(b), 0).rgb); }
 /** 上下左右一个低的都没有，就是孤零零一个暗点（沙子、土路上的），不该陷下去，不然像奶酪。只用在视线碰到的第一格：从那里走到的低处都是和它连着的。 */
-bool lonely(vec2 cell, ivec2 corner, vec2 wide, vec3 mean) {
-    for (int i = 0; i < 4; i++) {
-        vec2 step_ = i < 2 ? vec2(float(i) * 2.0 - 1.0, 0.0) : vec2(0.0, float(i) * 2.0 - 5.0);
-        if (lowness(texelFetch(gtexture, corner + ivec2(mod(cell + step_, wide)), 0).rgb, mean) >= 0.24) return false;
-    }
+bool lonely(ivec2 texel) {
+    for (int i = 0; i < 4; i++) if (lowness(texelFetch(gtexture, homed(texel + (i < 2 ? ivec2(i * 2 - 1, 0) : ivec2(0, i * 2 - 5))), 0).rgb) >= 0.24) return false;
     return true;
 }
-uniform float sunAngle;
+/** 四边外面是什么，见 terrain.vsh 的 wallEnds。不满一格的方块，四边都算到头。 */
+uint endsOf() {
+#ifdef COLORED_LIGHT
+    return whole > 0.999 ? wall & 255u : 15u * RIMS;
+#else
+    return 0u;
+#endif
+}
+/** 墙的最外沿有几格宽：一格方块的十六分之一。那里不往下陷：很多方块贴图最外一圈是黑边，陷下去的话，黑边还贴在方块原来的外沿上，看着像外面又套了一层壳。 */
+ivec2 rimLow(uint ends, ivec2 wide) { return ivec2((ends & RIMS) != 0u ? wide.x + 15 >> 4 : 0, (ends & RIMS << 2) != 0u ? wide.y + 15 >> 4 : 0); }
+ivec2 rimHigh(uint ends, ivec2 wide) { return ivec2((ends & RIMS << 1) != 0u ? wide.x >> 4 : 0, (ends & RIMS << 3) != 0u ? wide.y >> 4 : 0); }
+/** 从 texel 出发，走到多远时会碰到墙的最外沿、贴图的边：到那时才用得着细看（beyond），路上不用每一步都比。go 是横着、竖着走一格算多远（带正负，正的往右、往下），next 是走到横着、竖着的下一格算多远。 */
+float checkAt(uint ends, ivec2 texel, vec2 go, vec2 next) {
+    ivec2 wide = unfold(cut.y), low = unfold(cut.x), high = low + wide - rimHigh(ends, wide);
+    low += rimLow(ends, wide) - 1;
+    vec2 at = next + abs(go) * vec2((go.x > 0.0 ? high.x - texel.x : texel.x - low.x) - 1, (go.y > 0.0 ? high.y - texel.y : texel.y - low.y) - 1);
+    return min(at.x, at.y) * 0.9999 - 1e-4;                                                          // 宁可早一点点看，不能漏
+}
+/** texel 这一格是哪里：0 是贴图里面，没什么特别；1 是墙的最外沿，不陷下去；2 是出了贴图的边，外面还是同一面墙，接着往下一块的贴图里走；3 是墙角、拐角、方块不满一格，到此为止。
+    不分清楚的话，会照着贴图另一头画出一片立着的薄边，可那里根本没有方块。 */
+int beyond(uint ends, ivec2 texel) {
+    ivec2 wide = unfold(cut.y);
+    texel -= unfold(cut.x);
+    if (texel.x < 0 || texel.y < 0 || texel.x >= wide.x || texel.y >= wide.y) return (ends & GOES << (texel.x < 0 ? 0 : texel.x >= wide.x ? 1 : texel.y < 0 ? 2 : 3)) != 0u ? 2 : 3;
+    return any(lessThan(texel, rimLow(ends, wide))) || any(greaterThanEqual(texel, wide - rimHigh(ends, wide))) ? 1 : 0;
+}
+/** 走到旁边一块去了以后，那个方向上两头都当成还是同一面墙。state 见 main 里往凹处走的那一段。 */
+uint endsAfter(int state) {
+    uint ends = endsOf();
+    if ((state & 64) != 0) ends = ends & ~(3u * RIMS) | 3u * GOES;
+    if ((state & 128) != 0) ends = ends & ~(12u * RIMS) | 12u * GOES;
+    return ends;
+}
+#ifdef PBR_PACK
+#define MAPPED_HERE ((wall & MAPPED) != 0u)
+#else
+#define MAPPED_HERE false
+#endif
+/** 最深陷下去几个贴图像素。 */
+#define DEEPEST (CARVE * 1.5 / 16.0 * float(min(int(cut.y & 65535u), int(cut.y >> 16))))
 /** 这里看不看得出灯光：夜里、屋里、洞里才看得出，大白天的露天看不出来，不用算。日出日落时慢慢接上。 */
 float lampSeen() { return max(sunAngle < 0.25 ? smoothstep(0.03, 0.0, sunAngle) : smoothstep(0.46, 0.50, sunAngle), smoothstep(-0.10, 0.15, lm.x - lm.y)); }
-/** 灯光斜着照过来，朝着灯的一面亮一点、背着的一面暗一点，平的地方不变。返回灯在哪边、有多偏，和法线一点乘就是要亮多少。
-    灯在哪边：方块光在这个面上往哪边变亮，灯就在哪边。from 是这个面本来朝哪边。要在往凹处里走之前算好：只留三个数，走的时候少占地方，整屏都快一些。 */
-vec3 lampSide(vec3 from, vec3 px, vec3 py, float lx, float ly) {
-    float area = dot(cross(px, py), from);
-    if (abs(area) < 1e-12) return vec3(0.0);
-    vec3 to = (cross(py, from) * lx + cross(from, px) * ly) / area;                  // 沿着这个方向走一格，方块光亮多少
-    float fast = length(to);
-    return to * (0.17 * LAMP_RELIEF * smoothstep(0.010, 0.050, fast) / max(fast, 1e-6));                // 一格差不到一级的，是好几盏灯混在一起，不分方向
-}
 #endif
 
 void main() {
@@ -130,195 +150,280 @@ void main() {
     vec4 c = texture(gtexture, uv);
 #endif
 #ifdef CUTOUT
-    if (c.a < 0.1) discard;
+    if (c.a < 0.1 && (tag < 65536 || (tag & 65535) == 10036)) discard;
 #endif
-    color = vec4(toLinear(c.rgb * tint), 1.0);
-    data = vec4(surface.x, pack2(lm), surface.y, 1.0);
+    // 颜色、法线、材质、方块光、立体贴图的记号，最后一起写出去
+    vec3 paint = toLinear(c.rgb * tint);
+    uint facing = face & 65535u, made = face >> 16;
+    float lamp = lm.x, mark = 1.0;
+#if defined CUTOUT && defined SNOW_EDGES
+    vec3 drape = vec3(0.0);                                                                 // 挂在树叶边上的雪；还有草方块侧面上单独画的那圈草边，不然它会盖在挂着的雪上面
+    if (tag > 65535 && (tag & 65535) != 10036) {
+        vec3 n = unfoldNormal(facing);
+        int hint = tag >> 16 & 511;
+        drape = n.y > 0.5 ? vec3(strayAt(place, hint, lying(place - vec3(0.0, 0.02, 0.0))), 0.0, 0.0) : drapeAt(place, n, hint, lying(topOf(n)), (tag & 65535) == 10004);
+        if (drape.x > 0.5) snowed(n, drape, paint, facing, made, mark);
+        else if (c.a < 0.1) discard;                                                         // 树叶的洞，挂着雪的地方要补实
+    }
+    if (drape.x < 0.5) {
+#endif
 #ifndef CUTOUT
+    // 下面一段里，一直留着的数能少一个是一个：要用时能从这个面的记号里现算的，就不先算好放着
 #ifdef PBR_PACK
     const bool ALWAYS = true;           // 用材质包的话，反光和凹凸都要读
 #else
     const bool ALWAYS = false;
 #endif
-    if ((ALWAYS || RELIEF > 0.0 || CARVE > 0.0) && sprite.z > 0.0) {
-        vec2 size = vec2(textureSize(gtexture, 0)), dx = dFdx(uv) * size, dy = dFdy(uv) * size;             // 一个屏幕像素走几个贴图像素。图集很大，不先乘上大小，后面的数会小到被当成 0
-        vec3 px = dFdx(place), py = dFdy(place);                                                        // 求变化率的都放在分支外面，不然显卡会两边都跑，慢很多
-        float lx = LAMP_RELIEF > 0.0 ? dFdx(lm.x) : 0.0, ly = LAMP_RELIEF > 0.0 ? dFdy(lm.x) : 0.0;
-        float det = dx.x * dy.y - dx.y * dy.x, tight = sqrt(abs(det)), wider = max(length(dx), length(dy));          // 一个屏幕像素盖住几个贴图像素：平均下来，和最挤的那个方向
+    if ((ALWAYS || RELIEF > 0.0 || CARVE > 0.0) && (wall & RAISED) != 0u) {
+        vec2 at = uv * vec2(unfold(cut.z)) - vec2(unfold(cut.x)), dx = dFdx(at), dy = dFdy(at);                // 在贴图的第几格；一个屏幕像素走几个贴图像素。求变化率的都放在分支外面，不然显卡会两边都跑，慢很多
+        float det = dx.x * dy.y - dx.y * dy.x, tight = sqrt(abs(det)), wider = sqrt(max(dot(dx, dx), dot(dy, dy)));          // 一个屏幕像素盖住几个贴图像素：平均下来，和最挤的那个方向
+        vec2 rise = LAMP_RELIEF > 0.0 ? (vec2(dy.y, -dy.x) * dFdx(lm.x) + vec2(-dx.y, dx.x) * dFdy(lm.x)) / det : vec2(0.0);                // 在贴图上横着、竖着走一格，方块光亮多少
         // 立体效果做到多远。要按平均的算：斜着看地面，贴图只在一个方向上挤，按最挤的算，脚下六七格就没了
         const float REACH = max(CARVE_RANGE / 64.0, 0.5);
         float near = min(saturate(3.0 - 3.0 * length(place) / CARVE_RANGE), saturate(2.5 - 2.5 * tight / REACH));
         if (abs(det) < 1e-7) near = 0.0;                                                                // 贴图坐标缩成一条线的怪方块，算不出方向
-        bool carve = CARVE > 0.0 && min(sprite.z * size.x, sprite.w * size.y) > 3.5;
-        vec3 mean = vec3(0.5);
-        vec2 wide = round(sprite.zw * 2.0 * size), at = clamp((uv - sprite.xy + sprite.zw) * size, vec2(0.0), max(wide - 0.001, vec2(0.0))), cell = floor(at);              // 贴图多大、现在在第几个像素
-        ivec2 corner = ivec2(round((sprite.xy - sprite.zw) * size));
+        ivec2 texel = unfold(cut.x) + clamp(ivec2(floor(at)), ivec2(0), max(unfold(cut.y) - 1, ivec2(0)));
+        bool carve = (wall & CARVED) != 0u;
 #ifdef PBR_PACK
-        bool crowded = wider > 1.0;
-        mapped = dot(textureLod(specular, sprite.xy, 3.0), vec4(1.0)) > 0.0;                              // 包里没有的，反光图是全 0
-        if (mapped && carve) carve = texelFetch(normals, corner + ivec2(mod(cell, wide)), 0).a < 0.995;           // 本来就在表面，不用往里走
-#endif
-        if (carve && near > 0.0 && !mapped) {
-            mean = averageOf(gtexture);
-            if (lowness(c.rgb, mean) < 0.24 || smoothly(c.rgb, corner + ivec2(mod(cell, wide))) || lonely(cell, corner, wide, mean)) near = 0.0;                    // 本来就在表面，不用往里走。大多数像素在这里就结束了
+        vec4 bump = vec4(0.5, 0.5, 1.0, 1.0);
+        if (near > 0.0 && MAPPED_HERE) {
+            bump = texelFetch(normals, texel, 0);
+            carve = carve && bump.a < 0.995;                                                            // 本来就在表面，不用往里走
         }
-        uint k = uint(surface.y * 65535.0 + 0.5);
-        int mat = int(k & 15u);
-        float param = float(k >> 4 & 31u) / 31.0;
+#endif
+        if (near > 0.0 && carve && !MAPPED_HERE && (lowness(c.rgb) < 0.24 || smoothly(c.rgb, texel) || lonely(texel))) near = 0.0;                    // 本来就在表面，不用往里走。大多数像素在这里就结束了
         if (near > 0.0) {
-            vec3 n = octDecode(unpack2(surface.x));
-            bool top = n.y > 0.9;
-            float lampy = LAMP_RELIEF > 0.0 && lm.x > 0.02 ? lampSeen() : 0.0;
-            vec3 lampTo = lampy > 0.0 ? lampSide(n, px, py, lx, ly) * lampy : vec3(0.0);
-            det = abs(det) < 1e-9 ? 1e-9 : det;
-            vec3 t = (px * dy.y - py * dx.y) / det, b = (py * dx.x - px * dy.x) / det;                      // 贴图横竖两个方向上，走一个贴图像素在世界里是多少
-            if (max(abs(n.x), max(abs(n.y), abs(n.z))) > 0.995) { bool full = whole > 0.999; t = exactly(t, wide.x, full); b = exactly(b, wide.y, full); }
-            float lit = 1.0;
-            if (carve) {
-                vec3 eye = normalize(gbufferModelViewInverse[3].xyz - place);
-                float unit = length(t), deep = CARVE * 1.5 * min(wide.x, wide.y) / 16.0 * near;               // 最深陷下去几个贴图像素
-                vec2 tb = vec2(dot(eye, t) / dot(t, t), dot(eye, b) / dot(b, b)), go = -tb * unit / max(dot(eye, n), 0.12);       // 视线每深入一个像素，横着走几个
-                go += vec2(lessThan(abs(go), vec2(1e-4))) * 1e-4;
-                vec2 dirs = sign(go), cross_ = (cell + max(dirs, 0.0) - at) / go, more = abs(1.0 / go);
-                vec3 face = n;
-                float floor_ = sunk(cell, corner, wide, mean) * deep, z = 0.0;
-                vec2 from = cell;
-                for (int i = 0; i < 14; i++) {
-                    float leave = min(cross_.x, cross_.y);
-                    if (floor_ <= leave) { z = floor_; break; }                        // 碰到这一格的底
-                    bool side = cross_.x < cross_.y;
-                    float to = side ? cell.x + dirs.x : cell.y + dirs.y;
-                    if ((to == -1.0 || to == (side ? wide.x : wide.y)) && (!goesOn(place + (t * go.x + b * go.y) * leave, side ? normalize(t) * dirs.x : normalize(b) * dirs.y, n) || !joins(corner, cell, side ? vec2(to, cell.y) : vec2(cell.x, to), wide))) { z = floor_; break; }          // 墙到头了：底一直平着通到边上
-                    from = cell;
-                    if (side) { cell.x += dirs.x; cross_.x += more.x; } else { cell.y += dirs.y; cross_.y += more.y; }
-                    z = leave;
-                    float next = sunk(cell, corner, wide, mean) * deep;
-                    if (next < z) { face = side ? -dirs.x * normalize(t) : -dirs.y * normalize(b); break; }          // 碰到下一格的侧壁
-                    floor_ = next;
-                    from = cell;
+            vec3 q;                                                                                     // 碰到的那一面朝哪边：贴图的横、竖、往外各多少
+            float lit;
+            uint lampTo = 0u;                                                                           // 灯在贴图的哪边、有多偏，两个数并在一起
+            if (LAMP_RELIEF > 0.0 && lm.x > 0.02) {
+                // 灯光斜着照过来，朝着灯的一面亮一点、背着的一面暗一点，平的地方不变。灯在哪边：方块光往哪边变亮，灯就在哪边。一格差不到一级的，是好几盏灯混在一起，不分方向
+                float seen = lampSeen();
+                if (seen > 0.0) {
+                    rise *= whole > 0.999 ? vec2(unfold(cut.y)) : vec2(max(max(int(cut.y & 65535u), int(cut.y >> 16)), 16));                               // 换成走一整格方块
+                    float fast = length(rise);
+                    lampTo = packHalf2x16(rise * (0.17 * LAMP_RELIEF * smoothstep(0.010, 0.050, fast) / max(fast, 1e-6) * seen));
                 }
-                // 从碰到的地方往太阳走，看会不会被旁边高起来的挡住
-                float up = dot(light.xyz, n);
+            }
+            if (carve && beyond(endsOf(), texel) == 0) {
+                // 从眼睛往凹处里走，一格一格地看先碰到底还是先碰到侧壁。深浅都按最深的地方算 1
+                int state = tight < 0.6 ? 0 : 256;                                                      // 低四位数走了几步；16、32 是横着、竖着走碰到了侧壁；64、128 是横着、竖着走到旁边一块去了；256 是太远了，不看影子
+                vec4 t = unpackSnorm4x8(axes.x);
+                vec3 n = unpackSnorm4x8(axes.y).xyz, eye = normalize(gbufferModelViewInverse[3].xyz - place);
+                vec2 go = -vec2(dot(eye, t.xyz), dot(eye, cross(t.xyz, n)) * t.w * (whole > 0.999 ? float(int(cut.y >> 16)) / float(int(cut.y & 65535u)) : 1.0)) / max(dot(eye, n), 0.12);       // 视线每深入一个贴图像素，横着、竖着走几个
+                go += vec2(lessThan(abs(go), vec2(1e-4))) * 1e-4;
+                go = 1.0 / (go * DEEPEST * near);                                                       // 横着、竖着走一格，视线深入多少
+                at -= floor(at);
+                vec2 next = abs(go) * mix(at, 1.0 - at, vec2(greaterThan(go, vec2(0.0))));              // 深入多少时，碰到横着、竖着的下一格
+                float check = checkAt(endsOf(), texel, go, next), low = sunk(texel), z = 0.0;
+                while ((state & 15) < 14) {
+                    z = min(next.x, next.y);
+                    if (low <= z) { z = low; break; }                                                   // 碰到这一格的底
+                    bool side = next.x < next.y;
+                    if (side) texel.x += go.x > 0.0 ? 1 : -1; else texel.y += go.y > 0.0 ? 1 : -1;
+                    int there = z > check ? beyond(endsAfter(state), texel) : 0;
+                    if (there > 1) {
+                        ivec2 was = texel;
+                        if (side) was.x -= go.x > 0.0 ? 1 : -1; else was.y -= go.y > 0.0 ? 1 : -1;
+                        if (there == 3 || !joins(was, texel)) { texel = was; z = low; break; }          // 墙到头了：底一直平着通到边上
+                        texel = homed(texel);
+                        state |= side ? 64 : 128;
+                        check = checkAt(endsAfter(state), texel, go, next + vec2(side, !side) * abs(go));
+                    }
+                    low = there == 1 ? 0.0 : sunk(texel);
+                    if (low < z) { state |= side ? 16 : 32; break; }                                     // 碰到下一格的侧壁
+                    if (side) next.x += abs(go.x); else next.y += abs(go.y);
+                    state++;
+                }
+                float deep = DEEPEST * near;                                                            // 最深的地方陷下去几个贴图像素
+                lit = 1.0;
 #if !defined NETHER && defined SHADOWS
-                if (tight < 0.6 && up > 0.02 && z > 0.05 && dot(light.xyz, face) > 0.0) {                    // 太远的，凹处里的影子还不到一个像素宽
-                    vec2 ray = vec2(dot(light.xyz, t) / dot(t, t), dot(light.xyz, b) / dot(b, b)) * unit / max(up, 0.10), here = clamp(at + go * z, from, from + 1.0);
-                    ray += vec2(lessThan(abs(ray), vec2(1e-4))) * 1e-4;
-                    vec2 c = from, d2 = sign(ray), x2 = (c + max(d2, 0.0) - here) / ray, m2 = abs(1.0 / ray);
+                // 从碰到的地方往太阳走，看会不会被旁边高起来的挡住。太远的不看，凹处里的影子还不到一个像素宽；看不到天的地方也不看
+                if ((state & 256) == 0 && z * deep > 0.05 && sunRay.x < 1e8 && lm.y > 0.015 && ((state & 48) == 0 || ((state & 16) != 0 ? go.x * sunRay.x : go.y * sunRay.y) < 0.0)) {
+                    ivec2 from = texel;
+                    if ((state & 16) != 0) from.x -= go.x > 0.0 ? 1 : -1;
+                    if ((state & 32) != 0) from.y -= go.y > 0.0 ? 1 : -1;
+                    at = clamp((next - z) / abs(go), 0.0, 1.0);                                         // 离前面的边还有多远
+                    at = mix(1.0 - at, at, vec2(greaterThan(go * sunRay, vec2(0.0))));
+                    vec2 ray = 1.0 / (sunRay * vec2(1.0, whole > 0.999 ? float(int(cut.y >> 16)) / float(int(cut.y & 65535u)) : 1.0) * deep);
+                    next = abs(ray) * at;
+                    float ends = checkAt(endsAfter(state), from, ray, next);
                     for (int i = 0; i < 8; i++) {
-                        float go2 = min(x2.x, x2.y);
-                        if (go2 >= z) break;                                           // 已经出了凹处
-                        bool side = x2.x < x2.y;
-                        float to = side ? c.x + d2.x : c.y + d2.y;
-                        if ((to == -1.0 || to == (side ? wide.x : wide.y)) && !goesOn(place + t * (here.x - at.x + ray.x * go2) + b * (here.y - at.y + ray.y * go2), side ? normalize(t) * d2.x : normalize(b) * d2.y, n)) break;            // 墙到头了，外面没有东西挡太阳
-                        if (x2.x < x2.y) { c.x += d2.x; x2.x += m2.x; } else { c.y += d2.y; x2.y += m2.y; }
-                        if (sunk(c, corner, wide, mean) * deep < z - go2 - 0.02) { lit = 0.0; break; }
+                        float up = min(next.x, next.y);
+                        if (up >= z) break;                                                             // 已经出了凹处
+                        bool side = next.x < next.y;
+                        if (side) { from.x += ray.x > 0.0 ? 1 : -1; next.x += abs(ray.x); } else { from.y += ray.y > 0.0 ? 1 : -1; next.y += abs(ray.y); }
+                        int there = up > ends ? beyond(endsAfter(state), from) : 0;
+                        if (there == 3) break;                                                          // 墙到头了，外面没有东西挡太阳
+                        if ((there == 1 ? 0.0 : sunk(homed(from))) < z - up - 0.02 / deep) { lit = 0.0; break; }
                     }
                 }
 #endif
-                vec3 found = texelFetch(gtexture, corner + ivec2(mod(cell, wide)), 0).rgb;
-                color.rgb = mix(color.rgb, toLinear(found * tint), saturate(near * 4.0) * saturate(1.7 - wider)) * (1.0 - 0.32 * z / max(deep, 0.5));             // 远处用取过平均的颜色，不然会闪。越深越暗。要和这张贴图最深能到多少比：64×64 的深得多，照 16×16 的算会变成负数
-                n = face;
-            } else if (RELIEF > 0.0 && !mapped) {
-            // 亮的像素当成高一点，和旁边的比，算出斜面
-            vec2 e = 1.0 / size, room = max(sprite.zw - e * 0.5, vec2(0.0)), mid = uv - sprite.xy;
-            float h = luma(c.rgb), hx = luma(textureLod(gtexture, sprite.xy + clamp(mid + vec2(e.x, 0.0), -room, room), 0.0).rgb), hy = luma(textureLod(gtexture, sprite.xy + clamp(mid + vec2(0.0, e.y), -room, room), 0.0).rgb);
-            n = normalize(n + (normalize(t) * (h - hx) + normalize(b) * (h - hy)) * RELIEF * 1.7 * near);
-            }
+                float sharp = saturate(near * 4.0) * saturate(1.7 - wider);                             // 远处用取过平均的颜色，不然会闪
+                c.rgb = toLinear(texelFetch(gtexture, texel, 0).rgb * tint);
+                if (sharp < 1.0) c.rgb = mix(toLinear(textureLod(gtexture, uv, max(log2(wider) - 0.6, 0.0)).rgb * tint), c.rgb, sharp);
+                paint = c.rgb * (1.0 - 0.32 * z * min(deep * 2.0, 1.0));                                // 越深越暗
+                q = (state & 16) != 0 ? vec3(go.x > 0.0 ? -1.0 : 1.0, 0.0, 0.0) : (state & 32) != 0 ? vec3(0.0, go.y > 0.0 ? -1.0 : 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
 #ifdef PBR_PACK
-            if (mapped && dot(n, octDecode(unpack2(surface.x))) > 0.99) {                                // 侧壁不用再歪了
-                vec2 lean = (texelFetch(normals, corner + ivec2(mod(cell, wide)), 0).xy * 2.0 - 1.0) * near * saturate(1.7 - wider);                 // 远处慢慢变平：不要一下子没了，也不要细得一闪一闪
-                n = normalize(normalize(t) * lean.x + normalize(b) * lean.y + n * sqrt(max(1.0 - dot(lean, lean), 0.05)));
+                bump = texelFetch(normals, texel, 0);
+#endif
+            } else if (!carve && RELIEF > 0.0 && !MAPPED_HERE) {
+                // 亮的像素当成高一点，和旁边的比，算出斜面
+                ivec2 last = unfold(cut.x) + unfold(cut.y) - 1;
+                vec2 fall = vec2(luma(texelFetch(gtexture, ivec2(min(texel.x + 1, last.x), texel.y), 0).rgb), luma(texelFetch(gtexture, ivec2(texel.x, min(texel.y + 1, last.y)), 0).rgb));
+                q = normalize(vec3((luma(c.rgb) - fall) * RELIEF * 1.7 * near, 1.0));
+                lit = 1.0;
+            } else { q = vec3(0.0, 0.0, 1.0); lit = 1.0; }
+#ifdef PBR_PACK
+            if (MAPPED_HERE && q.z > 0.99) {                                                                  // 侧壁不用再歪了
+                vec2 lean = (bump.xy * 2.0 - 1.0) * near * saturate(1.7 - wider);                         // 远处慢慢变平：不要一下子没了，也不要细得一闪一闪
+                q = normalize(vec3(lean, sqrt(max(1.0 - dot(lean, lean), 0.05))));
             }
 #endif
-            if (lampy > 0.0) data.y = pack2(vec2(saturate(lm.x * (1.0 + dot(n, lampTo))), lm.y));
-            data.x = pack2(octEncode(n));
-            data.a = packCarve(lit, top);
+            lamp = saturate(lamp * (1.0 + dot(q.xy, unpackHalf2x16(lampTo))));
+            vec4 t = unpackSnorm4x8(axes.x);
+            vec3 n = unpackSnorm4x8(axes.y).xyz;
+            facing = foldNormal(normalize(t.xyz * q.x + cross(t.xyz, n) * (t.w * q.y) + n * q.z));
+            mark = packCarve(lit, n.y > 0.9);
         }
 #ifdef PBR_PACK
-        if (mapped) {
-            ivec2 here = corner + ivec2(mod(cell, wide));
-            vec4 shine = texelFetch(specular, here, 0);
-            float corner_ = texelFetch(normals, here, 0).b;
-            if (crowded) {                                                                               // 一个屏幕像素里不止一个贴图像素了，取平均。发不发光还是看自己那一格，不然一颗小灯会把整台机器带亮；一大半是金属就算金属
-                vec4 mean4 = textureGrad(specular, uv, dx / size, dy / size);
-                shine = vec4(mean4.r, step(0.5, mean4.g), 0.0, shine.a > 0.998 ? 1.0 : mean4.a);
-                corner_ = textureGrad(normals, uv, dx / size, dy / size).b;
+        if (MAPPED_HERE) {
+            vec4 shine;
+            if (wider > 1.0) {                                                                           // 一个屏幕像素里不止一个贴图像素了，取平均。发不发光还是看自己那一格，不然一颗小灯会把整台机器带亮；一大半是金属就算金属
+                float blur = log2(wider);
+                shine = textureLod(specular, uv, blur);
+                shine.g = step(0.5, shine.g);
+                if (shine.a < 0.998 && texelFetch(specular, texel, 0).a > 0.998) shine.a = 1.0;
+                bump.b = textureLod(normals, uv, blur).b;
+            } else {
+                shine = texelFetch(specular, texel, 0);
+                if (near <= 0.0) bump.b = texelFetch(normals, texel, 0).b;
             }
-            polish(shine, mat, param);
-            color.rgb *= mix(1.0, corner_, 0.75);                                                       // 角落、缝里暗一些
-            near = 1.0;
+            made = polished(shine);
+            paint *= 0.25 + 0.75 * bump.b;                                                              // 角落、缝里暗一些
         }
 #endif
-        if (near > 0.0) data.z = surfaceTag(data.x, mat, param);
     }
 #elif defined PBR_PACK
-    if (sprite.z > 0.0) {
-        uint k = uint(surface.y * 65535.0 + 0.5);
-        int mat = int(k & 15u);
-        float param = float(k >> 4 & 31u) / 31.0;
+    if ((wall & RAISED) != 0u) {                            // 镂空的方块正中间常常是洞，不能只看那一处有没有材质
         vec4 s = textureLod(specular, uv, 0.0);
         if (dot(s, vec4(1.0)) > 0.0) {
-            polish(s, mat, param);
-            color.rgb *= mix(1.0, textureLod(normals, uv, 0.0).b, 0.75);
-            data.z = surfaceTag(data.x, mat, param);
+            made = polished(s);
+            paint *= 0.25 + 0.75 * textureLod(normals, uv, 0.0).b;
         }
     }
 #endif
+    int what = tag & 65535;
 #if defined ORE_PULSE && (defined GLOWING_ORES || MODE == 1)
-    if (what == 10030) data.z = surfaceTag(data.x, M_GLOW, saturate(sprite.w + (ign(gl_FragCoord.xy, frameCounter) - 0.5) / 31.0));               // 两档之间靠每帧换的噪点混出来
+    if (what == 10030) made = material(M_GLOW, pulse + (ign(gl_FragCoord.xy, frameCounter) - 0.5) / 31.0);               // 两档之间靠每帧换的噪点混出来
 #endif
-    if ((SEASON > 0 || GREEN_HUE != 0.0 || GREEN_VIVID != 1.0) && (what >= 10001 && what <= 10005 || what == 10007 || what == 10008)) {
+    if (what > 10000) {                                     // 登记过的方块才有下面这些
+    if ((SEASON > 0 || GREEN_HUE != 0.0 || GREEN_VIVID != 1.0) && (what <= 10005 || what == 10007 || what == 10008)) {
         // 庄稼、花、树苗是贴图上画好的颜色，不跟着变，熟没熟要看得出来；草和藤的颜色是游戏按地方染上去的，按这个认
-        if (what == 10004 || what == 10005 || what == 10008 || grassy(tint)) color.rgb = verdant(color.rgb, rest, flower);
+#ifdef SEASONAL
+        if (what == 10004 || what == 10005 || what == 10008 || grassy(tint)) paint = verdant(paint, vec4(unpackHalf2x16(hues.x), unpackHalf2x16(hues.y)), vec3(unpackHalf2x16(hues.z), unpackHalf2x16(hues.w).x));
+#else
+        if (what == 10004 || what == 10005 || what == 10008 || grassy(tint)) paint = verdant(paint, vec4(0.0, 0.0, 0.0, 1.0), vec3(0.0));
+#endif
     }
     if ((LAVA_FLOW > 0.0 || LAVA_COLOR != 0.0) && (what == 10011 || what == 10012)) {
         float coarse = max(length(dFdx(place)), length(dFdy(place))) * 16.0;
-        color.rgb = molten(color.rgb, place, octDecode(unpack2(surface.x)), what == 10011, coarse);
+        paint = molten(paint, place, unfoldNormal(face & 65535u), what == 10011, coarse);
     }
+    if (what == 10034 || what == 10036) {                   // 雪、冰、沙子
+        bool top = unfoldNormal(face & 65535u).y > 0.9;
 #ifndef NETHER
-    if (SNOW_SPARKLE > 0.0 && what == 10034) {
-        float coarse = max(length(dFdx(place)), length(dFdy(place))) * 16.0, spark = lm.y > 0.93 ? glintAt(place, octDecode(unpack2(surface.x)), normalize(place - gbufferModelViewInverse[3].xyz), light.xyz, coarse) : 0.0;                       // 天光差一点点就不画：水底的沙子不该闪
-        if (spark > 0.03) data.z = surfaceTag(data.x, M_GLINT, spark);
-    }
+        float coarse = max(length(dFdx(place)), length(dFdy(place))) * 16.0;                // 求变化率的不能放进下面的分支里
+        if (SNOW_SPARKLE > 0.0 && lm.y > 0.93) {            // 天光差一点点就不画：水底的沙子不该闪
+            float spark = glintAt(place, unfoldNormal(face & 65535u), normalize(place - gbufferModelViewInverse[3].xyz), sunward(), coarse, sunAngle < 0.5 ? 1.0 : 0.35);
+            if (spark > 0.03) made = material(M_GLINT, spark);
+        }
 #endif
-    if (what == 10034) color.rgb *= mix(1.0, pow(0.25 + 0.75 / max(max(tint.r, max(tint.g, tint.b)), 0.2), 2.2), smoothstep(0.70, 0.80, min(c.r, min(c.g, c.b))));                 // 雪很亮，光在角落里来回弹：游戏自己给角落压的那层暗减掉大半，不然和光影的叠在一起，贴着地的雪层边上黑成一条线
-    if ((FOOTPRINTS > 0 || SNOW_RELIEF > 0.0) && what == 10034 && dot(place, place) < 900.0 && octDecode(unpack2(surface.x)).y > 0.9) {                 // 真的雪、沙子。冰踩不出印子，它是蓝的，按颜色认
-        vec3 mean = textureLod(gtexture, sprite.xy, min(max(light.w, 0.0), 4.0)).rgb;                             // 整张贴图大概什么颜色
-        bool snowy = min(mean.r, min(mean.g, mean.b)) > 0.78 && abs(mean.b - mean.r) < 0.09;
-        if (snowy || FOOTPRINTS > 1 && mean.r > mean.b + 0.06) {
-            Pit pit = Pit(0.0, vec3(0.0, 1.0, 0.0), 1.0, 1.0, vec2(0.0));
-#if FOOTPRINTS > 0
-            pit = pitAt(place, normalize(gbufferModelViewInverse[3].xyz - place), light.xyz, (snowy ? 3.0 : 2.0) * FOOTPRINT_DEPTH, snowy ? 0.20 : 0.08);
+#ifdef TAA
+        c = texture(gtexture, uv, -0.6);                    // 再取一次：一直留着的话，别的方块也跟着慢
+#else
+        c = texture(gtexture, uv);
 #endif
+        float white = smoothstep(0.70, 0.80, min(c.r, min(c.g, c.b))), dim = max(max(tint.r, max(tint.g, tint.b)), 0.2), shade = pow(0.25 * dim + 0.75, 2.2);                 // 雪很亮，光在角落里来回弹：游戏自己给角落压的那层暗减掉大半，不然和光影的叠在一起，贴着地的雪层边上黑成一条线
+#if SNOW_LAYER == 1
+        float own = top && dot(place, place) < 4900.0 ? 1.0 + (flakes(snowCell(place)).a - 0.5) * 0.10 : mix(1.0, luma(toLinear(c.rgb)) / 0.62, 0.25);                 // 和光影画的积雪一个颜色，侧面留一点点原来的花纹
+        paint = mix(paint, vec3(0.76, 0.81, 0.89) * shade * own, white);
+#else
+        paint *= mix(1.0, shade / pow(dim, 2.2), white);
+#endif
+        if (white > 0.5 && top) mark = packSnowTop(1.0);
+        bool snowy = (wall & SNOWY) != 0u;
+        if ((FOOTPRINTS > 0 || SNOW_RELIEF > 0.0) && top && (snowy || FOOTPRINTS > 1 && (wall & SANDY) != 0u) && dot(place, place) < 900.0) {
             float seen = smoothstep(30.0, 22.0, length(place));
-            if (pit.deep > 0.0 || snowy && SNOW_RELIEF > 0.0) {
-                vec3 was;
-                vec2 l;
-                int m;
-                float v;
-                readSurface(data, was, l, m, v);
-                if (pit.deep > 0.0) {
-                    vec2 there = sprite.xy + (fract(place.xz + fract(cameraPosition.xz)) * 2.0 - 1.0) * sprite.zw;
-                    if (sprite.z > 0.0 && distance(there, uv) < sprite.z * 0.02) color.rgb *= toLinear(textureLod(gtexture, sprite.xy + (fract(place.xz + fract(cameraPosition.xz) + pit.shift) * 2.0 - 1.0) * sprite.zw, 0.0).rgb) / max(toLinear(textureLod(gtexture, uv, 0.0).rgb), vec3(0.02));         // 坑底的颗粒跟着坑底走，不浮在面上
-                    color.rgb *= troddenTint(pit.deep * seen, snowy) * mix(1.0, pit.open, 0.75 * seen);
-                    if (m == M_GLINT) { m = M_BLOCK; v = 0.0; }                                   // 踩实了的雪和沙不闪
-                    data.a = packCarve(mix(1.0, pit.lit, seen), true);
-                } else {
-                    vec2 roll = rollAt(flakes(snowCell(place)));                                  // 没踩过的雪面，缓缓起伏
-                    pit.n = normalize(vec3(roll.x, 0.8, roll.y));
+#if FOOTPRINTS > 0
+            ivec3 now = tracksNow();
+            float most = (snowy ? 3.0 : 2.0) * FOOTPRINT_DEPTH;
+            Hole h;
+            h.low = 0.0;
+            if (now.z >= 0) h = holeAt(place, normalize(gbufferModelViewInverse[3].xyz - place), most, now.xy, now.z);
+            if (h.low > 0.0) {
+#ifndef CUTOUT
+                if (axes.x == 0x7F00007Fu && whole > 0.999 && !(SNOW_LAYER == 1 && snowy)) {     // 贴图正正地铺着的：坑底的颗粒跟着坑底走，不浮在面上
+                    vec2 at = uv * vec2(unfold(cut.z));
+                    paint *= toLinear(texelFetch(gtexture, homed(ivec2(floor(at + h.z / h.go / 16.0 * vec2(unfold(cut.y))))), 0).rgb) / max(toLinear(texelFetch(gtexture, homed(ivec2(floor(at))), 0).rgb), vec3(0.02));
                 }
-                data.x = pack2(octEncode(normalize(mix(vec3(0.0, 1.0, 0.0), pit.n, seen))));
-                data.z = surfaceTag(data.x, m, v);
+#endif
+                Pit pit = pitIn(h, place.y + cameraPosition.y, vec3(0.0), most, snowy ? 0.20 : 0.08, now.z);
+                paint *= troddenTint(pit.deep * seen, snowy) * mix(1.0, pit.open, 0.75 * seen);
+                if ((made & 15u) == uint(M_GLINT)) made = uint(M_BLOCK);                          // 踩实了的雪和沙不闪
+                mark = snowy ? packSnowTop(mix(1.0, pit.lit, seen)) : packCarve(mix(1.0, pit.lit, seen), true);
+                facing = foldNormal(normalize(mix(vec3(0.0, 1.0, 0.0), pit.n, seen)));
+            } else
+#endif
+            if (snowy && SNOW_RELIEF > 0.0) {
+                vec2 roll = rollAt(flakes(snowCell(place)));                                      // 没踩过的雪面，缓缓起伏
+#ifdef SNOW_EDGES
+                if (tag > 65535) roll += rimAt(place, tag >> 16) * SNOW_RELIEF;
+#endif
+                facing = foldNormal(normalize(mix(vec3(0.0, 1.0, 0.0), normalize(vec3(roll.x, 0.8, roll.y)), seen)));
             }
         }
     }
+#ifdef SNOW_EDGES
+    if (SNOW_LAYER == 1 && what == 10036) {                                                       // 树叶上那层雪露出来的侧面：上沿往上弯，和顶面接得圆
+        vec3 n = unfoldNormal(face & 65535u);
+        if (abs(n.y) < 0.1) {
+            facing = foldNormal(normalize(n + vec3(0.0, fract(place.y + fract(cameraPosition.y) - 3e-5) * 16.0 > 1.0 ? 1.0 : 0.3, 0.0) * min(SNOW_RELIEF, 1.5)));
+            made = uint(M_BLOCK);
+            mark = packCarve(1.0, false);
+        }
+    }
+#endif
+    }
+#ifdef SNOW_EDGES
+#ifdef CUTOUT
+    if (drape.x < -0.5) paint *= 0.72;
+    }
+#else
+    // 挂在边上、堆在墙脚的雪。放在最后算：放前面的话，中间几个数要一直留着，没有雪的地方也会慢
+    if (tag > 65535 && what != 10036) {
+        vec2 uvx = dFdx(uv), uvy = dFdy(uv);
+        vec3 n = unfoldNormal(face & 65535u), drape = whole > 0.999 ? drapeAt(place, n, tag >> 16 & 511, lying(topOf(n)), false) : vec3(0.0);
+        if (drape.x < 0.5 && what == 10008 && n.y < 0.5) {                                          // 草方块的侧面自己画着一条雪边，和挂下来的雪一个颜色
+            c = textureGrad(gtexture, uv, uvx, uvy);
+            if (min(c.r, min(c.g, c.b)) > 0.80) drape = vec3(1.0, 0.0, 0.0);
+        }
+        if (drape.x > 0.5) {
+            snowed(n, drape, paint, facing, made, mark);
+            lamp = lm.x;
+        } else if (drape.x < -0.5) paint *= 0.72;
+    }
+#endif
+#endif
 #ifdef MARKED
     vec3 mx = dFdx(place), my = dFdy(place);
     vec2 hx = dFdx(lm), hy = dFdy(lm);
     if (ground > 0.999) {
-        vec4 mark = spawnMark(place, lm, mx, my, hx, hy);
-        color.rgb = mix(color.rgb, mark.rgb, mark.a);
-        if (mark.a * 3.0 > ign(gl_FragCoord.xy, frameCounter)) data.z = surfaceTag(data.x, M_GLOW, (mark.a > 0.45 ? 2.0 : 1.0) / 31.0);          // 自己发一点点光，漆黑的地方也看得见。边上用噪点慢慢淡掉
+        vec4 note = spawnMark(place, lm, mx, my, hx, hy);
+        paint = mix(paint, note.rgb, note.a);
+        if (note.a * 3.0 > ign(gl_FragCoord.xy, frameCounter)) made = uint(M_GLOW) | (note.a > 0.45 ? 2u : 1u) << 4;          // 自己发一点点光，漆黑的地方也看得见。边上用噪点慢慢淡掉
     }
 #endif
+    color = vec4(paint, 1.0);
+    data = vec4(float(facing) / 65535.0, pack2(vec2(lamp, lm.y)), sealed(facing, made), mark);
 }

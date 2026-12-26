@@ -22,7 +22,7 @@ uniform sampler2D depthtex0;
 vec3 before(ivec3 c) { return imageLoad(glow_img, c & (VOX - 1)).rgb; }
 
 void main() {
-    if (gl_GlobalInvocationID == uvec3(0)) imageStore(glass_img, ivec2((frameCounter + 1) & 3, 0), uvec4(0u));      // 下一帧要写的那一格先清掉
+    if (gl_GlobalInvocationID == uvec3(0)) for (int i = 0; i < 8; i += 4) imageStore(glass_img, ivec2(((frameCounter + 1) & 3) + i, 0), uvec4(0u));      // 下一帧要写的那两格先清掉
     uvec3 g = gl_WorkGroupID;
     if (((g.x + g.y + g.z + uint(frameCounter)) & 1u) == 0u && floor(cameraPosition) == floor(previousCameraPosition)) return;       // 人刚走过一格的话全算，新进来的格子要清掉旧数据
     ivec3 c = ivec3(gl_GlobalInvocationID), low = ivec3(floor(cameraPosition)) - VOX / 2;
@@ -35,11 +35,13 @@ void main() {
             // 好一阵没人记了。明明看得到那个地方却没有方块，说明已经拆了；看不到（背后、墙后）只是没画，留着
             vec3 view = (gbufferModelView * vec4(vec3(block) + 0.5 - cameraPosition, 1.0)).xyz, s = screenFromView(view);
             float past = (v & 1u) != 0u ? 0.35 : 1.8;                                                      // 实心方块挡得住视线，看到它中心后面一点点就说明没了；火把、玻璃这些挡不住，要多看远一些
+            if (isSnow(v)) past = -0.9;                                                                    // 薄雪下面就是地面，等不到看见它后面；它自己每帧都会记，看得见却好一阵没记，就是没了
             bool gone = view.z < -1.5 && all(lessThan(abs(s.xy - 0.5), vec2(0.48))) && -view.z + past < -viewFromScreen(vec3(s.xy, textureLod(depthtex0, s.xy, 0.0).r)).z;
             v = gone ? 0u : (v & 0x00FFFFFFu) | voxelStamp() << 24;
             imageStore(voxel_img, c, uvec4(v));
         }
     }
+    if (isSnow(v)) imageAtomicMax(glass_img, ivec2((frameCounter & 3) + 4, 0), 1u);                      // 附近有原版的薄雪
     if (isGlass(v)) imageAtomicMax(glass_img, ivec2(frameCounter & 3, 0), uint(block.y + 4096));         // 告诉后面：附近有染色玻璃，最高的在多高
     vec3 light = vec3(0.0);
     if ((v & 1u) == 0u && !fresh) {

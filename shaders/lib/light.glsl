@@ -56,6 +56,7 @@ uniform bool firstPersonCamera;
     凡是自己算光的地方都要用它：格雷的矿点、玻璃、冰、粒子都不走延迟光照，漏了的话，拿着火把进洞它们是黑的。 */
 float handLight(vec3 world) {
     float held = HAND_LIGHT > 0.0 ? min(float(max(heldBlockLightValue, heldBlockLightValue2)) / 15.0, 1.0) : 0.0;
+    if (held <= 0.0) return 0.0;
     return held * saturate(1.0 - length(firstPersonCamera ? world : world - relativeEyePosition) / (held * 15.5 * HAND_LIGHT + 1.0));           // 第三人称时从玩家身上算起
 }
 
@@ -64,10 +65,11 @@ vec3 looseLight(float level, vec3 world) { float torch = handLight(world); retur
 
 /** 这里的灯光有几成是手里的，和它照过来的角度。level 是方块光，torch 是手里的光。 */
 vec2 handAim(vec3 world, vec3 n, float level, float torch) {
+    if (torch < 0.01) return vec2(0.0, 0.74);
     vec3 to = (firstPersonCamera ? vec3(0.0, -0.25, 0.0) : relativeEyePosition) - world;
     float far_ = length(to), more = saturate((torch - level) * 4.0);
     float straight = mix(1.0, saturate(dot(n, to / max(far_, 1e-3))), smoothstep(0.3, 0.7, far_));            // 贴到眼前的、手里的东西，都当成正对着
-    return vec2(saturate((torch - level) * 4.0 + 0.3) * step(0.01, torch), mix(0.74, straight, more));           // 旁边的灯更亮时，手里的光不再影响明暗
+    return vec2(saturate((torch - level) * 4.0 + 0.3), mix(0.74, straight, more));           // 旁边的灯更亮时，手里的光不再影响明暗
 }
 
 vec3 caveLight() { return vec3(0.0150, 0.0165, 0.0215) * CAVE_BRIGHTNESS * MODE_CAVE * (0.5 + 1.2 * screenBrightness); }
@@ -75,18 +77,20 @@ vec3 caveLight() { return vec3(0.0150, 0.0165, 0.0215) * CAVE_BRIGHTNESS * MODE_
 /** 从背后透过来的光：逆光看花草树叶时会发亮。 */
 float throughLeaf(vec3 viewDir, vec3 lightDir) { return 0.32 + 1.9 * pow4(saturate(dot(viewDir, lightDir))); }
 
+/** 斜着看时反光变强的那条曲线。c 是视线和表面朝向的点积（朝着眼睛的面是负的）。 */
+float grazing(float c) { float x = saturate(1.0 + c), y = x * x; return y * y * x; }
 /** 光滑表面的反光。r 是粗糙度。 */
 float specular(vec3 n, vec3 v, vec3 l, float r) {
     vec3 h = l - v;
-    h /= max(length(h), 1e-4);
+    h *= inversesqrt(max(dot(h, h), 1e-8));
     float a = r * r, d = saturate(dot(n, h));
     d = d * d * (a * a - 1.0) + 1.0;
     float k = max(dot(l, h), 0.1);
     return a * a / (12.566 * d * d * k * k * (r + 0.5)) * saturate(dot(n, l)) * 3.1416;
 }
 
-/** shadow 是太阳有没有照到，ao 是角落变暗。返回这块表面往外发的光。 */
-vec3 lightSurface(vec3 albedo, vec3 n, vec2 lm, int mat, float param, float shadow, float ao, vec3 viewDir, Sun sun) {
+/** shadow 是太阳有没有照到，ao 是角落变暗，torch 是 torchLight 算好的灯光。返回这块表面往外发的光。 */
+vec3 surfaceLight(vec3 albedo, vec3 n, vec2 lm, int mat, float param, float shadow, float ao, vec3 viewDir, Sun sun, vec3 torch) {
     float NoL = dot(n, sun.dir);
     float direct = saturate(NoL), through = 0.0, deep = 0.0;
     if (mat == M_PLANT) {
@@ -111,7 +115,7 @@ vec3 lightSurface(vec3 albedo, vec3 n, vec2 lm, int mat, float param, float shad
 #if !defined NETHER && !defined END && !defined OTHER
     if (DAY_LAMPS < 1.0) aim *= mix(1.0, DAY_LAMPS, smoothstep(0.25, 0.85, luma(sun.sky)) * open);              // 大太阳底下，火把照不照其实看不出来
 #endif
-    light += ((ambient + caveLight()) * ao + torchLight(lm.x, sun.lamp) * corner * aim) * side;
+    light += ((ambient + caveLight()) * ao + torch * (corner * aim)) * side;
     vec3 color = albedo * light;
     if (mat == M_GLOW) {                                              // 亮的地方才发光，灯框、炉身这些暗处不跟着亮
         float peak = max(albedo.r, max(albedo.g, albedo.b));
@@ -123,3 +127,5 @@ vec3 lightSurface(vec3 albedo, vec3 n, vec2 lm, int mat, float param, float shad
     }
     return color;
 }
+/** 同上，灯光现算。 */
+vec3 lightSurface(vec3 albedo, vec3 n, vec2 lm, int mat, float param, float shadow, float ao, vec3 viewDir, Sun sun) { return surfaceLight(albedo, n, lm, mat, param, shadow, ao, viewDir, sun, torchLight(lm.x, sun.lamp)); }

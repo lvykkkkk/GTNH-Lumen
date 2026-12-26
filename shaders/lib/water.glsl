@@ -1,7 +1,7 @@
 // 水面专用的小工具：画水面的程序（water、distant）往 colortex1 里存什么、画水的那一步（water2）怎么取出来，还有水面的起伏
 
 /** 水面要带给后面的东西比方块多：朝哪边、两种光、群系的颜色、贴图的纹路。水面用不着很细的方向，方向和光照省下来的几位就装它们。
-    tint 是群系的颜色，普通群系是白的；grain 是贴图这一点比平均亮多少；noise 是这个像素的噪声，把一级一级的台阶抹开。 */
+    tint 是群系的颜色，普通群系是白的，全是 0 就不是水，是石油这类浓稠的液体；grain 是贴图这一点比平均亮多少；noise 是这个像素的噪声，把一级一级的台阶抹开。 */
 vec3 packWater(vec3 n, vec2 lm, vec3 tint, float grain, float noise) {
     uint face = abs(n.x) > abs(n.z) ? (n.x > 0.0 ? 0u : 1u) : (n.z > 0.0 ? 2u : 3u);
     if (n.y < -0.6) face = 4u;
@@ -21,6 +21,26 @@ void openWater(vec2 data, float param, out vec3 n, out vec2 lm, out vec3 tint, o
     tint = vec3(uvec3(a >> 8, a >> 12, b >> 12) & 15u) / 15.0;
     grain = (param * 31.0 - 8.0) / 23.0;
 }
+
+#ifdef NOISE_READY
+/** 石油这类浓稠的液体，面朝哪边。油面像一面黑镜子：平着的几乎是平的，只有又大又慢的起伏，映出来的景物连成一片；竖着往下淌的是一道道竖着的褶子，慢慢左右晃。p 是世界里的位置，face 是这个面本来朝哪边。 */
+vec3 ooze(vec3 p, vec3 face) {
+    bool level = abs(face.y) > 0.6;
+    vec3 side = level ? vec3(1.0, 0.0, 0.0) : normalize(vec3(face.z, 0.0, -face.x));
+    float sway = level ? 0.0 : 0.45 * textureLod(noisetex, vec2(p.y / 11.0 + hourly(vec2(33.0, 0.0)).x, 0.31), 0.0).r;
+    vec2 q = level ? p.xz / 12.0 + hourly(vec2(12.0, 7.0)) : vec2((dot(p, side) + sway) / 4.4, p.y / 40.0) + hourly(vec2(0.0, 29.0)), lean = level ? vec2(0.14) : vec2(2.30, 0.40);
+    float h = textureLod(noisetex, q, 0.0).b;
+    lean *= vec2(textureLod(noisetex, q + vec2(0.02, 0.0), 0.0).b, textureLod(noisetex, q + vec2(0.0, 0.02), 0.0).b) - h;
+    return normalize(face - side * lean.x - (level ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0)) * lean.y);
+}
+/** 太阳、月亮照在油面上的亮光。和水不一样：没有细碎的波，亮的地方又细又利落，旁边马上就黑下去；远处一个像素里装了好几道褶子，亮光跟着摊开、变淡。 */
+float oozeShine(vec3 n, vec3 v, vec3 l, float dist) {
+    vec3 h = l - v;
+    h *= inversesqrt(max(dot(h, h), 1e-8));
+    float c = max(dot(n, h), 1e-3), k = max(dot(l, h), 0.1), wide = 0.0009 + sqr(dist * 0.0011), m = 1.0 - k;
+    return (0.04 + 0.96 * m * m * m * m * m) / (4.0 * wide * k * k) * exp(-(1.0 / (c * c) - 1.0) / wide) * saturate(dot(n, l));
+}
+#endif
 
 // ---------- 起伏 ----------
 const float SWELL_HIGH = 0.07 * WATER_SWELL, SWELL_MOST = 0.095;            // 浪有多高。往上不能超过一格水面离方块顶的那 0.11 格，不然会漫过岸边，露出水的断面
