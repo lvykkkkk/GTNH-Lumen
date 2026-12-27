@@ -1,7 +1,9 @@
 // 风卷起来的沙和雪。干旱的地方（沙漠、恶地），别处下雨时这里刮沙尘；下大雪时一阵阵的风雪。两样是同一段，只是颜色不同。
 // 由 fog.glsl 引进来，盖在雾上面。不刮的时候只多一次判断；菜单里都关掉就整段不要了
 uniform float rain_wind;
-const vec2 DUST_WAY = vec2(-0.978, -0.210), DUST_SIDE = vec2(0.210, -0.978);          // 往哪边刮，和云、雨丝一样
+#include "/lib/wind.glsl"
+#define DUST_WAY HELD_WIND                                           // 往哪边刮
+#define DUST_SIDE vec2(-HELD_WIND.y, HELD_WIND.x)
 
 /** 现在刮得多凶，x 是沙，y 是雪。 */
 vec2 blowing() {

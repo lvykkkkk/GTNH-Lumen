@@ -22,7 +22,7 @@ float skyFar(vec3 dir) {
 vec2 skyWas(vec3 dir, out bool seen) {
     vec3 spot = dir * skyFar(dir) + gbufferModelViewInverse[3].xyz + (cameraPosition - previousCameraPosition);
 #ifdef CLOUDS
-    spot.xz += CLOUD_WIND * frameTime;                                      // 云自己也在走
+    spot.xz += cloudRun() * frameTime;                                      // 云自己也在走
 #endif
     vec4 q = gbufferPreviousProjection * (gbufferPreviousModelView * vec4(spot, 1.0));
     vec2 was = q.xy / q.w * 0.5 + 0.5;                                      // 云的图不跟着抗锯齿抖，所以不用算上一帧抖到了哪

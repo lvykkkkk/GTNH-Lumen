@@ -8,6 +8,7 @@
 uniform sampler2D noisetex;
 #endif
 
+#include "/lib/wind.glsl"
 #include "/lib/dust.glsl"
 
 #ifdef OTHER
@@ -78,7 +79,7 @@ float mist(float dist, vec3 dir) {
     if (MIST_PATCHES > 0.0) {
         const vec4 START = vec4(0.0, 26.0, 66.0, 130.0), WIDE = vec4(26.0, 40.0, 64.0, 100.0);
         const float CLUMPY = 1.2 * pow(2.0 * MIST_PATCHES, 1.2);                  // 调得越大，浓的和淡的差得越多，最后分成一片一片
-        vec2 from = cameraPosition.xz, drift = hourly(vec2(26.0, 9.0));
+        vec2 from = cameraPosition.xz, drift = windborne(WIND_LOW, 27.5);
         vec4 n = vec4(textureLod(noisetex, (from + dir.xz * 13.0).yx / 71.0 - drift, 0.0).b, textureLod(noisetex, (from + dir.xz * 46.0) / 96.0 + drift, 0.0).b, textureLod(noisetex, (from + dir.xz * 98.0) / 118.0 + drift, 0.0).b, textureLod(noisetex, (from + dir.xz * 180.0) / 150.0 + drift, 0.0).b);
         puff = (dot(clamp(vec4(dist) - START, vec4(0.0), WIDE), clamp(1.0 + (n - 0.45) * CLUMPY, vec4(0.0), vec4(2.6))) + max(dist - 230.0, 0.0)) / max(dist, 0.1);
     }

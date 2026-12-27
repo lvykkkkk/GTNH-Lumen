@@ -1,0 +1,1 @@
+package com.seibel.distanthorizons.common.render.openGl.glObject.buffer; public class GLVertexBuffer implements com.seibel.distanthorizons.api.interfaces.render.renderDef.objects.IDhApiVertexBufferWrapper { public void bind() { } }

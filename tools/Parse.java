@@ -28,7 +28,7 @@ import java.util.regex.Pattern;
  * 参数是一个文件夹，里面每个文件是一段已经展开 #include 的完整代码；还有 shaders.properties，查里面自己算的那些变量。
  */
 public final class Parse {
-    private static final List<String> BAD = new ArrayList<>();
+    private static final List<String> BAD = java.util.Collections.synchronizedList(new ArrayList<>());
 
     private static void walk(ParseTree t, String file) {
         if (t instanceof GLSLParser.Function_prototypeContext) {
@@ -65,7 +65,7 @@ public final class Parse {
     private static int expressions(Path file) throws Exception {
         final Map<String, Type> known = new HashMap<>();
         for (String s : "worldDay worldTime moonPhase biome_precipitation biome_category".split(" ")) known.put(s, Type.Int);
-        for (String s : "rainStrength thunderStrength currentPlayerHealth frameTime temperature".split(" ")) known.put(s, Type.Float);
+        for (String s : "rainStrength thunderStrength currentPlayerHealth frameTime frameTimeCounter temperature".split(" ")) known.put(s, Type.Float);
         for (String s : "cameraPosition previousCameraPosition".split(" ")) known.put(s, VectorType.VEC3);
         known.put("lightningBoltPosition", VectorType.VEC4);
         final Map<String, String> all = new LinkedHashMap<>();
@@ -95,10 +95,9 @@ public final class Parse {
 
     public static void main(String[] a) throws Exception {
         final Method cpp = Class.forName("net.coderbot.iris.shaderpack.preprocessor.JcppProcessor").getMethod("glslPreprocessSource", String.class, Iterable.class);
-        int n = 0;
-        try (java.util.stream.Stream<Path> files = Files.list(Paths.get(a[0]))) {
-            for (Path p : (Iterable<Path>) files.sorted()::iterator) {
-                n++;
+        final Path[] files;
+        try (java.util.stream.Stream<Path> all = Files.list(Paths.get(a[0]))) { files = all.sorted().toArray(Path[]::new); }
+        java.util.Arrays.asList(files).parallelStream().forEach(p -> {                  // 几段同时查，游戏里 Angelica 自己也是这么做的
                 final String name = p.getFileName().toString();
                 try {
                     final String s = (String) cpp.invoke(null, new String(Files.readAllBytes(p), "UTF-8"), new ArrayList<>());
@@ -112,17 +111,16 @@ public final class Parse {
                         final Thread t = new Thread(() -> change.removeUnusedFunctions());
                         t.setDaemon(true);
                         t.start();
-                        t.join(4000);
+                        t.join(20000);
                         if (t.isAlive()) BAD.add(name + "：删没用到的函数时停不下来 " + kind);
                     }
                 } catch (Throwable e) {
                     BAD.add(name + "：读不懂 " + (e.getCause() == null ? e : e.getCause()));
                 }
-            }
-        }
+        });
         final int many = expressions(Paths.get(a[1]));
         BAD.stream().distinct().limit(30).forEach(System.out::println);
-        System.out.println("检查了 " + n + " 段代码、" + many + " 个自己算的变量，" + BAD.size() + " 处有问题");
+        System.out.println("检查了 " + files.length + " 段代码、" + many + " 个自己算的变量，" + BAD.size() + " 处有问题");
         Runtime.getRuntime().halt(0);
     }
 }

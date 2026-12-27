@@ -110,6 +110,7 @@ const float shadowDistance = 112.0;     // [64.0 80.0 96.0 112.0 128.0 160.0 192
 #define CLOUD_BILLOW 1.0                // [0.0 0.5 0.75 1.0 1.5 2.0] 云层翻涌强度
 #define BILLOW_WAY 0                    // [0 1 2 3 4] 云层翻涌方向
 #define CLOUD_SPEED 1.0                 // [0.0 0.5 1.0 2.0 4.0 8.0 16.0] 云层移动速度
+#define WIND_SHIFT 1                    // [0 1 2 3] 风向变化
 #define CLOUD_CHANGE 1.0                // [0.0 0.5 1.0 2.0 4.0 8.0] 云形变化速度
 #define CLOUD_SHARP 1                   // [0 1] 云层分辨率
 #define CLOUD_STEPS 12                  // [6 8 10 12 16 20 28 40 56] 云层采样步数
@@ -587,6 +588,7 @@ const float NIGHT_POWER = NIGHT_BRIGHTNESS * MODE_NIGHT, FOG_EDGE = max(EDGE_FOG
 #define WINTER_RAIN              // 冬天，该下雨的地方改下雪
 #endif
 #endif
+#define WHOLE_TREES              // 不是选项，是给 GTNH Lumen Fix 看的记号：这个包认得树叶编号里的树干位置，见 season.glsl 的 blockId
 
 // ---------- 各个维度自己的 ----------
 #if defined NETHER && NETHER_LOOK >= 0

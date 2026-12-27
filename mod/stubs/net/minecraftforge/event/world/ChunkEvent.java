@@ -1,0 +1,1 @@
+package net.minecraftforge.event.world; public class ChunkEvent extends WorldEvent { public net.minecraft.world.chunk.Chunk getChunk() { return null; } public static class Load extends ChunkEvent { } public static class Unload extends ChunkEvent { } }

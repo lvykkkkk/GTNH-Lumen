@@ -18,7 +18,8 @@ public final class Patches implements ILateMixinLoader {
     public List<String> getMixins(Set<String> loaded) {
         final List<String> all = new ArrayList<>();
         if (loaded.contains("RandomThings")) all.add("LapisLamp");
-        if (loaded.contains("angelica")) Collections.addAll(all, "DayNumber", "SnowColumns", "SunPlace", "SunShadow", "SunTurn");
+        if (loaded.contains("angelica")) Collections.addAll(all, "DayNumber", "SnowColumns", "SunPlace", "SunShadow", "SunTurn", "TreeNumber");
+        if (loaded.contains("distanthorizons") && loaded.contains("angelica")) Collections.addAll(all, "FarBuffer", "FarSection", "FarDraw", "FarDepth");
         return all;
     }
 

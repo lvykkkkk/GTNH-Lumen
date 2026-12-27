@@ -6,14 +6,20 @@ uniform usampler3D voxel_at;
 #endif
 
 #include "/lib/tracks.glsl"
+#include "/lib/wind.glsl"
 uniform float rain_wind;                 // 下雨、打雷时风大多少
 uniform vec3 relativeEyePosition;        // 第三人称时，人在镜头的哪边
 uniform bool firstPersonCamera;
 
 /** 一阵阵的风：大片的田里能看到风吹过去的波纹。 */
 float gust(vec2 xz) {
-    float a = sin(dot(xz, vec2(0.083, 0.047)) - swingAt(1.15 * SWAY_SPEED)), b = sin(dot(xz, vec2(-0.031, 0.069)) - swingAt(0.71 * SWAY_SPEED) + a * 0.6);
-    return mix(0.553, 0.35 + 0.65 * sqr(0.5 + 0.25 * (a + b)), GUSTS);              // 0.553 是平均有多大：“阵风”只改一阵强一阵弱，总的风力不变
+#if WIND_SHIFT > 0
+    vec2 far_ = WIND_LOW * (43000.0 * SWAY_SPEED);                                   // 波纹和云往同一边走，一秒十二格上下
+    float a = sin(dot(xz + far_, vec2(0.083, 0.047))), b = sin(dot(xz + far_ * 0.78, vec2(-0.031, 0.069)) + a * 0.6);
+#else
+    float a = sin(dot(xz, vec2(0.083, 0.047)) + swingAt(1.15 * SWAY_SPEED)), b = sin(dot(xz, vec2(-0.031, 0.069)) - swingAt(0.71 * SWAY_SPEED) + a * 0.6);
+#endif
+    return mix(0.553, (0.35 + 0.65 * sqr(0.5 + 0.25 * (a + b))) * (0.65 + 0.35 * WIND_PACE), GUSTS);              // 0.553 是平均有多大：“阵风”只改一阵强一阵弱，总的风力不变。云走得快的时候，草也摆得大一些
 }
 
 /** at 是方块中心（世界坐标），high 是这个顶点离根部多高（0 到 1，两格高的植物到 2）。 */
@@ -21,7 +27,7 @@ vec3 swayPlant(vec3 at, float high) {
     float g = gust(at.xz) * (1.0 + rain_wind * 0.8 * STORM_WIND) * WAVE_AMOUNT;
     float lean = 0.10 + 0.20 * g;
     float quick = sin(swingAt(3.1 * SWAY_SPEED) + dot(at.xz, vec2(1.7, 2.3))) * 0.055 * (0.4 + g), side = sin(swingAt(2.3 * SWAY_SPEED) + dot(at.xz, vec2(2.9, -1.3))) * 0.05 * (0.4 + g);
-    vec2 push = (vec2(0.86, 0.36) * (lean * 0.55 * g + quick) + vec2(-0.36, 0.86) * side) * high;
+    vec2 push = (DOWNWIND * ((lean * 0.55 * g + quick) * 0.93) + vec2(-DOWNWIND.y, DOWNWIND.x) * (side * 0.93)) * high;          // 往下风头倒
     return vec3(push.x, -dot(push, push) * 0.35, push.y);
 }
 

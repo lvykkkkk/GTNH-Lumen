@@ -10,7 +10,8 @@ flat in float glow;
 #ifdef WEATHER
 flat in vec4 look;
 flat in float thin;
-const vec2 DRIFT = vec2(0.978, 0.210);          // 风从哪边来，和云走的方向相反
+#include "/lib/wind.glsl"
+#define DRIFT (-DOWNWIND)                    // 风从哪边来
 #endif
 #ifdef WINTER_RAIN
 flat in float icy;

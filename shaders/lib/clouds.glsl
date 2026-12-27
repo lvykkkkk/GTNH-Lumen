@@ -6,6 +6,7 @@ uniform sampler2D noisetex;
 #endif
 #include "/lib/skyhue.glsl"
 #include "/lib/times.glsl"
+#include "/lib/wind.glsl"
 uniform sampler3D cloud_noise;          // 红是大团，绿是小疙瘩，都是越大越实
 #define CLOUD_NOISE_READY
 uniform sampler2D underside;            // 厚云的底面，红是往下鼓的圆包，绿是一道道的波，都是越大越往下伸
@@ -27,13 +28,20 @@ const vec3 GALE = vec3(1.0, 0.0, 1.0) * CLOUD_SPEED, GROW = vec3(0.0, 1.0, 0.0) 
 const float SPAN = 760.0 * PUFF, CELL = SPAN / 48.0;                                                           // 大团的噪声一圈多大，云场（见下面）一格多大
 // 方块云一块多宽、一共几层。标准是云场的一格一块；小的把一格分成两半，形状由显卡从相邻几格之间匀出来；大的两格并一块
 const float BRICK_WIDE = CELL * (BRICK_SIZE == 0 ? 0.5 : BRICK_SIZE == 2 ? 2.0 : 1.0), TIERS = BRICK_SIZE == 0 ? 48.0 : BRICK_SIZE == 2 ? 12.0 : 24.0;
-const vec2 RUN = 2.0 * floor(vec2(14.0, 3.0) * CLOUD_SPEED + 0.5);                                             // 云一小时走过几圈。取偶数，每小时归零的那一下才接得上
-const vec2 CLOUD_WIND = RUN * SPAN / 3600.0;                                                                   // 云每秒走几格，往负的方向
-/** 一圈是 size 格的花纹，跟着云一起走，到现在走了几圈。 */
-vec3 along(float size) { return vec3(RUN.x, 0.0, RUN.y) * (SPAN / size); }
+const float LOW_FAR = 28.6 * CLOUD_SPEED * SPAN;                                                                // 低处的云一小时走多少格
+#if WIND_SHIFT > 0
 /** 云整个被带走了多远。加上它，就是跟着云一起走的坐标。 */
+vec2 carried() { return WIND_LOW * LOW_FAR; }
+/** 一圈是 size 格的花纹，跟着云一起走，到现在走了几圈。 */
+vec3 along(float size) { vec2 g = fract(WIND_LOW * (LOW_FAR / size)); return vec3(g.x, 0.0, g.y); }
+/** 云现在每秒走几格，往负的方向。 */
+vec2 cloudRun() { return DOWNWIND * (-WIND_PACE * LOW_FAR / 3600.0); }
+#else
+const vec2 RUN = 2.0 * floor(vec2(14.0, 3.0) * CLOUD_SPEED + 0.5);                                             // 云一小时走过几圈。取偶数，每小时归零的那一下才接得上
 vec2 carried() { return RUN * SPAN * (frameTimeCounter / 3600.0); }
-const vec2 DOWNWIND = vec2(-0.978, -0.210), CROSSWIND = vec2(0.210, -0.978);
+vec3 along(float size) { return blown(vec3(RUN.x, 0.0, RUN.y) * (SPAN / size)); }
+vec2 cloudRun() { return RUN * SPAN / 3600.0; }
+#endif
 
 // 乱风：八层大小、方向、快慢都不同的旋涡叠在一起，一直在移动。前两个数是两圈噪声里有几个来回，都是整数，绕一圈接得上；然后是一小时过去几个，最后是风有多快（每秒几格）
 const vec4 SWIRL[8] = vec4[8](vec4(1.0, 1.0, 14.0, 3.0), vec4(1.0, 2.0, -21.0, 2.6), vec4(-3.0, 1.0, 28.0, 2.0), vec4(2.0, 3.0, -31.0, 1.75), vec4(3.0, -4.0, 38.0, 1.25), vec4(5.0, 3.0, -44.0, 1.1), vec4(-2.0, 7.0, 54.0, 0.85), vec4(8.0, -3.0, -64.0, 0.7));
@@ -197,7 +205,7 @@ float turning(Weather w) { float f = mod(w.front, 2.0); return saturate(6.0 * f 
 float frontAt(vec2 xz, Weather w, float uneven) {
 #if CLOUD_TURN == 0
     float r = distance(xz, cameraPosition.xz + turnSpot), g = min(r / (r + 320.0) * 1.14, 1.0), f_ = mod(w.front, 2.0);
-    return smoothstep(0.0, 1.0, f_ * 11.4 - 10.4 + 6.4 * g + ((uneven - 0.5) * 2.6 + (textureLod(cloud_noise, vec3(xz.x, 110.0, xz.y) / 820.0 + blown(along(820.0)), 0.0).r - 0.5) * 2.6) * saturate(8.0 * f_ * (1.0 - f_)));          // 破口一开始就有，看上去是匀着张开的：近处走得慢，远处走得快
+    return smoothstep(0.0, 1.0, f_ * 11.4 - 10.4 + 6.4 * g + ((uneven - 0.5) * 2.6 + (textureLod(cloud_noise, vec3(xz.x, 110.0, xz.y) / 820.0 + along(820.0), 0.0).r - 0.5) * 2.6) * saturate(8.0 * f_ * (1.0 - f_)));          // 破口一开始就有，看上去是匀着张开的：近处走得慢，远处走得快
 #endif
     float f = mod(w.front, 2.0), side = w.front >= 2.0 && w.front < 4.0 ? -1.0 : 1.0, sweep = w.front >= 4.0 ? 0.25 : 0.80;
     return smoothstep(0.0, 1.0, f * (1.0 + 2.0 * sweep) - sweep - side * sweep * clamp(dot(xz - cameraPosition.xz, DOWNWIND) / 1300.0, -1.0, 1.0) + (uneven - 0.5) * 2.4 * f * (1.0 - f));
@@ -219,7 +227,7 @@ float taper(Weather w, float over, float h) { return 4.0 * over * (1.0 - over) *
 /** 还没被雨云盖住的地方，云比平常多还是少：要下雨时原来的云先鼓大，和压过来的连成一片；放晴时先空出一片干净的蓝天，小云再慢慢长回来。 */
 float swelling(Weather w) { float f = mod(w.front, 2.0); return w.front >= 2.0 && w.front < 4.0 ? -0.36 * smoothstep(0.0, 0.60, f) : 0.26 * smoothstep(0.0, 0.85, f); }
 /** 这一片的云多不多（大团要多实才算云），是哪种云。map 是大范围的疏密。 */
-vec2 cloudMap(vec2 xz) { return textureLod(cloud_noise, vec3(xz / (3300.0 * PUFF), 0.37).xzy + blown(vec3(6.0, 0.0, 1.0) * GALE + 3.0 * GROW), 0.0).rg; }
+vec2 cloudMap(vec2 xz) { return textureLod(cloud_noise, vec3(xz / (3300.0 * PUFF), 0.37).xzy + along(3300.0 * PUFF) + blown(3.0 * GROW), 0.0).rg; }
 float cloudKind(vec2 map, Weather w) { return saturate(w.kind + (map.g - 0.55) * 0.50 * (1.0 - max(max(w.bags, w.waves), w.calm))); }
 vec2 cloudRule(vec2 xz, vec2 map, Weather w) {
     float kind = cloudKind(map, w);
@@ -236,10 +244,12 @@ float cloudLift(vec2 xz, Weather w) {
     if (max(max(w.bags, w.waves), w.scud) <= 0.01) return 0.0;
     float up = 0.0;
     vec2 map = cloudMap(xz), bend = (map.rg - 0.5) * 0.30;                                           // 花纹弯一弯，不然一排排直着伸到天边，像扇子骨
-    if (w.bags > 0.01) up += w.bags * 27.0 * (0.45 + 0.55 * smoothstep(0.10, 0.60, map.g)) * (1.0 - textureLod(underside, xz / 1520.0 + blown(vec3(14.0, 0.0, 3.0) * GALE).xz, 0.0).r);
-    if (w.waves > 0.01) up += w.waves * 40.0 * (1.0 - 0.62 * textureLod(underside, xz / 1250.0 + bend + blown(vec3(15.0, 0.0, 4.0) * GALE).xz, 0.0).g - 0.38 * textureLod(underside, (xz.yx * vec2(0.4, 1.0) + xz * vec2(1.0, 0.25)) / 1150.0 - bend.yx + blown(vec3(9.0, 0.0, 11.0) * GALE).xz, 0.0).g);
-    if (w.scud > 0.01) {                                                          // 大雨的云底：顺着风的一条条云堤，边上撕开，低的地方更黑
-        vec2 rag = textureLod(cloud_noise, vec3(dot(xz, DOWNWIND) / 1050.0, 0.61, dot(xz, CROSSWIND) / 430.0) + blown(vec3(-24.0, 0.0, 0.0) * PUFF * GALE + 14.0 * GROW), 0.0).rg;
+    if (w.bags > 0.01) up += w.bags * 27.0 * (0.45 + 0.55 * smoothstep(0.10, 0.60, map.g)) * (1.0 - textureLod(underside, xz / 1520.0 + along(1520.0).xz, 0.0).r);
+    if (w.waves > 0.01) up += w.waves * 40.0 * (1.0 - 0.62 * textureLod(underside, xz / 1250.0 + bend + windborne(WIND_LOW, 15.3 * CLOUD_SPEED), 0.0).g - 0.38 * textureLod(underside, (xz.yx * vec2(0.4, 1.0) + xz * vec2(1.0, 0.25)) / 1150.0 - bend.yx + windborne(WIND_LOW, mat2(1.0, 1.0, 0.4, 0.25) * (9.5 * CLOUD_SPEED)), 0.0).g);
+    if (w.scud > 0.01) {                                                          // 大雨的云底：一条条云堤，边上撕开，低的地方更黑。整片跟着风走，但是排成的方向不变：跟着风转的话，离世界中心远的地方会整片横扫过去
+        const vec2 ROW = vec2(-0.978, -0.210), GAP = vec2(0.210, -0.978);
+        vec2 q = vec2(dot(xz, ROW) / 1050.0, dot(xz, GAP) / 430.0) + windborne(WIND_LOW, mat2(ROW.x / 1050.0, GAP.x / 430.0, ROW.y / 1050.0, GAP.y / 430.0) * LOW_FAR);
+        vec2 rag = textureLod(cloud_noise, vec3(q.x, 0.61, q.y) + blown(14.0 * GROW), 0.0).rg;
         up += w.scud * 26.0 * (1.0 - smoothstep(0.34, 0.72, rag.r + (rag.g - 0.5) * 0.22));
     }
     return min(up, 0.50 * THICK * cloudTop(cloudKind(map, w)));                   // 云调得很薄的时候，底面别把云顶穿了
@@ -247,7 +257,7 @@ float cloudLift(vec2 xz, Weather w) {
 
 /** 厚云底面上更细的皱纹，加在 cloudLift 上，只给头顶上的。大的起伏图一个点有两格多宽，抬头看时就是二十来个像素，光靠它，头顶像一块绷着的布。 */
 float cloudWrinkles(vec2 xz, Weather w) {
-    vec2 a = 1.0 - textureLod(underside, xz / 231.0 + blown(vec3(92.0, 0.0, 26.0) * GALE).xz, 0.0).rg, b = 1.0 - textureLod(underside, xz.yx / 83.0 + blown(vec3(70.0, 0.0, 205.0) * GALE).xz, 0.0).rg;
+    vec2 a = 1.0 - textureLod(underside, xz / 231.0 + along(231.0).xz, 0.0).rg, b = 1.0 - textureLod(underside, xz.yx / 83.0 + windborne(WIND_LOW, mat2(0.0, 1.0, 1.0, 0.0) * (0.8 * LOW_FAR / 83.0)), 0.0).rg;
     return w.waves * (a.g * 6.0 + b.g * 2.2) + w.bags * (a.r * 3.0 + b.g * 1.8) + w.scud * (a.g * 4.0 + b.g * 2.0);
 }
 
@@ -255,7 +265,7 @@ float cloudWrinkles(vec2 xz, Weather w) {
     云底是平的、比上面宽：最下面两成照着同一层往下拉直，往上才一个个鼓起来，而且一直在往上翻；云顶被风吹得往前倾。 */
 float cloudBody(vec2 from, float h, vec2 rule, float life) {
     float sheet = saturate(1.0 - rule.y * 2.6), y = CLOUD_LOW / THICK + mix(max(h, 0.22 * cloudTop(rule.y)), h, 0.35);
-    vec2 at = from + vec2(0.97, 0.23) * h * 46.0 * min(CLOUD_SPEED, 1.0);
+    vec2 at = from - DOWNWIND * (h * 46.0 * min(CLOUD_SPEED, 1.0));
     float n = textureLod(cloud_noise, vec3(at.x / SPAN, y * mix(1.8, 1.15, rule.y) * 0.184, at.y / SPAN) - blown(7.0 * GROW), 0.0).r;
     if (sheet > 0.0) n = mix(n, textureLod(cloud_noise, vec3(at.y / SPAN * 2.0, y * 0.594, at.x / SPAN * 2.0) - blown(14.0 * GROW), 0.0).r, 0.55 * sheet);                // 平铺的云是一块块碎的
     return n - rule.x + life;
@@ -348,7 +358,7 @@ vec2 cloudSwirl = vec2(0.0);
 bool cloudNext = false;                      // 这一步紧挨着上一步：位置怎么搅，照用上一步查到的，那张花纹很大，隔几格看不出差别
 float carveCloud(float d, vec3 p, float up, float rough, float close) {
     float grow = d * 1.6 * min(CHANGE, 1.0);
-    if (!cloudNext) cloudSwirl = textureLod(cloud_noise, p / 208.0 + blown(along(208.0) - 35.0 * GROW), 0.0).rg - 0.5;           // 先把位置搅一搅，边才是扯开的，不是一粒粒的
+    if (!cloudNext) cloudSwirl = textureLod(cloud_noise, p / 208.0 + along(208.0) - blown(35.0 * GROW), 0.0).rg - 0.5;           // 先把位置搅一搅，边才是扯开的，不是一粒粒的
     vec2 swirl = cloudSwirl;
     p += vec3(swirl.x, 0.4 * swirl.y, swirl.y) * mix(24.0, 8.0, smoothstep(0.0, 0.16, up));                  // 搅得太厉害，鼓包会被拉成一道道笔触
     d += swirl.y * 0.55 * smoothstep(0.05, 0.35, up) * rough;                                             // 中等大小的鼓包，云山靠它才不像柱子
@@ -356,11 +366,11 @@ float carveCloud(float d, vec3 p, float up, float rough, float close) {
     // 云的外面有一层会被雕空，一多半的步子都花在那里：雕到一半就知道剩不下的，后面更细的不用查了
     float much = CLOUD_DETAIL * DAY_DETAIL * rough * saturate(1.10 - d * 1.35), turn = smoothstep(0.0, 0.16, up);
     if (d <= 0.034 * much) return 0.0;
-    vec3 lump = vec3(textureLod(cloud_noise, p / 84.0 - vec3(0.0, grow, 0.0) + blown(along(84.0) - 116.0 * GROW), 0.0).g, 0.5, 0.5);
+    vec3 lump = vec3(textureLod(cloud_noise, p / 84.0 - vec3(0.0, grow, 0.0) + along(84.0) - blown(116.0 * GROW), 0.0).g, 0.5, 0.5);
     if (d <= (0.034 + 0.250 * mix(lump.x, 0.92 - lump.x, turn)) * much) return 0.0;
 #if CLOUD_STEPS >= 16
-    lump.y = textureLod(cloud_noise, p.zxy / 30.0 - vec3(0.0, 0.0, grow * 2.2) + blown(along(30.0).zxy - vec3(0.0, 0.0, 378.0) * CHANGE), 0.0).g;
-    if (close > 0.01) lump.z = mix(0.5, textureLod(cloud_noise, p.yzx / 11.0 + blown(along(11.0).yzx - vec3(420.0, 0.0, 0.0) * CHANGE), 0.0).g, close);
+    lump.y = textureLod(cloud_noise, p.zxy / 30.0 - vec3(0.0, 0.0, grow * 2.2) + along(30.0).zxy - blown(vec3(0.0, 0.0, 378.0) * CHANGE), 0.0).g;
+    if (close > 0.01) lump.z = mix(0.5, textureLod(cloud_noise, p.yzx / 11.0 + along(11.0).yzx - blown(vec3(420.0, 0.0, 0.0) * CHANGE), 0.0).g, close);
 #endif
     lump = mix(lump, 0.92 - lump, turn);                          // 底下扯成丝，上面鼓成包
     cloudCrease = mix(0.45, dot(lump, vec3(0.42, 0.36, 0.22)), rough);
@@ -413,10 +423,16 @@ vec3 stormBody(vec3 q, vec2 c) {
     float d = (wide - r) / mix(150.0, 230.0, flare) + (n - 0.5) * mix(1.7, 0.9, flare) + (textureLod(cloud_noise, at.zyx * 2.7 + 0.31 - blown(70.0 * min(GROW, vec3(1.0))), 0.0).g - 0.55) * mix(0.75, 0.25, flare);
     return vec3(min(d, (top - h) * 7.0) * 0.55, smoothstep(0.0, 0.25, h), mix(1.0, 0.55, smoothstep(0.75, 0.95, h)));
 }
-/** 雷雨云自己慢慢走，一小时正好走整数格，走完一圈又是同样的几朵；荚状云不动。 */
+/** 雷雨云和低处的云一起走；荚状云不动。 */
+#if WIND_SHIFT > 0
+vec2 giantDrift(bool storm) { return storm ? carried() : vec2(0.0); }
+vec2 giantId(vec2 c, bool storm) { return c; }
+#else
+// 一小时正好走整数格，走完一圈又是同样的几朵
 const vec2 STORM_RUN = floor(vec2(8.0, 2.0) * CLOUD_SPEED + 0.5), STORM_LOOP = CLOUD_SPEED > 0.0 && CLOUD_SPEED < 1.0 ? STORM_RUN : vec2(8.0, 2.0);
 vec2 giantDrift(bool storm) { return storm ? frameTimeCounter / 3600.0 * STORM_RUN * STORM_CELL : vec2(0.0); }
 vec2 giantId(vec2 c, bool storm) { return storm ? mod(c, STORM_LOOP) : c; }
+#endif
 /** 这一格里的云在哪，最后一个数是长出来多少：0 没有，1 长全了。 */
 vec4 giantAt(vec2 c, bool storm, float amount) {
     vec2 id = giantId(c, storm), mid = (c + 0.5 + (vec2(pick(id, 5), pick(id, 6)) - 0.5) * (storm ? 0.22 : 0.30)) * (storm ? STORM_CELL : LENS_CELL);
@@ -501,8 +517,9 @@ vec4 giantMarch(vec3 eye, vec3 dir, float limit, vec3 lightDir, vec3 light, vec3
             miss = 0.0;
             float block = d * 3.0 + giantDensity(p + lightDir * far.x, g, id, drift, storm, storm && CLOUD_STEPS >= 16) * much.x + giantDensity(p + lightDir * far.y, g, id, drift, storm, false) * much.y + giantDensity(p + lightDir * far.z, g, id, drift, storm, false) * much.z;
             float pass = exp(-d * little * CLOUD_STOPS);
-            // 荚状云身上有顺着风的条纹，云停着，条纹一直在往下风头流
-            float grain = storm ? 1.0 : 0.70 + 0.62 * textureLod(cloud_noise, vec3(dot(p.xz, DOWNWIND) * 0.0009, p.y * 0.0040, dot(p.xz, CROSSWIND) * 0.0062) - blown(vec3(19.0, 0.0, 0.0) * GALE), 0.0).r;
+            // 荚状云身上有顺着风的条纹，云停着，条纹一直在往下风头流。从这朵云的正中间量起，风转向的时候条纹只在原地慢慢转
+            vec2 off = p.xz - g.xz;
+            float grain = storm ? 1.0 : 0.70 + 0.62 * textureLod(cloud_noise, vec3(dot(off, DOWNWIND) * 0.0009 + pick(id, 8), p.y * 0.0040, dot(off, CROSSWIND) * 0.0062) - blown(vec3(19.0, 0.0, 0.0) * GALE), 0.0).r;
             lit += grain * cloudLit(d, block, saturate(storm ? 0.06 + (p.y - g.y) / tall : 0.42 + (p.y - g.y) * 0.0062), phase, light, ambientTop, ambientLow) * clear * (1.0 - pass);
             clear *= pass;
             if (clear < 0.03) { clear = 0.0; break; }
@@ -749,7 +766,7 @@ vec4 cloudMarch(vec3 eye, vec3 dir, float limit, vec3 lightDir, vec3 light, vec3
             if (renew) block = d * 3.0 + cloudDensity(p + lightDir * 10.0, lift, sky, sleek, CLOUD_STEPS >= 16 && hits == 0 && t < 1100.0, 0.0) * 13.0 + cloudDensity(p + lightDir * 38.0, lift, sky, sleek, false, 0.0) * 34.0 + cloudDensity(p + lightDir * 95.0, lift, sky, sleek, false, 0.0) * 58.0;
             if (hits == 0 && soft < 0.9) {                                                       // 云底有深有浅：上面压着的云厚就暗，薄的地方、靠边的地方透亮，再带一点斑驳。不然云底像一块抹平的泥
                 float h = (p.y - CLOUD_LOW - lift) / THICK, over = cloudField(p.xz, h + 0.34, sky).r;
-                vec2 spots = textureLod(cloud_noise, vec3(p.x, p.y * 0.5, p.z) / 150.0 + blown(along(150.0) + 24.0 * GROW), 0.0).rg;
+                vec2 spots = textureLod(cloud_noise, vec3(p.x, p.y * 0.5, p.z) / 150.0 + along(150.0) + blown(24.0 * GROW), 0.0).rg;
                 base = mix(mix(1.55, 0.66, smoothstep(-0.12, 0.30, over)) * (0.70 + 0.60 * spots.g), 1.0, max(soft, smoothstep(0.10, 0.55, h)));
             }
             if (hits == 0 && turning(sky) > 0.0) { float c = frontAt(p.xz, sky, cloudMap(p.xz).g); melt = 4.0 * c * (1.0 - c) * turning(sky); }          // 破口边上的云被太阳照透，镶一圈亮边
@@ -783,17 +800,21 @@ float cloudGap(vec3 p, vec3 lightDir) {
     return smoothstep(0.14, -0.02, cloudShape(cloudField(at, 0.14, w), 0.14, cloudLift(at, w)));
 }
 
+const vec2 SHEET = vec2(1.80, 2.60);
+/** 方块风格的高积云整片挪了多远，按方片的大小算。 */
+vec2 sheetDrift() { return windborne(WIND_HIGH, mat2(SHEET.x, 0.0, 0.0, SHEET.y) * (21.8 * CLOUD_SPEED)); }
 /** 高积云里的一粒粒。at 是头顶那张平面上的位置，inside 是在这一片的多里面，0 是边上、1 是正中。返回 x 有多厚，y 朝着光的那面亮多少。 */
 vec2 fleece(vec2 at, float inside, vec3 lightDir) {
     const vec2 LEAN = vec2(0.37, 0.23);                                  // 斜着切过立体噪声：往前走一整格就换了一层，不会一遍遍看到同一朵云
 #ifdef BLOCK_CLOUDS
-    return vec2(smoothstep(0.10, 0.16, (textureLod(cloud_noise, vec3(at.x, dot(at - blown(vec3(38.0, 0.0, 14.0) * GALE).xz, LEAN), at.y) + blown(30.0 * GROW), 0.0).g - mix(0.80, 0.34, inside)) / 0.30), 1.06);              // 方块云：高处也是一片一片的方块。有就是有，没有就是没有
+    return vec2(smoothstep(0.10, 0.16, (textureLod(cloud_noise, vec3(at.x, dot(at - sheetDrift(), LEAN), at.y) + blown(30.0 * GROW), 0.0).g - mix(0.80, 0.34, inside)) / 0.30), 1.06);              // 方块云：高处也是一片一片的方块。有就是有，没有就是没有
 #endif
-    const vec2 GUST = vec2(0.94, 0.35), SIDE = vec2(-0.35, 0.94);        // 顺着高空的风压扁一些，排成一道道
+    const vec2 GUST = vec2(0.94, 0.35), SIDE = vec2(-0.35, 0.94);        // 往一个方向压扁一些，排成一道道。方向不跟着风转，不然满天的云会绕着头顶打转
+    const mat2 GO = mat2(GUST.x * 3.9, SIDE.x * 2.1, GUST.y * 3.9, SIDE.y * 2.1) * (11.8 * CLOUD_SPEED);          // 往东、往南吹一小时，各挪几圈
     at = vec2(dot(at, GUST) * 3.9, dot(at, SIDE) * 2.1);
     vec2 to = vec2(dot(lightDir.xz, GUST) * 1.8, dot(lightDir.xz, SIDE));
     vec3 q = vec3(at.x, dot(at, LEAN), at.y), sun = vec3(to.x, dot(to, LEAN), to.y);
-    vec3 base = q + blown(vec3(38.0, 0.0, 14.0) * GALE + 62.0 * GROW), mid = q * 3.7 + 0.31 + blown(vec3(141.0, 0.0, 52.0) * GALE + 154.0 * GROW);              // 再叠一层细的，头顶上才不糊
+    vec3 base = q + vec3(windborne(WIND_HIGH, GO), 0.0).xzy + blown(62.0 * GROW), mid = q * 3.7 + 0.31 + vec3(windborne(WIND_HIGH, GO * 3.7), 0.0).xzy + blown(154.0 * GROW);              // 再叠一层细的，头顶上才不糊
     float d = textureLod(cloud_noise, base, 0.0).g, lit = textureLod(cloud_noise, base + sun * 0.030, 0.0).g, a = textureLod(cloud_noise, mid, 0.0).g, a2 = textureLod(cloud_noise, mid + sun * 0.050, 0.0).g;
     float x = (d - mix(0.66, 0.30, inside)) / 0.40, thick = smoothstep(-0.20, 1.15, x - max((1.0 - a) * 0.50 - 0.23, -0.04) * mix(0.35, 0.90, saturate(1.0 - x)));
     return vec2(thick, clamp(1.0 + (d - lit) * 1.5 + (a - a2) * 0.6, 0.72, 1.30) * mix(1.04, 0.90, thick));
@@ -805,27 +826,27 @@ vec2 highClouds(sampler2D feather, vec3 dir, vec3 lightDir, Weather w) {
     float low = smoothstep(0.02, 0.28, dir.y), thin = 0.0, shine = 1.0;
     vec2 p = dir.xz / (dir.y + 0.16) * 0.34;
     // 这一片有没有，跟着时间慢慢换地方
-    vec2 where = textureLod(cloud_noise, vec3(p * 0.23, 0.0).xzy + blown(vec3(5.0, 0.0, 3.0) * GALE + 11.0 * GROW), 0.0).rg;
+    vec2 where = textureLod(cloud_noise, vec3(p * 0.23 + windborne(WIND_HIGH, 5.8 * CLOUD_SPEED), 0.0).xzy + blown(11.0 * GROW), 0.0).rg;
     if (w.wisps > 0.01) {                                                  // 卷云：一片片羽毛。整片跟着高空的风走，被慢慢扯弯；里面的丝顺着自己的方向往前流，所以一直在变
         vec2 at = cameraPosition.xz + dir.xz / (dir.y + 0.16) * 640.0, off = abs(at - cameraPosition.xz) / (CELL * 128.0), bent = vec2(0.0);
 #ifdef FIELD_READY
         if (max(off.x, off.y) < 1.0) { vec2 q = fract((at + carried()) / (CELL * 256.0)) * 256.0 + 1.0; bent = textureLod(cloud_at, vec3(q.x / 258.0, 0.96, q.y / 258.0), 0.0).ba * smoothstep(1.0, 0.7, max(off.x, off.y)) * 0.00030; }
 #endif
         vec2 a = p * vec2(0.86, 0.70) + bent;
-        float plume = textureLod(feather, a + blown(vec3(10.0, 0.0, 7.0) * GALE).xz, 0.0).r, silk = textureLod(feather, a * vec2(3.0, 1.5) + bent + 0.37 + blown(vec3(60.0, 0.0, 56.0) * GALE).xz, 0.0).r;
+        const mat2 GO = mat2(0.86, 0.0, 0.0, 0.70) * (15.3 * CLOUD_SPEED);
+        float plume = textureLod(feather, a + windborne(WIND_HIGH, GO), 0.0).r, silk = textureLod(feather, a * vec2(3.0, 1.5) + bent + 0.37 + windborne(WIND_HIGH, mat2(3.0, 0.0, 0.0, 1.5) * GO) + blown(vec3(27.0, 0.0, 48.0) * GALE).xz, 0.0).r;
         thin = plume * (0.62 + 0.95 * silk) * smoothstep(0.46, 0.80, where.r + 0.34 * max(w.wisps - 0.3, 0.0)) * min(w.wisps, 1.3);
     }
     if (w.scales > 0.01) {                                                 // 高积云：只占一块天，里面挨得紧，缝里也蒙着淡淡一层，到边上才一粒粒散开、化掉。要是满天均匀地撒，就像爆米花
         vec2 flat_ = dir.xz / (dir.y + 0.10);
 #ifdef BLOCK_CLOUDS
         // 高空的方片跟着风整片挪。一片里处处用正中那一点来算：在不在这一片云里也是，不然云边会把方片切掉一角
-        const vec2 SHEET = vec2(1.80, 2.60);
-        vec2 drift = blown(vec3(38.0, 0.0, 14.0) * GALE).xz, mid = (floor((flat_ * SHEET + drift) * 11.0) + 0.5) / 11.0;
+        vec2 drift = sheetDrift(), mid = (floor((flat_ * SHEET + drift) * 11.0) + 0.5) / 11.0;
         p = (mid - drift) / SHEET * 0.32;
         flat_ = mid;
 #endif
-        float big = textureLod(cloud_noise, vec3(p.x * 0.38 + 0.4, 0.3, p.y * 0.38 + 0.2) + blown(vec3(9.0, 0.0, 4.0) * GALE + 13.0 * GROW), 0.0).r + 0.10 * (where.g - 0.45);
-        big += 0.34 * (textureLod(cloud_noise, vec3(p.x * 1.25, 0.7, p.y * 1.25) + blown(vec3(28.0, 0.0, 11.0) * GALE + 41.0 * GROW), 0.0).g - 0.45);              // 边上碎一些
+        float big = textureLod(cloud_noise, vec3(p * 0.38 + vec2(0.4, 0.2) + windborne(WIND_HIGH, 9.5 * CLOUD_SPEED), 0.3).xzy + blown(13.0 * GROW), 0.0).r + 0.10 * (where.g - 0.45);
+        big += 0.34 * (textureLod(cloud_noise, vec3(p * 1.25 + windborne(WIND_HIGH, 31.0 * CLOUD_SPEED), 0.7).xzy + blown(41.0 * GROW), 0.0).g - 0.45);              // 边上碎一些
         float inside = smoothstep(0.0, 0.36, big - 0.90 + 0.52 * w.scales), high = smoothstep(0.05, 0.25, dir.y);
         if (inside > 0.0 && high > 0.0) {
             vec2 puff = fleece(flat_, inside, lightDir);
@@ -837,7 +858,7 @@ vec2 highClouds(sampler2D feather, vec3 dir, vec3 lightDir, Weather w) {
             shine = mix(1.0, puff.y, saturate(puff.x * 1.4));
         }
     }
-    if (w.veil > 0.01) thin = max(thin, w.veil * (0.20 + 0.42 * where.r + 0.26 * textureLod(feather, p * 0.5 + 0.21 + blown(vec3(6.0, 0.0, 5.0) * GALE).xz, 0.0).r));              // 薄幕：有浓有淡，带一点丝
+    if (w.veil > 0.01) thin = max(thin, w.veil * (0.20 + 0.42 * where.r + 0.26 * textureLod(feather, p * 0.5 + 0.21 + windborne(WIND_HIGH, 7.8 * CLOUD_SPEED), 0.0).r));              // 薄幕：有浓有淡，带一点丝
     return vec2(thin * HIGH_CLOUDS * DAY_HIGH * low, shine * (1.0 + 0.55 * w.veil));
 }
 

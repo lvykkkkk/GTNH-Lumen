@@ -1,0 +1,1 @@
+package com.seibel.distanthorizons.core.config; public class Config { public static class Client { public static class Advanced { public static class Graphics { public static class Experimental { public static com.seibel.distanthorizons.core.config.types.ConfigEntry<Integer> earthCurveRatio; } } } } }

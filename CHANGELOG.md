@@ -1,5 +1,19 @@
 # Changelog / 更新记录
 
+## 0.7
+
+Update both files. The PBR pack is still 1.1. 两个文件都要换；PBR 材质包还是 1.1，已经是 1.1 的不用动。
+
+**Shader pack / 光影包**
+
+- The wind turns. Clouds no longer always drift west: low clouds and high clouds each follow a wind of their own, usually tens of degrees apart, which slowly changes direction and strength and comes full circle in about an hour. Rain and snow slant with the low wind, and grass and flowers bend with it too; until now they bent against it. Sandstorms and blizzards keep their direction for as long as they blow. Wind shifts, on the Clouds page: Fixed (always westward, as before), Slow (default), Medium or Fast. 风会转向了。云不再总是往西飘：低处的云和高处的云各跟着一股风，方向通常差几十度，慢慢地转，也一阵快一阵慢，约一小时转完一圈。雨雪往哪边斜、花草往哪边倒，跟的都是低处这股风；以前花草是迎着风倒的。沙尘和风雪刮起来以后方向不变。“云”页的“风向变化”可选固定（和以前一样总往西）、慢（默认）、中、快。
+- In spring and autumn, a whole tree has one colour. Large trees with many branches used to be cut into green, pink and white blocks, because the shader pack could only guess which tree a leaf belongs to. GTNH Lumen Fix now follows the wood from the trunk to every leaf and passes the answer on. Without the mod, small trees come out right, while large ones can still be split, with softer edges. Blossoms now open a few at a time around Insects Awaken, are at their fullest around Pure Brightness and fall by the Start of Summer; some trees start earlier than others. Conifers, palms and tropical trees no longer blossom, and blossoms are paler in distant terrain, where the pack cannot tell the kind of tree. 春天和秋天，一整棵树是同一种颜色了。以前枝杈多的大树会被切成绿、粉、白几块，因为光影只能猜一片叶子长在哪棵树上。现在由 GTNH Lumen Fix 从树干顺着木头找到每一片叶子，再告诉光影。没装模组的话，小树是对的，大树还可能分成几块，只是边上没那么硬。花改成一朵一朵地开：惊蛰前后开始，清明最盛，立夏前落完，有的树早，有的晚。针叶树、棕榈和热带的树不再开花；超远视距里分不出是什么树，花画得淡一些。
+- 321 options, one of them new. Your settings carry over. 共 321 个选项，新增 1 个，原有设置照常沿用。
+
+**GTNH Lumen Fix (companion mod / 配套模组)**
+
+- Distant Horizons costs far fewer frames: 13 to 24% more frames per second with it on, and the same picture. It used to send all distant terrain in view to the graphics card, although nearby hills and trees often cover most of it. The mod now sorts the terrain into small tiles, finds the ones that are covered from the depth of the last few frames, and sends only the visible ones, and of those only the sides that face you. It also works with other shader packs that support Distant Horizons; Complementary Unbound, BSL and Photon were tried. Distance and detail now hardly change the frame rate; they mainly take video memory (see the README). 装着 Distant Horizons 时帧数高 13% 到 24%，画面不变。以前视野里的远景全都送给显卡，其实多半被近处的山和树挡着。现在模组把远处的地形分成小块，拿前几帧的深度查出哪些被挡住了，只送看得见的，而且只送朝着人的那几面。别的支持 Distant Horizons 的光影包也有效，试过 Complementary Unbound、BSL 和 Photon。看多远、画多细对帧数几乎没有影响了，主要占显存，见 README。
+
 ## 0.6
 
 Update both files. The PBR pack is still 1.1. 两个文件都要换；PBR 材质包还是 1.1，已经是 1.1 的不用动。

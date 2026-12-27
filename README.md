@@ -11,7 +11,7 @@ A shader pack written from scratch for [GT New Horizons](https://www.gtnewhorizo
 
 [Looks](#what-it-looks-like) | [Install](#install) | [Effects on your game](#what-it-changes-in-your-game) | [Settings](#settings) | [GTNH Lumen Fix](#gtnh-lumen-fix) | [Distant Horizons](#distant-horizons) | [Troubleshooting](#troubleshooting) | [Building](#building)
 
-> **0.6 is an early release.** See [Testing](docs/testing.md) for frame rates and for what has and has not been checked.
+> **0.7 is an early release.** See [Testing](docs/testing.md) for frame rates and for what has and has not been checked.
 >
 > **The code and documentation were written by AI (Claude Opus 5.6).** A person decided what it should do and whether the result was good enough.
 >
@@ -50,7 +50,7 @@ From gathering clouds to the end of the rain, and snow:
 
 ![Clouds gathering, light rain, heavy rain, thunderstorm, after the rain, snow](docs/images/weather.en.jpg)
 
-- **Sky:** a different sky every day. Cotton clouds, towers, mackerel clouds and cirrus come in random mixes, and now and then you get a thunderstorm with a flat anvil top. A simulated wind pushes the clouds around: they bend, billow from the inside out, tear at the edges and fade away. Plus sunsets, the Milky Way, aurora, shooting stars and rainbows.
+- **Sky:** a different sky every day. Cotton clouds, towers, mackerel clouds and cirrus come in random mixes, and now and then you get a thunderstorm with a flat anvil top. A simulated wind pushes the clouds around: they bend, billow from the inside out, tear at the edges and fade away. The wind slowly changes direction, and high clouds drift a different way from low ones. Plus sunsets, the Milky Way, aurora, shooting stars and rainbows.
 - **Light:** volumetric light is worked out from what actually blocks the sun, so light falls through leaves, windows and gaps in the clouds. Sunlight picks up the colour of stained glass.
 - **Lamps:** each lamp's colour comes from its own texture, modded lamps included.
 - **Weather:** rain comes in sizes, and the clouds follow. Light rain has thin, pale clouds with bright patches. Heavy rain has low, thick, dark grey ones. Thunderstorms are the darkest, with pouches hanging underneath; lightning flickers inside them, and a strike lights up the clouds and the ground. When it snows, sky and land turn white, and open ground, roofs and treetops slowly get a white cover with raised edges and wind-blown drifts. It hangs a little over steps and walls, and melts once the snowfall stops (for show only; no snow is placed). It does not settle next to lamps or under eaves. Deserts just turn overcast. The clouds gather before the rain falls and break up after it stops, sometimes with a rainbow, and after a storm the thunderheads stay on the horizon for a while.
@@ -62,7 +62,7 @@ From gathering clouds to the end of the rain, and snow:
 - **GTNH blocks:** 1,755 of 4,293 are sorted into material classes (plants, leaves, lamps, molten metals, machine casings, ores, metal blocks and so on). The rest are drawn as ordinary blocks, and the ones that give off light still glow.
 - **GTNH items and machines:** the ones with their own effects, such as Universium and the Eye of Harmony, show the right colours (needs GTNH Lumen Fix).
 - **Dimensions:** the Overworld, Nether, End and Twilight Forest each have their own sky and lighting. Forty planets, moons and asteroid belts were checked one by one: Saturn in the sky, the thick fog on Venus and the dim days on Pluto all follow what the mods intend.
-- **Settings:** picture-based presets for the common choices, and 320 settings if you want more. Each dimension can also be tuned on its own. Setting names are in English; the longer explanations are only in Chinese for now.
+- **Settings:** picture-based presets for the common choices, and 321 settings if you want more. Each dimension can also be tuned on its own. Setting names are in English; the longer explanations are only in Chinese for now.
 
 ## Install
 
@@ -77,15 +77,15 @@ From gathering clouds to the end of the rain, and snow:
 
    | File | Put it in |
    |---|---|
-   | `GTNH-Lumen-Shaders-0.6.zip`, the shader pack | `.minecraft/shaderpacks` |
-   | `gtnh-lumen-fix-0.6.jar`, the GTNH Lumen Fix mod | `.minecraft/mods` |
+   | `GTNH-Lumen-Shaders-0.7.zip`, the shader pack | `.minecraft/shaderpacks` |
+   | `gtnh-lumen-fix-0.7.jar`, the GTNH Lumen Fix mod | `.minecraft/mods` |
    | `GTNH-Lumen-PBR-1.1.zip`, optional, the [PBR pack](#pbr-pack) | `.minecraft/resourcepacks` |
 
    Keep the zip's name starting with `GTNH-Lumen`. GTNH Lumen Fix recognises the pack by it, and the speed-up is lost under any other name.
 
    Can't find the folders? In the game, go to Esc, Options, Video Settings, Shader Packs and click Open Shader Pack Folder. That opens `shaderpacks`; `mods` is right next to it.
 2. Restart the game so that the mod loads.
-3. Enter a world, go to Esc, Options, Video Settings, Shader Packs, select `GTNH-Lumen-Shaders-0.6.zip` and click Apply. After a few seconds the clouds turn three-dimensional, and you are done.
+3. Enter a world, go to Esc, Options, Video Settings, Shader Packs, select `GTNH-Lumen-Shaders-0.7.zip` and click Apply. After a few seconds the clouds turn three-dimensional, and you are done.
 
 The shader pack works on its own, but without GTNH Lumen Fix frame rates are 30 to 40% lower and some items and machines look wrong, so we recommend both.
 
@@ -93,7 +93,7 @@ To switch the shaders on and off quickly, go to Options, Controls, Iris Keybinds
 
 **Updating:** delete the old jar before adding the new one, because the game will not start with both. Your settings are stored in `shaderpacks`, in a `.txt` file named after the zip. Rename it to match the new zip and your settings carry over.
 
-**Moving to a new modpack version:** copy the `shaderpacks` folder and `gtnh-lumen-fix-0.6.jar` over.
+**Moving to a new modpack version:** copy the `shaderpacks` folder and `gtnh-lumen-fix-0.7.jar` over.
 
 **Uninstalling:** delete these files.
 
@@ -196,17 +196,19 @@ A shader pack decides how things are drawn, but it cannot change game code. Some
 | Tells the shaders where it rains, where it snows and where it stays dry in the 256×256 blocks around you, so the edges of snowy places and deserts look right. In single player it knows three minutes ahead that rain is coming, so the clouds gather slowly first | GTNH-Lumen only |
 | Rain gets louder and softer with its size. You see lightning first and hear the thunder a moment later; the further away, the later and duller | GTNH-Lumen only |
 | Moves the sun and shadows for Seasons (for changing day length and the Southern Hemisphere sun path), matches the shader calendar to the day counter, turns winter rain into snow with the rain sound gone, and announces each new solar term on screen | GTNH-Lumen only |
+| Follows the wood from the trunk to every leaf, so that a whole tree has one colour when it blossoms in spring or turns in autumn | GTNH-Lumen only |
 | Tracks nearby players, animals, boats and dropped items so the shaders can draw footprints on snow and sand, ripples in water, and grass parting for other players and animals | GTNH-Lumen only |
 | Replaces footsteps with snow footsteps on open ground covered in snow by the shaders | GTNH-Lumen only |
 | A crash when holding an item that was never registered. Only one is known, and it cannot be obtained in normal play | Yes |
+| Distant Horizons sends all distant terrain in view to the graphics card, even what nearby hills and trees cover. The fix sends only what you can see: 13 to 24% more frames with the same picture | Yes |
 | A crash with Distant Horizons when a Lapis Lamp from Random Things is nearby | Not related to shaders; always active |
 
 Without GTNH Lumen Fix, the shader pack still runs, but you lose these features:
 
-- Frame rates are 30 to 40% lower, and some items and machines with their own effects look wrong.
+- Frame rates are 30 to 40% lower, lower still with Distant Horizons, and some items and machines with their own effects look wrong.
 - The Presets page has no pictures and shows four ordinary options instead.
 - Weather still works, but clouds do not gather in advance, rain or snow is decided only by the spot you stand on, and rain and thunder sounds stay as they were.
-- Under Seasons, foliage colours, climate and winter snow visuals still work, but the sun and shadows do not move (no changing day length or Southern Hemisphere sun path), the calendar does not match the day counter, there are no solar term notices, and winter snow still plays the rain sound.
+- Under Seasons, foliage colours, climate and winter snow visuals still work, but the sun and shadows do not move (no changing day length or Southern Hemisphere sun path), the calendar does not match the day counter, there are no solar term notices, and winter snow still plays the rain sound. Large trees with many branches can show several colours at once in spring and autumn.
 - There are no footprints on snow or sand, no ripples from moving things in water, and no snow footstep sound on shader-covered snow. Grass only parts for you, not for other players or animals.
 - With a PBR pack, about 140 textures registered twice still lack relief and reflections on one of the two blocks.
 
@@ -218,13 +220,14 @@ It never goes online, does not read or write any files, and does not touch your 
 
 To see about two thousand blocks away, you can add Distant Horizons. Install the [build maintained by the GTNH team](https://github.com/GTNewHorizons/DistantHorizons/releases) (tested with 3.4.1.1). Distant terrain and water then get the same lighting, cloud shadows, fog and reflections as nearby ones.
 
-- **Install GTNH Lumen Fix as well.** Without it, a Lapis Lamp in range closes the game instantly, with no crash report.
-- It needs a lot of memory. On a PC with 16 GB, change these in `config/DistantHorizons.toml` and give the game 6 GB:
+- **Install GTNH Lumen Fix as well.** Without it, a Lapis Lamp in range closes the game instantly, with no crash report. It also draws only the distant terrain you can see, so Distant Horizons costs far fewer frames.
+- Distance and detail then hardly change the frame rate, but they do take video memory: with a radius of 256, about 0.3 GB at `"LOW"`, 0.7 GB at `"MEDIUM"` and 1.4 GB at `"HIGH"`. On a graphics card with 6 GB, stay at `"MEDIUM"` or below.
+- It also needs a lot of main memory. On a PC with 16 GB, change these in `config/DistantHorizons.toml` and give the game 6 GB:
 
   | Setting | Value |
   |---|---|
-  | `lodChunkRenderDistanceRadius` | `128` |
-  | `horizontalQuality` | `"LOW"` |
+  | `lodChunkRenderDistanceRadius` | `256` at most |
+  | `horizontalQuality` | `"MEDIUM"` or `"LOW"` |
   | `numberOfThreads` | `4` |
   | `enableCloudRendering` | `false` (the shaders have their own clouds) |
 

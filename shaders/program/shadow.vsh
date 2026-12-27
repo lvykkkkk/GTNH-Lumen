@@ -23,7 +23,9 @@ void main() {
 #ifdef HIDE_SELF
     self = (shadowModelViewInverse * view).xyz + vec3(0.0, 1.62, 0.0) + (firstPersonCamera ? vec3(0.0) : gbufferModelViewInverse[2].xyz * length(relativeEyePosition));
 #endif
-    int id = int(mc_Entity.x + 0.5);
+    vec2 trunk;
+    bool shy;
+    int id = blockId(mc_Entity.x, trunk, shy);
     if (id >= 10001 && id <= 10005 || id == 10007) {                   // 风里摆、给人让路，都要和画面里挪得一样
         vec3 world = (shadowModelViewInverse * view).xyz;
         float sky = saturate(((gl_TextureMatrix[1] * gl_MultiTexCoord1).y - 0.03125) * 1.0667);

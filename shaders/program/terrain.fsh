@@ -149,6 +149,9 @@ void main() {
 #else
     vec4 c = texture(gtexture, uv);
 #endif
+#if defined CUTOUT && defined SEASONAL
+    float buds = length(fwidth(place)) * 8.0;                   // 一个屏幕像素盖住几朵花，见 season.glsl 的 opened。求变化率要放在分支外面
+#endif
 #ifdef CUTOUT
     if (c.a < 0.1 && (tag < 65536 || (tag & 65535) == 10036)) discard;
 #endif
@@ -321,9 +324,17 @@ void main() {
     if ((SEASON > 0 || GREEN_HUE != 0.0 || GREEN_VIVID != 1.0) && (what <= 10005 || what == 10007 || what == 10008)) {
         // 庄稼、花、树苗是贴图上画好的颜色，不跟着变，熟没熟要看得出来；草和藤的颜色是游戏按地方染上去的，按这个认
 #ifdef SEASONAL
-        if (what == 10004 || what == 10005 || what == 10008 || grassy(tint)) paint = verdant(paint, vec4(unpackHalf2x16(hues.x), unpackHalf2x16(hues.y)), vec3(unpackHalf2x16(hues.z), unpackHalf2x16(hues.w).x));
+        if (what == 10004 || what == 10005 || what == 10008 || grassy(tint)) {
+            vec4 flower = vec4(unpackHalf2x16(hues.z), unpackHalf2x16(hues.w));
+#ifdef CUTOUT
+            if (flower.a > 0.01 && flower.a < 0.99) flower.a = opened(flower.a, place - unfoldNormal(face & 65535u) * 0.01, buds);
 #else
-        if (what == 10004 || what == 10005 || what == 10008 || grassy(tint)) paint = verdant(paint, vec4(0.0, 0.0, 0.0, 1.0), vec3(0.0));
+            flower.a = opened(flower.a, vec3(0.0), 9.0);                // 树叶设成“流畅”、不透明时走这里，只按几成混
+#endif
+            paint = verdant(paint, vec4(unpackHalf2x16(hues.x), unpackHalf2x16(hues.y)), flower);
+        }
+#else
+        if (what == 10004 || what == 10005 || what == 10008 || grassy(tint)) paint = verdant(paint, vec4(0.0, 0.0, 0.0, 1.0), vec4(0.0));
 #endif
     }
     if ((LAVA_FLOW > 0.0 || LAVA_COLOR != 0.0) && (what == 10011 || what == 10012)) {

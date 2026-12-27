@@ -108,6 +108,16 @@ NOT_PLANT = r"web$|manapod|chandelier|stoneformations|witchsladder|crittersnare|
 put(10005, exact("minecraft:vine  BiomesOPlenty:willow  BiomesOPlenty:ivy  BiomesOPlenty:treeMoss  BiomesOPlenty:flowerVine  BiomesOPlenty:wisteria  BiomesOPlenty:moss  Botania:solidVine  witchery:spanishmoss  WitchingGadgets:WG_RoseVine  etfuturum:cave_vine  etfuturum:cave_vine_plant  GalacticraftMars:tile.cavernVines  TwilightForest:tile.TrollVidr"))
 put(10005, named(r"^harvestcraft:pam(Apple|Almond|Apricot|Avocado|Banana|Cashew|Cherry|Chestnut|Coconut|Date|Dragonfruit|Durian|Fig|Grapefruit|Lemon|Lime|Mango|Nutmeg|Olive|Orange|Papaya|Peach|Pear|Pecan|Peppercorn|Persimmon|Pistachio|Plum|Pomegranate|Starfruit|Vanillabean|Walnut|Gooseberry|Cinnamon|Maple|Paperbark)$"))
 put(10006, exact("minecraft:waterlily  minecraft:cocoa  minecraft:pumpkin_stem  minecraft:melon_stem  BiomesOPlenty:lilyBop  TwilightForest:tile.HugeLilyPad  TwilightForest:tile.HugeWaterLily  witchery:lilypad  witchery:leapinglily  ProjRed|Exploration:projectred.exploration.lily  IC2:blockCrop  cropsnh:cropSticks  Botania:buriedPetals  etfuturum:pink_petals  etfuturum:glow_lichen  Forestry:pods  harvestcraft:beehive  Botania:mushroom  minecraft:brown_mushroom  minecraft:red_mushroom  BiomesOPlenty:mushrooms  Forestry:mushroom  etfuturum:chorus_plant  etfuturum:chorus_flower  TConstruct:trap.punji  Botania:specialFlower  Botania:flower_structurelib"))
+# 树叶里不开花的：针叶树、棕榈、竹子、热带的树。一种树叶占四个子项：平常的、不会枯的、等着查枯不枯的、两样都是。
+# 原版的树叶不拆：那一行要留着完整的 minecraft:leaves；云杉和丛林的树，光影按颜色就认得出（season.glsl 的 evergreen）
+SHY = re.compile(r"云杉|红木|松树|杉树|棕榈|竹叶|红树|丛林|桉树|桃花心木")
+for name, r in names.items():
+    if name in taken or r["材质"] != LEAVES or name.startswith("minecraft:"): continue
+    listed = [x.split("=", 1) for x in r["子项"].split(" | ") if "=" in x]
+    kinds = {int(k): bool(SHY.search(v)) for k, v in listed}
+    if len(kinds) != len(listed) or max(kinds, default=0) > 3: continue                   # 林业的树叶全是一个子项，分不出来
+    if kinds and all(kinds.values()): taken[name] = 10009
+    elif any(kinds.values()): [some(10009 if shy else 10004, name, *range(k, 16, 4)) for k, shy in kinds.items()]
 put(10004, lambda n, r: (r["材质"] == LEAVES or re.search(r"leaves", n, re.I)) and not re.search(r"berr(y|ies)|tile\.null|pile", n, re.I))
 put(10001, lambda n, r: r["渲染类型"] in ("1", "6") and not re.search(NOT_PLANT, n, re.I) and r["材质"] != ROCK)
 put(10001, exact("Botania:flower  Botania:shinyFlower  Botany:flower  Natura:N Crops  Forestry:saplingGE  HardcoreEnderExpansion:crossed_decoration  TwilightForest:tile.TFPlant  witchery:grassper  ThaumicTinkerer:infusedGrainBlock  ThaumicMachina:metaphysicalRose"))
@@ -145,10 +155,24 @@ for name, which in (x.split("\t") for x in (HERE / "nospawn.tsv").read_text("utf
         else: some(10035, name, *which.split(","))
 
 TITLES = {10001: "花草、庄稼：随风摆，透光", 10002: "两格高的植物，下半截", 10003: "两格高的植物，上半截", 10004: "树叶（带 minecraft:leaves 的这一行，Angelica 会自动把所有模组的树叶也加进来）", 10005: "藤蔓、挂在树上的果子", 10006: "贴地、贴水、贴墙的植物：不摆",
-          10007: "一节一节往上叠的植物：整根一起摆", 10008: "草方块：跟着季节变颜色", 10010: "水", 10011: "岩浆", 10012: "熔融金属：发自己颜色的光", 10013: "其他液体", 10014: "浓稠的液体：石油、焦油、血、蜂蜜、混凝土……看不穿",
+          10007: "一节一节往上叠的植物：整根一起摆", 10008: "草方块：跟着季节变颜色", 10009: "不开花的树叶：针叶树、棕榈、热带的树，其他都和 10004 一样", 10010: "水", 10011: "岩浆", 10012: "熔融金属：发自己颜色的光", 10013: "其他液体", 10014: "浓稠的液体：石油、焦油、血、蜂蜜、混凝土……看不穿",
           10021: "火把、蜡烛、灯笼", 10022: "火、炉子、南瓜灯", 10023: "红石火把、中继器", 10024: "灵魂火", 10025: "传送门",
           10030: "矿石", 10031: "矿石，石头和矿点分两层画的：只有矿点发光", 10032: "红石线", 10033: "红石块", 10034: "雪、冰、沙子：太阳照着会闪", 10035: "怪物不会刷在上面的", 10036: "地上薄薄一层雪：压到贴地，边上往外漫开", 10040: "金属块：亮面", 10041: "机器外壳：微微有光泽",
           10050: "末地门", 10051: "星空创造仪", 10052: "末影箱：里面是星空", 10060: "染色玻璃"}
+
+
+def earlier(a, b, ids):
+    """Angelica 会把所有模组的树叶整个塞进有 minecraft:leaves 的那一行。同一种树叶两行都有时，先读到的算数，先后要看编号在 fastutil 散列表里的位置（从后往前走）。
+    照它的算法排一遍，看 a 是不是先读到。撞在一起、挨着往后挪的那一串里，谁前谁后要看放进去的次序，说不准；所以 a、b 还得隔着空位，不在同一串里。"""
+    n = 32
+    while len(ids) > -(-n * 3 // 4): n *= 2
+    spot, t = {}, [None] * n
+    for k in ids:
+        h = k * 0x9E3779B9 & 0xFFFFFFFF; p = (h ^ h >> 16) & n - 1
+        while t[p] is not None: p = p + 1 & n - 1
+        t[p] = k; spot[k] = p
+    around = t[-1] is not None and t[0] is not None                              # 有一串绕过了表尾，也说不准
+    return spot[b] < spot[a] and None in t[spot[b]:spot[a]] and not around
 
 
 def main():
@@ -156,6 +180,7 @@ def main():
     for name, block in taken.items():
         if block:
             groups[block].append(name)
+    if not earlier(10009, 10004, sorted(set(groups) | set(split))): raise SystemExit("10009 会被 10004 盖掉，针叶树又要开花了：换一个编号")
     out = ["# 由 tools/blockmap.py 生成，不要手改。GTNH 2.9.3，%d 个方块里归类了 %d 个；其余的按普通方块画，会发光的自动按贴图颜色发光" % (len(names), len(taken)), "#if MC_VERSION == 10710"]
     for block in sorted(set(groups) | set(split)):
         items = sorted(groups[block], key=lambda n: (not n.startswith("minecraft:"), n.lower())) + split[block]
@@ -165,7 +190,7 @@ def main():
     (HERE.parent / "shaders/block.properties").write_text("\n".join(out), "utf-8", newline="\n")
     # 会发光的物品：拿在手里、掉在地上、摆在展示框里时，火苗、灯芯自己发亮
     lamps = [n for n, r in names.items() if light(r) >= 7 and re.search(r"torch|candle|lantern|lamp|chandelier|candelabra|glowstone|lightgem|luminator|froglight|end_rod|glowglobe|redstoneLight", n, re.I)]
-    both = sorted({x for n in lamps for x in (n, n.split(":")[0].lower() + ":" + n.split(":", 1)[1])}, key=lambda n: (not n.startswith("minecraft:"), n.lower()))
+    both = sorted({x for n in lamps for x in (n, n.split(":")[0].lower() + ":" + n.split(":", 1)[1])}, key=lambda n: (not n.startswith("minecraft:"), n.lower(), n))
     f = HERE.parent / "shaders/item.properties"
     keep = [x for x in f.read_text("utf-8").splitlines() if x and "20010" not in x and not x.startswith("# 会发光的物品")]
     f.write_text("\n".join([*keep, "# 会发光的物品：火苗、灯芯自己发亮（tools/blockmap.py 生成）", "item.20010 = " + " ".join(f'"{n}"' if " " in n else n for n in both), ""]), "utf-8", newline="\n")

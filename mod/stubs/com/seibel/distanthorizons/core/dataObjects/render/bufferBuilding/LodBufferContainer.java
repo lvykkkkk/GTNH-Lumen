@@ -1,0 +1,1 @@
+package com.seibel.distanthorizons.core.dataObjects.render.bufferBuilding; public class LodBufferContainer { public com.seibel.distanthorizons.api.objects.math.DhApiVec3i minCornerBlockPos; public com.seibel.distanthorizons.api.interfaces.render.renderDef.objects.IDhApiVertexBufferWrapper[] getVboOpaqueWrappers() { return null; } }

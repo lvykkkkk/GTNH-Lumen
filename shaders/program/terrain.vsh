@@ -36,8 +36,8 @@ flat out float pulse;               // 材质里只记得下 31 档亮度，慢�
 uniform sampler2D specular;
 #endif
 #ifdef SEASONAL
-flat out uvec4 hues;                // 这个季节草木的颜色怎么改，见 season.glsl 的 seasonShift。七个数，两个两个并在一起
-/** 这片叶子长在哪棵树上：两格以内最近的树干。树叶不算实心方块，附近记下来的实心方块就是树干；碰巧是山坡、墙也不要紧，差不了两格。有了它，一整棵树才是一个颜色。 */
+flat out uvec4 hues;                // 这个季节草木的颜色怎么改，见 season.glsl 的 seasonShift。八个数，两个两个并在一起
+/** 没装模组时，这片叶子长在哪棵树上只能猜：两格以内最近的树干。树叶不算实心方块，附近记下来的、底下还接着一格的实心方块就是树干；碰巧是山坡、墙也不要紧，差不了两格。小树猜得准，枝杈多的大树会分成几块。 */
 vec2 trunkOf(vec3 p) {
 #ifdef COLORED_LIGHT
     if (nearEnough(p)) {
@@ -46,7 +46,7 @@ vec2 trunkOf(vec3 p) {
         for (int i = 0; i < 25; i++) {
             vec3 q = vec3(float(i % 5) - 2.0, -1.0, float(i / 5) - 2.0);
             float d = dot(q.xz, q.xz);
-            if (d < best && (texelFetch(voxel_at, voxelCell(p + q), 0).r & 1u) != 0u) { best = d; to = q.xz; }
+            if (d < best && (texelFetch(voxel_at, voxelCell(p + q), 0).r & texelFetch(voxel_at, voxelCell(p + q - vec3(0.0, 1.0, 0.0)), 0).r & 1u) != 0u) { best = d; to = q.xz; }
         }
         vec3 e = abs(p) / (vec3(VOX) * 0.5);
         return p.xz + to * (1.0 - smoothstep(0.75, 0.95, max(e.x, max(e.y, e.z))));                       // 快到记录范围的边上时慢慢换回按位置算，颜色不会一下子变
@@ -171,7 +171,9 @@ void main() {
     uv = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;
     lm = saturate(((gl_TextureMatrix[1] * gl_MultiTexCoord1).xy - 0.03125) * 1.0667);
     tint = gl_Color.rgb;
-    int id = int(mc_Entity.x + 0.5);
+    vec2 trunk;                                         // 树叶的树干在哪边
+    bool shy;                                           // 不开花的树
+    int id = blockId(mc_Entity.x, trunk, shy);
     vec3 n = gl_Normal;
     float shine = max(at_midBlock.w, 0.0) / 15.0;       // 方块自己有多亮，模组的灯也有
     int mat = M_BLOCK;
@@ -257,23 +259,25 @@ void main() {
     pulse = param;
 #endif
 #ifdef SEASONAL
-    vec4 rest = vec4(0.0, 0.0, 0.0, 1.0);
-    vec3 flower = vec3(0.0);
+    vec4 rest = vec4(0.0, 0.0, 0.0, 1.0), flower = vec4(0.0);
     if (mat == M_LEAF || mat == M_PLANT || id == 10008) {
         vec4 turn = vec4(0.0), season = seasonMix();                              // 这棵树秋天变成什么颜色、变得多晚；春天开不开花
         float bloom = 0.0;
         vec3 mid = world + at_midBlock.xyz / 64.0;
-        // 夏天冬天用不上。一个面分成两个三角形，只认第 0 和第 2 个顶点的，找树干要查 25 处，另外两个顶点按位置给一个差不多的就行
-        if (season.x + season.z > 0.0) treeAt(mat != M_LEAF ? (mid.xz + cameraPosition.xz) / 2.5 : ((gl_VertexID & 1) == 0 ? trunkOf(mid) : mid.xz) + cameraPosition.xz, turn, bloom);                 // 草地是更大的一片一片
+        if (season.x + season.z > 0.0) {                                          // 夏天冬天用不上
+            if (mat == M_LEAF && trunk.x < 90.0) treeOf(mod(floor(mid.xz + fract(cameraPosition.xz)) + floor(cameraPosition.xz) + trunk, 4096.0), turn, bloom);                 // 整数、零头分开加，走到几万格外也不会差一格
+            // 只能猜的：一个面分成两个三角形，只认第 0 和第 2 个顶点的，找树干要查 25 处，另外两个顶点按位置给一个差不多的就行。草地是更大的一片一片
+            else treeAt(mat != M_LEAF ? (mid.xz + cameraPosition.xz) / 2.5 : ((gl_VertexID & 1) == 0 ? trunkOf(mid) : mid.xz) + cameraPosition.xz, turn, bloom);
+        }
         float firm = 0.0;
         if (mat == M_LEAF) {                                                      // 有的树叶颜色画在贴图上，有的是灰的、由游戏染，两样乘起来才是看到的颜色
             vec4 whole_ = vec4(0.0);                                              // 整张贴图的平均颜色，透明的洞不算
             for (int i = 0; i < 4; i++) { vec4 s = textureLod(gtexture, mc_midTexCoord + abs(uv - mc_midTexCoord) * (vec2(i & 1, i >> 1) - 0.5), 3.0); whole_ += vec4(s.rgb * s.a, s.a); }
             firm = evergreen(whole_.a < 0.05 ? gl_Color.rgb : whole_.rgb / whole_.a * gl_Color.rgb);
         }
-        seasonShift(mat == M_LEAF, firm, turn, bloom, rest, flower);
+        seasonShift(mat == M_LEAF, firm, turn, shy ? 0.0 : bloom, rest, flower);
     }
-    hues = uvec4(packHalf2x16(rest.rg), packHalf2x16(rest.ba), packHalf2x16(flower.rg), packHalf2x16(vec2(flower.b, 0.0)));
+    hues = uvec4(packHalf2x16(rest.rg), packHalf2x16(rest.ba), packHalf2x16(flower.rg), packHalf2x16(flower.ba));
 #endif
 #ifdef MARKED
     ground = marking() && length(world) < SPAWN_RANGE + 2.0 && gl_Normal.y > 0.9 && mat != M_LEAF && id != 10035 && id != 10040 && id != 10041 && min(abs(at_midBlock.x), abs(at_midBlock.z)) > 31.0

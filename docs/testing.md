@@ -137,13 +137,15 @@ Turning off volumetric clouds, volumetric light, water reflections, coloured lig
 
 ## With Distant Horizons
 
-Measured with 0.1, using the settings recommended in the README and a normal render distance of 8:
+Measured with 0.7 at 2560×1440, with a render distance of 10, Distant Horizons at a radius of 256 and medium quality, and a hand-tuned set of shader options that is heavier than the default. The three ways were measured in turn at each place, while looking around:
 
-| Quality | Village | Lake | Flower field |
-|---|---|---|---|
-| Extreme | 196 | 183 | 207 |
-| Beauty | 205 | 191 | 219 |
-| Balanced | 216 | 202 | 230 |
+| Frames per second | Base, day | Forest | Riverside | Village | Lake | Riverside, night |
+|---|---|---|---|---|---|---|
+| Everything drawn (without GTNH Lumen Fix 0.7) | 116 | 123 | 123 | 109 | 101 | 115 |
+| Only what you can see (with it) | 139 | 145 | 152 | 131 | 114 | 143 |
+| No distant terrain at all | 152 | 159 | 155 | 137 | 126 | 152 |
+
+At the base, distant terrain goes from 5.3 million triangles in a frame to 0.6 million while standing still. The settings of Distant Horizons hardly matter any more: a radius of 128 instead of 256, or low or high instead of medium quality, changes a frame by 0.1 ms or less. What they change is video memory, shown in the README. Three other shader packs were tried at the base with the same mod: Complementary Unbound went from 68 to 81, BSL from 86 to 102 and Photon from 102 to 114.
 
 ## With the frame rate capped at 60
 
@@ -173,8 +175,10 @@ Average brightness of the lower half of the picture, out of 255, with no lamps a
 
 ## What was checked
 
-The first was checked with 0.6, the last four with 0.5; flicker, settings and weather with 0.3; the rest with the two earlier versions.
+The first two were checked with 0.7, the third with 0.6, the last four with 0.5; flicker, settings and weather with 0.3; the rest with the two earlier versions.
 
+- **Changes in 0.7:** every value of all 321 settings was compiled again. Pairs of pictures of the sky, two seconds apart, were compared by a script to see which way the clouds go: low clouds and block clouds stay within 1 degree of the calculated wind, high cirrus within 4 to 18 degrees because its threads also flow on their own. Clouds carry on without a jump when the timer starts over, once an hour. Rain, snow, grass and flowers lean the same way as the low clouds, and sandstorms and blizzards keep their direction while they blow; this was checked in films and pictures, as were cumulonimbus clouds, rain clouds pushed in by the wind, and joining a world again. The slow turning was watched sped up 40 times: the two layers go their own ways, and the sky never spins as a whole. With Wind shifts set to Fixed, the sky was compared with 0.6 picture by picture. Whole trees in one colour were checked on two large trees at the riverside base, in a redwood forest and on pink and white blossoming trees, in spring and in autumn, and one tree was followed over six dates from the first blossoms to the last. The search for trunks was also run on an artificial forest: every tree standing apart came out right, and in dense woods with touching crowns more than 90% of the leaves did. In a real world of 441 chunks, over 98% of the leaves were matched to a tree, at 0.3 to 0.7 ms per chunk on background threads. At the same riverside base and in a forest, by day, at night and in rain, measured alternately, the frame rate stays within 3% of 0.6.
+- **Distant terrain, drawn only where you can see it (0.7):** pictures with everything drawn and with only the visible parts drawn were compared pixel by pixel in eight places; they differ no more than two pictures taken the same way. While walking, turning quickly, strafing between trees, running over roofs, flying and moving between worlds, the graphics card was asked in every frame how many pixels of distant terrain should have been there and were not. In two runs of 15,267 frames together, 13 frames missed more than 100 pixels out of 3.7 million; the worst one missed about 1,000. Changing the size of the window, switching the shaders off and on and the third-person camera were checked the same way. The sorting was also tested outside the game on random terrain seen from 12,000 positions. Another AI model reviewed the code, and the points that held up were fixed.
 - **Changes in 0.6:** every value of all 320 settings, the four new ones included, was compiled again. Snow edges were looked at on grass, sand, steps, walls, treetops and next to torches, by day and at night, and filmed while walking. Tool tables of Tinkers' Construct, slabs, stairs and farmland were put next to torches at the edge of the snow and photographed in bursts to make sure the snow does not flicker. Billowing clouds, water, underwater, snowfall and the time after it, the End, sunset and the night sky were compared picture by picture with the version before the changes. Terrain shadows were filmed with the sun moving, the old and the new rhythm side by side. Ripples, footprints and parted plants of other players were checked with a stand-in that is moved the way the game moves players on a server, not on a real server with other people. Two other AI models reviewed the last changes, and the points that held up were fixed.
 - **Blocks:** 3,990 kinds, compared one by one with shaders on and off.
 - **Machines:** the 890 in the factory above, looked at while filled and running.
