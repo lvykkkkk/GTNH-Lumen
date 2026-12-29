@@ -3,7 +3,7 @@
     "modid": "gtnhlumenfix",
     "name": "GTNH Lumen Fix",
     "description": "Client-side companion of the GTNH-Lumen shader pack. Fixes items and machines that bring their own shaders, and saves frame time.\nGTNH-Lumen 光影的配套客户端模组：修复自带着色器的物品与机器在光影下的显示问题，并提升帧率。仅需安装在客户端。",
-    "version": "0.7",
+    "version": "0.8",
     "mcversion": "1.7.10",
     "authorList": ["GTNH-Lumen contributors"]
   }

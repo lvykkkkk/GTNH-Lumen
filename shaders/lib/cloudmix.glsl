@@ -2,8 +2,11 @@
 #ifndef FRAG_AT
 #define FRAG_AT gl_FragCoord.xy               // 计算着色器里没有这个，由那边自己定
 #endif
+#include "/lib/blocks.glsl"
 vec4 cloudAt(sampler2D clouds, sampler2D halves, sampler2D kinds, bool sky, float z) {
-#ifdef CLOUDS_FULL
+#ifdef FRESH_CLOUDS
+    return blocksAt(ivec2(FRAG_AT));
+#elif defined CLOUDS_FULL
     return texelFetch(clouds, ivec2(FRAG_AT), 0);
 #else
     vec2 p = FRAG_AT * 0.5 - 0.5, f = fract(p);

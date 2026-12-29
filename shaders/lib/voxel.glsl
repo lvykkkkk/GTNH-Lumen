@@ -35,8 +35,8 @@ uint packThick(vec3 c) { uvec3 q = uvec3(saturate(c) * 63.0 + 0.5); return 24u |
 bool isThick(uint v) { return (v & 63u) == 24u; }
 const float NO_GLASS = -9999.0;
 /** 附近最高的一块染色玻璃在多高，没有就是 NO_GLASS。每帧只查一半的格子，所以两帧合起来看。 */
-float highestGlass(usampler2D at, vec3 lightColor) {
-    uint top = max(texelFetch(at, ivec2(frameCounter & 3, 0), 0).r, texelFetch(at, ivec2((frameCounter + 3) & 3, 0), 0).r);
+float highestGlass(usampler2D at, vec3 lightColor) {                 // at 是 notes_at
+    uint top = max(texelFetch(at, ivec2((frameCounter & 3) + GLASS_NOTES, 0), 0).r, texelFetch(at, ivec2(((frameCounter + 3) & 3) + GLASS_NOTES, 0), 0).r);
     return top > 0u && dot(lightColor, vec3(1.0)) > 1e-4 ? float(top) - 4096.0 : NO_GLASS;
 }
 

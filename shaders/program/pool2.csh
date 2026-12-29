@@ -2,7 +2,7 @@
 #include "/lib/common.glsl"
 #define POOL_WRITES_LIST
 #include "/lib/pool.glsl"
-layout(r32ui) uniform uimage2D pool_list;
+layout(r32ui) uniform uimage2D notes_img;
 layout(local_size_x = 16, local_size_y = 8) in;
 const vec2 workGroupsRender = vec2(0.25, 0.25);
 uniform sampler2D colortex7;
@@ -25,7 +25,7 @@ void main() {
     uint i = gl_LocalInvocationIndex;
     if (i < 16u && found[i] > 0u) {
         uint tile = gl_WorkGroupID.x * 4u + (i & 3u) | gl_WorkGroupID.y * 4u + (i >> 2) << 16;
-        if (found[i] == 2u) imageStore(pool_list, poolSeat(imageAtomicAdd(pool_list, ivec2(0, 0), 1u)), uvec4(tile));
-        else imageStore(pool_list, poolSeat(POOL_LAST - imageAtomicAdd(pool_list, ivec2(1, 0), 1u)), uvec4(tile));
+        if (found[i] == 2u) imageStore(notes_img, poolSeat(imageAtomicAdd(notes_img, ivec2(0, 0), 1u)), uvec4(tile));
+        else imageStore(notes_img, poolSeat(POOL_LAST - imageAtomicAdd(notes_img, ivec2(1, 0), 1u)), uvec4(tile));
     }
 }

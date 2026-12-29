@@ -15,14 +15,14 @@ const ivec3 workGroups = ivec3(16, 8, 16);
 #endif
 layout(r32ui) uniform uimage3D voxel_img;
 layout(r11f_g11f_b10f) uniform image3D glow_img;
-layout(r32ui) uniform uimage2D glass_img;
+layout(r32ui) uniform uimage2D notes_img;
 uniform vec3 previousCameraPosition;
 uniform sampler2D depthtex0;
 
 vec3 before(ivec3 c) { return imageLoad(glow_img, c & (VOX - 1)).rgb; }
 
 void main() {
-    if (gl_GlobalInvocationID == uvec3(0)) for (int i = 0; i < 8; i += 4) imageStore(glass_img, ivec2(((frameCounter + 1) & 3) + i, 0), uvec4(0u));      // 下一帧要写的那两格先清掉
+    if (gl_GlobalInvocationID == uvec3(0)) for (int i = 0; i < 8; i += 4) imageStore(notes_img, ivec2(((frameCounter + 1) & 3) + GLASS_NOTES + i, 0), uvec4(0u));      // 下一帧要写的那两格先清掉
     uvec3 g = gl_WorkGroupID;
     if (((g.x + g.y + g.z + uint(frameCounter)) & 1u) == 0u && floor(cameraPosition) == floor(previousCameraPosition)) return;       // 人刚走过一格的话全算，新进来的格子要清掉旧数据
     ivec3 c = ivec3(gl_GlobalInvocationID), low = ivec3(floor(cameraPosition)) - VOX / 2;
@@ -41,8 +41,8 @@ void main() {
             imageStore(voxel_img, c, uvec4(v));
         }
     }
-    if (isSnow(v)) imageAtomicMax(glass_img, ivec2((frameCounter & 3) + 4, 0), 1u);                      // 附近有原版的薄雪
-    if (isGlass(v)) imageAtomicMax(glass_img, ivec2(frameCounter & 3, 0), uint(block.y + 4096));         // 告诉后面：附近有染色玻璃，最高的在多高
+    if (isSnow(v)) imageAtomicMax(notes_img, ivec2((frameCounter & 3) + SNOW_NOTES, 0), 1u);                      // 附近有原版的薄雪
+    if (isGlass(v)) imageAtomicMax(notes_img, ivec2((frameCounter & 3) + GLASS_NOTES, 0), uint(block.y + 4096));         // 告诉后面：附近有染色玻璃，最高的在多高
     vec3 light = vec3(0.0);
     if ((v & 1u) == 0u && !fresh) {
         light = before(c + ivec3(1, 0, 0)) + before(c - ivec3(1, 0, 0)) + before(c + ivec3(0, 1, 0)) + before(c - ivec3(0, 1, 0)) + before(c + ivec3(0, 0, 1)) + before(c - ivec3(0, 0, 1));

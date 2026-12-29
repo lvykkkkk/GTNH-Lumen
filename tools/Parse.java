@@ -68,6 +68,7 @@ public final class Parse {
         for (String s : "rainStrength thunderStrength currentPlayerHealth frameTime frameTimeCounter temperature".split(" ")) known.put(s, Type.Float);
         for (String s : "cameraPosition previousCameraPosition".split(" ")) known.put(s, VectorType.VEC3);
         known.put("lightningBoltPosition", VectorType.VEC4);
+        known.put("is_sneaking", Type.Boolean);
         final Map<String, String> all = new LinkedHashMap<>();
         final List<String[]> each = new ArrayList<>();
         int depth = 0;                                                      // 在几层 #if 里面。几个分支里可以各写一遍，每一遍都查

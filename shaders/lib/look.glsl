@@ -78,6 +78,13 @@ vec3 graded(vec3 c, float expose, float lush, float fading) {
     float full = 1.02 * OWN(SATURATION, 1.0) * vivid, own = 1.0 - min(c.r, min(c.g, c.b)) / max(max(c.r, max(c.g, c.b)), 1e-4);
     c = mix(vec3(l), c, full > 1.0 ? 1.0 + (full - 1.0) * lush * sqrt(saturate(1.0 - own)) : full);
     if (VIBRANCE != 0.0 && OWN(true, false)) c = mix(vec3(l), c, 1.0 + VIBRANCE * sqr(1.0 - saturate(max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)))));
+    if ((DARK_SATURATION != 1.0 || BRIGHT_SATURATION != 1.0) && OWN(true, false)) { float m = luma(c); c = mix(vec3(m), c, mix(mix(DARK_SATURATION, 1.0, smoothstep(0.02, 0.22, m)), BRIGHT_SATURATION, smoothstep(0.25, 0.75, m))); }
+    if (HUE_TURN != 0.0 && OWN(true, false)) {                                                  // 绕着灰色那根轴转，明暗不变
+        const float A = HUE_TURN * 0.785398;
+        const vec3 AXIS = vec3(0.57735027);
+        c = max(c * cos(A) + cross(AXIS, c) * sin(A) + AXIS * dot(AXIS, c) * (1.0 - cos(A)), 0.0);
+        c *= l / max(luma(c), 1e-4);
+    }
     float least = min(c.r, min(c.g, c.b));
     if (least < 0.0) c = mix(vec3(l), c, l / max(l - least, 1e-4));                             // 浓过头的往回收一点，不让哪个通道变成负的，颜色才不会串
     c = saturate(c);
@@ -89,6 +96,10 @@ vec3 graded(vec3 c, float expose, float lush, float fading) {
     if (MIDTONE != 1.0 && OWN(true, false)) c = pow(c, vec3(1.0 / MIDTONE));
     if (LIFT != 0.0) { vec3 d = 1.0 - c; c = saturate(c + LIFT * 1.15 * c * d * d * d * d + max(LIFT, 0.0) * 0.012); }
     if (HIGHLIGHT_SOFT > 0.0 && OWN(true, false)) c -= HIGHLIGHT_SOFT * 0.24 * smoothstep(0.55, 1.0, l) * c;
+    if ((BLACK_LEVEL != 0.0 || WHITE_LEVEL != 0.0) && OWN(true, false)) {
+        const float FLOOR_ = 0.12 * max(BLACK_LEVEL, 0.0), CUT = 0.12 * abs(min(BLACK_LEVEL, 0.0)), FULL = 1.0 - 0.22 * max(WHITE_LEVEL, 0.0), MOST = 1.0 - 0.20 * abs(min(WHITE_LEVEL, 0.0));            // 最暗处垫到多亮；从多亮起才不是黑；多亮就算全白；最亮到多亮
+        c = saturate((c - CUT) / (FULL - CUT)) * (MOST - FLOOR_) + FLOOR_;
+    }
 #if STYLE > 0
     c = saturate(c * mix(LOOK_DARK, LOOK_LIGHT, smoothstep(0.0, 0.85, luma(c))));
 #endif

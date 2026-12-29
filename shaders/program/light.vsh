@@ -14,7 +14,6 @@ flat out vec4 skyA, skyB, skyC, skyD;      // 今天是哪种天，给云用
 flat out vec4 flash;                 // 闪电，见 flash.glsl
 flat out float haze, big, drip, gathered;            // 雨雪让空气多浑浊；雨有多大
 #ifdef COLORED_LIGHT
-uniform usampler2D glass_at;
 #endif
 flat out float snowNear, soaked, wintry;             // 附近有没有原版的薄雪；地上湿了、白了多少；冬天那层薄雪有多白
 flat out vec3 mapHere;               // 见 weather.glsl 的 mapFrom
@@ -33,7 +32,7 @@ void main() {
 #endif
     glassTop = NO_GLASS;
 #if defined COLORED_LIGHT && defined GLASS_LIGHT
-    glassTop = highestGlass(glass_at, lightColor);
+    glassTop = highestGlass(notes_at, lightColor);
 #endif
     Weather w = weatherNow();
     giveWeather(w, skyA, skyB, skyC, skyD);
@@ -56,7 +55,7 @@ void main() {
     soaked = max(max(rain_wet, rain_white * SNOW_COVER), wintry);
     snowNear = 0.0;
 #if SNOW_LAYER == 1 && defined COLORED_LIGHT
-    snowNear = max(texelFetch(glass_at, ivec2((frameCounter & 3) + 4, 0), 0).r, texelFetch(glass_at, ivec2(((frameCounter + 3) & 3) + 4, 0), 0).r) > 0u ? 1.0 : 0.0;
+    snowNear = max(texelFetch(notes_at, ivec2((frameCounter & 3) + SNOW_NOTES, 0), 0).r, texelFetch(notes_at, ivec2(((frameCounter + 3) & 3) + SNOW_NOTES, 0), 0).r) > 0u ? 1.0 : 0.0;
 #endif
     gl_Position = ftransform();
 }

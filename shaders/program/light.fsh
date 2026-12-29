@@ -93,7 +93,8 @@ vec3 skyPicture(vec3 dir, vec3 drawn, float open) {
     float clear = 1.0 - gathered * underRain();
     vec3 orbs = sunAndMoon(dir, sunDir, sunShine, moonShine, moonPhase) * clear * open * open * open;            // 光在云里撞几次就散了，所以云稍微厚一点就看不出太阳的圆盘，只剩一片亮
 #ifdef PLANET_READY
-    vec4 ball = extraPlanet(dir, sunDir) * clear * step(dot(dir, -sunDir), 1.0 - 0.00045 * MOON_SIZE * MOON_SIZE);                     // 多的那颗行星。它挡住太阳，月亮挡住它
+    vec4 ball = extraPlanet(dir, sunDir, moonShine, moonPhase) * clear * besideMoon(dir, sunDir);                     // 多的那颗行星。它挡住太阳，月亮挡住它
+    if (EXTRA_PLANET == 4) ball.rgb *= open * open * open;                                          // 第二颗月亮也一样，薄薄一层云就挡得住
     if (dot(dir, sunDir) > 0.0) orbs *= 1.0 - ball.a;
     c += ball.rgb;
 #endif
@@ -101,7 +102,7 @@ vec3 skyPicture(vec3 dir, vec3 drawn, float open) {
 #if MOON_FACE == 1 && !defined SQUARE_SKY
     c += moonFace(dir, sunDir, moonShine, moonPhase) * clear * open * open * open;
 #endif
-    float dark = saturate(-sunDir.y * 5.0 - 0.1) * clear * step(dot(dir, -sunDir), 1.0 - 0.00045 * MOON_SIZE * MOON_SIZE);                 // 月亮没亮的那半边也挡着后面的星星
+    float dark = saturate(-sunDir.y * 5.0 - 0.1) * clear * besideMoon(dir, sunDir);
     if (dark > 0.0) {
         vec3 night = stars(dir, dark) + milkyWay(cloud_noise, dir, dark);
         if (COMET > 0) night += comet(dir, sunDir) * dark;
@@ -140,7 +141,10 @@ vec3 skyBehind(vec3 dir, ivec2 px) {
     vec4 cloud = textureLod(colortex3, uv, 0.0);
 #endif
     if (cloud.a < 0.0) cloud = vec4(0.0, 0.0, 0.0, 1.0);                    // 还没画过的
-#ifdef CLOUDS
+#ifdef FRESH_CLOUDS
+    vec4 front = blocksAt(px);                                              // 方块云是现画的，上面那张里只有光柱和极光
+    cloud = vec4(cloud.rgb + front.rgb, front.a);
+#elif defined CLOUDS
     if (aboveClouds(weatherNow())) cloud = cloudAt(colortex3, colortex4, colortex10, true, 0.0);
 #endif
     vec3 sky = skyPicture(dir, drawn, cloud.a) * cloud.a + cloud.rgb;
@@ -184,7 +188,7 @@ vec3 skyThere(vec2 at, ivec2 px, bool sky) {
     vec3 dir = normalize(mat3(gbufferModelViewInverse) * viewFromScreen(vec3(at, 1.0))), c = dyed(skyBehind(dir, px), dir);
 #if !defined NETHER && !defined END && !defined OTHER
     if (MISTY && sky && dir.y > -0.2) {                                                  // 薄雾也要遮住贴着地平线的天空
-        float d = min(SIGHT * 2.0, max(GROUND_FOG_TOP + 12.0 - cameraPosition.y, 2.0) / max(dir.y, 0.004));
+        float d = min(SIGHT * 2.0, max(GROUND_FOG_TOP + 3.0 * GROUND_FOG_SOFT - cameraPosition.y, 2.0) / max(dir.y, 0.004));
         c = mix(c, mistColor(dir, lightDir, lightColor, skyLight), mist(d, dir) * outside);
     }
 #endif
@@ -300,7 +304,7 @@ vec3 solid(ivec2 px, vec3 view, bool hand, bool away, vec4 data, vec3 n, vec2 lm
             cloudy = shadow > 0.0 || mat == M_LEAF ? cloudShadow(world + cameraPosition, lightDir) : 0.0;
         }
         if (mat == M_LEAF) param = exp(-behindBy * 0.62) * open * open * cloudy * (away ? 0.4 : 1.0);                 // 树叶没有光泽，这一格拿来记光还剩多少
-        cloudy *= mix(unpackCarve(data.a), 1.0, lying) * pitLit;
+        cloudy *= mix(mix(1.0, unpackCarve(data.a), CARVE_SHADE), 1.0, lying) * pitLit;
         shadow *= cloudy;
         spark *= cloudy;
     } else if (mat == M_LEAF) param = 0.0;
@@ -313,7 +317,7 @@ vec3 solid(ivec2 px, vec3 view, bool hand, bool away, vec4 data, vec3 n, vec2 lm
         aim = handAim(world, n, lm.x, torch);
         vec3 lamp = lampHere((hand ? vec3(0.0) : world) + n * 0.55, lm.x, aim.x, mat == M_ENTITY || mat == M_GLOW);
         lm.x = max(lm.x, torch);
-        fire = torchLight(lm.x, lamp);
+        fire = torchLight(lm.x, lamp) * handBoost(aim.x);
     }
 
     // ---- 合起来 ----
@@ -332,7 +336,7 @@ vec3 solid(ivec2 px, vec3 view, bool hand, bool away, vec4 data, vec3 n, vec2 lm
 #ifdef METAL_SHINE
     if (mat == M_METAL) {
         vec3 r = reflect(dir, n);
-        float f = min((0.04 + param * 0.30 + (0.96 - param * 0.30) * grazing(dot(dir, n)) * 0.5) * METAL_STRENGTH, 0.95), rough = mix(0.50, 0.26, param);
+        float f = min((0.04 + param * 0.30 + (0.96 - param * 0.30) * grazing(dot(dir, n)) * 0.5) * METAL_STRENGTH, 0.95), rough = mix(0.50, 0.26, param) / METAL_SMOOTH;
         vec3 mirror = around(r, rough) * lm.y * lm.y + fire * 0.25;
 #ifdef GLOSSY_REFLECTIONS
         if (param > 0.45 && !hand) { vec4 s = sceneIn(view, r, n, 0.35); mirror = mix(mirror, s.rgb, s.a); }                // 只有金属块这样亮的才映得出东西，机器外壳太糙
@@ -363,7 +367,7 @@ vec3 solid(ivec2 px, vec3 view, bool hand, bool away, vec4 data, vec3 n, vec2 lm
 #ifndef NO_WET
     if (damp > 0.01) {                       // 下雨时地面积水反光，雨越大水洼越多
         vec2 where = (world + cameraPosition).xz;
-        float pools = PUDDLES * mix(0.50, 1.20, big), puddle = saturate(pools * smoothstep(0.55 - 0.10 * pools, 0.72, textureLod(noisetex, where / 46.0, 0.0).b)) * smoothstep(0.85, 0.95, lm.y) * damp;
+        float pools = PUDDLES * mix(0.50, 1.20, big), puddle = saturate(pools * smoothstep(0.55 - 0.10 * pools, 0.72, textureLod(noisetex, where / (46.0 * PUDDLE_SIZE), 0.0).b)) * smoothstep(0.85, 0.95, lm.y) * damp;
         vec3 level = vec3(0.0, 1.0, 0.0), rings = vec3(0.0);
         if (dist < 22.0 && drip > 0.02) rings = drips(where, drip, puddle > 0.05 ? 8.0 : 1.8) * (1.0 - dist / 22.0);                  // 积了水的地方散成一圈，硬地上只溅起一小点
         level = normalize(vec3(rings.xy * 0.12 * step(0.05, puddle), 1.0).xzy);
@@ -374,7 +378,7 @@ vec3 solid(ivec2 px, vec3 view, bool hand, bool away, vec4 data, vec3 n, vec2 lm
 #ifdef GLOSSY_REFLECTIONS
         if (puddle > 0.1) { vec4 s = sceneIn(view, r, vec3(0.0, 1.0, 0.0), 0.05); above = mix(above, s.rgb, s.a); }
 #endif
-        c = mix(c * (1.0 - (1.0 - exp(-0.40 * WET_SURFACES)) * damp), above, saturate(f * (0.25 * WET_SURFACES + 0.75 * puddle) + 0.10 * puddle * PUDDLES) * damp) + skyLight * rings.z * mix(0.19, 0.22, puddle) * damp;
+        c = mix(c * (1.0 - (1.0 - exp(-0.40 * WET_SURFACES * WET_DARK)) * damp), above, saturate(f * (0.25 * WET_SURFACES + 0.75 * puddle) + 0.10 * puddle * PUDDLES) * damp) + skyLight * rings.z * mix(0.19, 0.22, puddle) * damp;
     }
     if (flash.w > 0.004) c += albedo * zapOn(leafy ? normalize(n + vec3(0.0, 0.5, 0.0)) : n, flash) * ao * open * open;
 #endif

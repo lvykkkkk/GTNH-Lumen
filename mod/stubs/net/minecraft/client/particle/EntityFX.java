@@ -1,2 +1,2 @@
 package net.minecraft.client.particle;
-public class EntityFX { public void func_70538_b(float r, float g, float b) { } }
+public class EntityFX extends net.minecraft.entity.Entity { public EntityFX(net.minecraft.world.World w, double x, double y, double z) { } public void func_70538_b(float r, float g, float b) { } public void func_70539_a(net.minecraft.client.renderer.Tessellator t, float part, float rx, float rxz, float rz, float ryz, float rxy) { } public int func_70537_b() { return 0; } public void func_70071_h_() { } public int func_70070_b(float part) { return 0; } }

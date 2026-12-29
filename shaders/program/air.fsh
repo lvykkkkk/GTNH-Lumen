@@ -7,6 +7,11 @@ in vec4 tint, fog;
 in vec3 light;
 in vec3 place;
 flat in float glow;
+#if SMOKE > 0 && !defined WEATHER && !defined CLOUD
+#define PUFFS
+flat in float puff;
+uniform sampler2D depthtex1;
+#endif
 #ifdef WEATHER
 flat in vec4 look;
 flat in float thin;
@@ -51,7 +56,31 @@ bool droplet() {
         || cell.y == 7 && cell.x <= 2 && tint.b > 0.99 && tint.r < 0.21 && tint.g < 0.31;
 }
 #endif
+#ifdef PUFFS
+/** 火和机器上面的烟团。还是一格一格的像素：刚冒出来是实的、发暗、映着火光，越往上越大越淡，边上一格一格地化掉，最后只剩零散的几格。
+    tint：红是映着多少火光，绿是冒出来多久了（1 就散完），蓝是烟有多白，透明度是有多浓。 */
+void smoke() {
+    ivec2 size = textureSize(gtexture, 0);
+    vec4 raw = texelFetch(gtexture, clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1), 0);
+    float age = tint.g, body = saturate((raw.a - mix(0.02, 0.62, age * age)) * 3.0), dist = length(place);
+    float a = ceil(body * 3.0 - 0.02) / 3.0 * tint.a * (SMOKE == 1 ? 0.45 : SMOKE == 2 ? 0.72 : 1.0) * smoothstep(0.8, 3.2, dist);        // 贴着脸的变没，站在烟里也看得见路
+    if (a < 0.01) discard;
+    float there = texelFetch(depthtex1, ivec2(gl_FragCoord.xy), 0).r;                          // 碰到树叶、墙的地方化开，不留一刀切的边。是上一帧的深度，差一点不要紧
+    if (there < 1.0) {
+        vec2 at = gl_FragCoord.xy / vec2(viewWidth, viewHeight);
+        a *= smoothstep(-0.10, 0.70, viewFromScreen(vec3(at, gl_FragCoord.z)).z - viewFromScreen(vec3(at, there)).z);
+        if (a < 0.01) discard;
+    }
+    vec3 lit = tint.b * mix(0.38, 1.18, saturate(age * 1.7)) * raw.r * light + mix(vec3(1.0, 0.24, 0.03), vec3(1.0, 0.62, 0.20), tint.r * raw.r) * (tint.r * raw.r * raw.r * 2.4);
+    away = vec4(dist);
+    mark = vec4(0.0, POOL_AIR, 0.0, 0.0);
+    layer = vec4(mix(lit, fog.rgb, fog.a) * a, a);
+}
+#endif
 void main() {
+#ifdef PUFFS
+    if (puff > 0.5) { smoke(); return; }
+#endif
 #ifdef WEATHER
     // 风把雨吹斜。雨帘本身不能挪，不然高厂房的墙边会有雨飘进来；只把上面的花纹拉斜：先求出雨帘横着朝哪边，再看风顺着它有多少
     vec3 px = dFdx(place), py = dFdy(place);

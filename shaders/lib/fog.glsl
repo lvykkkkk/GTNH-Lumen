@@ -54,7 +54,7 @@ float airFog(float dist, float worldY, float outside, float open, float wet) {
 #ifdef NETHER
     return 1.0 - exp(-dist * 0.0085 * NETHER_FOG - pow4(dist / SIGHT) * 3.0 * min(NETHER_FOG * 2.0, 1.0));
 #endif
-    float air = 1.0 - exp(-dist * (THICK_NOW * airy + wet * 0.0024 * RAIN_FOG * MODE_RAIN) * (0.4 + 0.6 * exp(-max(worldY - 70.0, 0.0) * 0.02)));
+    float air = 1.0 - exp(-dist * (THICK_NOW * airy + wet * 0.0024 * RAIN_FOG * MODE_RAIN) * (0.4 + 0.6 * exp(-max(worldY - 70.0, 0.0) * 0.02 * FOG_HEIGHT)));
     if (INDOOR_HAZE < 1.0) air *= mix(INDOOR_HAZE, 1.0, smoothstep(0.55, 0.95, max(outside, open)));               // 人和被看的地方都在屋里才算，窗外的雾照旧
     float edge = 0.0;
     if (FOG_EDGE < 1.0 && dist > SIGHT * FOG_EDGE) edge = pow(smoothstep(SIGHT * FOG_EDGE, SIGHT, dist), 1.7);                    // 到最后一小段才很快变淡，半透明的树影少一些
@@ -71,7 +71,7 @@ float mist(float dist, vec3 dir) {
     float now = MIST_NOW;
     if (now <= 0.0) return 0.0;
     // 雾顶以下一样浓，往上越来越淡。沿着视线把浓度加起来有现成的公式
-    const float H = 4.0;
+    const float H = GROUND_FOG_SOFT;
     vec2 y = vec2(cameraPosition.y, cameraPosition.y + dir.y * dist) - GROUND_FOG_TOP, sum = mix(y, H * (1.0 - exp(-max(y, 0.0) / H)), step(0.0, y));
     float thick = abs(y.y - y.x) > 0.05 ? (sum.y - sum.x) / (y.y - y.x) : exp(-max(y.x, 0.0) / H);
     // 一团浓一团淡，慢慢飘。视线分四段，每段看自己那里是浓是淡，一段段加起来：只看终点的话，远处哪棵树碰巧在淡的地方，就会从浓雾里露出来，像开了个窗
@@ -79,14 +79,14 @@ float mist(float dist, vec3 dir) {
     if (MIST_PATCHES > 0.0) {
         const vec4 START = vec4(0.0, 26.0, 66.0, 130.0), WIDE = vec4(26.0, 40.0, 64.0, 100.0);
         const float CLUMPY = 1.2 * pow(2.0 * MIST_PATCHES, 1.2);                  // 调得越大，浓的和淡的差得越多，最后分成一片一片
-        vec2 from = cameraPosition.xz, drift = windborne(WIND_LOW, 27.5);
+        vec2 from = cameraPosition.xz, drift = windborne(WIND_LOW, 27.5 * MIST_FLOW);
         vec4 n = vec4(textureLod(noisetex, (from + dir.xz * 13.0).yx / 71.0 - drift, 0.0).b, textureLod(noisetex, (from + dir.xz * 46.0) / 96.0 + drift, 0.0).b, textureLod(noisetex, (from + dir.xz * 98.0) / 118.0 + drift, 0.0).b, textureLod(noisetex, (from + dir.xz * 180.0) / 150.0 + drift, 0.0).b);
         puff = (dot(clamp(vec4(dist) - START, vec4(0.0), WIDE), clamp(1.0 + (n - 0.45) * CLUMPY, vec4(0.0), vec4(2.6))) + max(dist - 230.0, 0.0)) / max(dist, 0.1);
     }
     return 1.0 - exp(-dist * thick * 0.0080 * now * puff);
 }
 /** 薄雾的颜色：主要是天光，朝着太阳看时被照亮一些。 */
-vec3 mistColor(vec3 dir, vec3 lightDir, vec3 lightColor, vec3 skyLight) { return skyLight * 0.50 + lightColor * (0.022 + 0.16 * phaseMie(dot(dir, lightDir), 0.55)); }
+vec3 mistColor(vec3 dir, vec3 lightDir, vec3 lightColor, vec3 skyLight) { return skyLight * 0.50 * MIST_SKYLIT + lightColor * MIST_SUNLIT * (0.022 + 0.16 * phaseMie(dot(dir, lightDir), 0.55)); }
 
 #if FOG_TINT == 1
 const vec3 FOG_DYE = vec3(0.62, 1.00, 1.72);

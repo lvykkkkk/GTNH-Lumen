@@ -97,7 +97,7 @@ float nearShadow(vec3 view, vec3 n, float noise) {
     vec3 l = mat3(gbufferModelView) * lightDir;
     float z = -view.z;
     if (dot(n, l) < 0.02 || z > CLOSE_TO || dot(lightColor, vec3(1.0)) < 1e-4) return 1.0;
-    float reach = 1.5 + z * 0.02, thick = 0.35 + z * 0.025, thin = 0.02 + z * 0.002;
+    float reach = (1.5 + z * 0.02) * CONTACT_REACH, thick = 0.35 + z * 0.025, thin = 0.02 + z * 0.002;
     vec3 from = view + n * (0.012 + z * 0.0025);
     // 沿着一条直线走，屏幕上的位置除以远近之前也是一条直线：起点和方向各换算一次就行
     vec2 zoom = 0.5 * vec2(gbufferProjection[0].x, gbufferProjection[1].y), skew = 0.5 * gbufferProjection[2].xy - 0.5, at0 = from.xy * zoom + from.z * skew, way = l.xy * zoom + l.z * skew, w_ = vec2(2.0 * gbufferProjectionInverse[2].w, gbufferProjectionInverse[3].w - gbufferProjectionInverse[2].w);
@@ -230,7 +230,7 @@ void main() {
         n = mat3(gbufferModelView) * n;
         extra.x = view.z > -CORNER_TO ? cornerShade(view, n, noise) : 1.0;
         extra.z = -view.z;
-        extra.w = nearShadow(view, n, ign(gl_FragCoord.yx + 31.0, frameCounter));
+        extra.w = mix(1.0, nearShadow(view, n, ign(gl_FragCoord.yx + 31.0, frameCounter)), CONTACT_DARK);
 #ifdef FAR_SHADOWS
         extra.w *= farShadow(view, world, n, noise);
 #endif

@@ -112,9 +112,14 @@ int freshSnow(vec3 p) {
 bool snowTime() { return false; }
 int freshSnow(vec3 p) { return 0; }
 #endif
-uniform usampler2D glass_at;
 /** 附近有没有原版的薄雪，voxels.csh 每帧查一半的格子，看前两帧的。 */
-bool snowAround() { return SNOW_LAYER == 1 && (texelFetch(glass_at, ivec2((frameCounter + 3 & 3) + 4, 0), 0).r | texelFetch(glass_at, ivec2((frameCounter + 2 & 3) + 4, 0), 0).r) > 0u; }
+bool snowAround() {
+#if SNOW_LAYER == 1 && defined COLORED_LIGHT
+    return (texelFetch(notes_at, ivec2((frameCounter + 3 & 3) + SNOW_NOTES, 0), 0).r | texelFetch(notes_at, ivec2((frameCounter + 2 & 3) + SNOW_NOTES, 0), 0).r) > 0u;
+#else
+    return false;                            // 没开彩色灯光就没人去数
+#endif
+}
 #if defined COLORED_LIGHT && !defined NETHER && !defined END
 /** 记下朝上的面这个角上的灯光。一个方块里朝上的面可能不止一个：匠魂的桌子，桌面底下还有四条桌腿的顶，都落在同一个角上，谁后写算谁的，雪就一帧多一帧少地闪。
     所以把高度、第几帧也记下来，只认最高的那个；一样高的认暗的，那是方块本身，亮的是机器上单独画的灯。high 是这个角在方块里有多高，0 到 1。 */

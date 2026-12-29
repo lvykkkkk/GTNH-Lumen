@@ -15,6 +15,7 @@ vec4 ramp(vec4 a, vec4 b, vec4 x) { x = clamp((x - a) / (b - a), 0.0, 1.0); retu
 
 uniform int frameCounter;
 uniform float viewWidth, viewHeight, far, near, frameTimeCounter, rainStrength, wetness;
+#include "/lib/notes.glsl"
 uniform mat4 gbufferProjection, gbufferProjectionInverse, gbufferModelView, gbufferModelViewInverse;
 uniform vec3 cameraPosition;
 uniform float screenBrightness;          // 游戏设置里的“亮度”，0 到 1，洞里和夜里有多亮跟着它走

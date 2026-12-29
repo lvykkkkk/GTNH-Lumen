@@ -4,7 +4,7 @@ float shafts(vec3 dir, float dist, float noise, int steps) {
 #if defined LIGHT_SHAFTS && defined SHADOWS
     const float NEAR = 96.0;
     float reach = min(dist, NEAR), sum = 0.0;
-    if (lightDir.y > 0.60) steps = min(steps, 4);                                       // 正午的光柱很淡，少取几次
+    if (lightDir.y > 0.60 && SHAFT_NOON <= 1.5) steps = min(steps, 4);                                       // 正午的光柱很淡，少取几次
     steps = clamp(int(float(steps) * reach / NEAR + 1.5), 2, steps);                    // 路程短的不用走那么多步，每一步隔多远是一样的
     float each = 1.0 / float(steps);
     vec3 size = vec3(shadowProjection[0].x, shadowProjection[1].y, shadowProjection[2].z), from = size * shadowModelView[3].xyz + vec3(0.0, 0.0, shadowProjection[3].z), way = size * (mat3(shadowModelView) * dir) * reach;           // 视线在影子图里也是一条直线，起点和方向换算一次就行，见 shadowSpace
@@ -32,6 +32,10 @@ float farAir(vec3 dir, float end, float noise, int steps) {
     if (end <= NEAR_AIR) return 0.0;
     float a = exp(-NEAR_AIR * HAZE), b = exp(-end * HAZE), sum = 0.0;
     for (int i = 0; i < steps; i++) sum += cloudGap(cameraPosition - dir * log(mix(a, b, (float(i) + noise) / float(steps))) / HAZE, lightDir);
+#ifdef MIXED_CLOUDS
+    return mix(gapHere, sum / float(steps), smoothstep(0.12, 0.42, lightDir.y)) * (a - b);              // 太阳低的时候，立体图里记的不是真正朝太阳的那条路，照人这里看得见多少太阳算
+#else
     return sum / float(steps) * (a - b);
+#endif
 }
 #endif

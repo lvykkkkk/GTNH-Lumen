@@ -13,6 +13,14 @@ in vec2 uv;
 in vec3 ray;                         // 前两个数是视线往右、往上偏多少，第三个是它和光的方向的点积（还没除以长度）
 flat in vec3 beam;                   // 光柱多亮、什么颜色。是负的就是整张画面都由 water2 画好了
 flat in float still;                 // 1：镜头和上一帧比一点没动
+#ifdef FRESH_CLOUDS
+uniform sampler2D block_far_at;      // 方块云有多远，见 lib/blockdraw.glsl：一个个算的在这一张，其他的看格点（cells_at）
+uniform usampler2D cells_at;
+flat in vec2 drift;                  // 方块云这一帧飘了多远
+flat in float height;                // 人比云底高多少
+flat in float crowded;               // 1：这一帧要细算的太多，近处的云也粗一些算
+#define cloudsBelow (height > -2.0)  // 人在云上面，云会挡在地形前面
+#endif
 /* RENDERTARGETS: 2 */
 layout(location = 0) out vec4 color;
 
@@ -46,7 +54,7 @@ vec3 airGlow(ivec2 px) {
 #endif
     {
         vec2 k = inversesqrt(vec2(1.3025, 1.7056) - vec2(1.10, 1.68) * (ray.z * inversesqrt(dot(ray.xy, ray.xy) + 1.0)));            // 就是 atmosphere.glsl 里的 dustPhase，少开几次方
-        glow = beam * (half_.y * (0.026 + dot(k * k * k, vec2(0.40 * 0.0796 * 0.6975, 0.085 * 0.0796 * 0.2944))));
+        glow = beam * (half_.y * (0.026 + 0.045 * SHAFT_WIDE + dot(k * k * k, vec2(0.40 * 0.0796 * 0.6975, 0.085 * 0.0796 * 0.2944))));
     }
 #endif
 #ifdef LAMP_AIR
@@ -109,7 +117,36 @@ void main() {
     vec3 lo = min(min(min(c0, c1), min(c2, b1)), b2), hi = max(max(max(c0, c1), max(c2, b1)), b2);
 
     vec2 before = uv;
-    if (still < 0.5) {                          // 镜头没动的话，上一帧就在原来的地方
+    bool moved = still < 0.5;                   // 镜头没动的话，上一帧就在原来的地方
+#ifdef FRESH_CLOUDS
+#ifdef BLOCKS_HALF
+    ivec2 seat = min(px, ivec2(size) / 2 * 2 - 1) >> 1;
+#else
+    ivec2 seat = px;
+#endif
+    ivec2 shift = ivec2(frameCounter * 5, frameCounter * 7) >> 2 & 3, cell = seat + shift >> 2, first = cell * 4 - shift;
+    float puff = 60000.0, clear = texelFetch(depthtex0, px, 0).r;                                    // clear 是 1：这一组四个像素里有看得见天的
+    uint kind = 0u;
+    clear = max(clear, BESIDE(clear));
+    clear = max(clear, ACROSS(clear));
+    if (clear >= 1.0 || cloudsBelow) {
+        // 镜头不动，云也在飘。连周围的一起看，云边外面那一圈天空也跟着云走，边才不会虚。一个个算的，只看自己这一小格里面的四个：隔壁那一格要是没有重算，里面还是老早以前的远近
+        ivec2 low = max(clamp(seat + ivec2(min(way, vec2(0.0))), first, first + 2), ivec2(0));
+        kind = texelFetch(cells_at, roughCell(cell), 0).r;
+        if (kind == 1u && crowded > 0.5) kind = 2u;                                                  // 名单装不下，近的也照很远的那样算（edges.csh）
+        vec4 puffs = kind != 0u ? textureGather(block_far_at, (vec2(low) + 1.0) / vec2(textureSize(block_far_at, 0))) : uintBitsToFloat(textureGather(cells_at, vec2(farCell(cell + 1)) / vec2(textureSize(cells_at, 0)), 0));
+        bool open = texelFetch(depthtex0, px, 0).r >= 1.0;
+        if (open || cloudsBelow) puff = min(min(puffs.x, puffs.y), min(puffs.z, puffs.w));
+        if (!open) kind = 0u;                                                                       // 看见的是地形、生物、手，每帧都是新画的
+#ifdef DISTANT_HORIZONS
+        if (texelFetch(dhDepthTex0, px, 0).r < 1.0) kind = 0u;                                       // 看见的是远景里的地形
+#endif
+    }
+    puff = min(puff, BESIDE(puff));
+    puff = min(puff, ACROSS(puff));                                                                 // 四个像素一组，得一样：下面走不走进去，整组要一起
+    moved = moved || puff < 50000.0;
+#endif
+    if (moved) {
         // 自己和四个角里离得最近的，一样是同组的四个像素凑起来的
         vec4 z = fromOwn(textureGather(depthtex0, corner));
         vec2 best = vec2(0.0);
@@ -134,6 +171,12 @@ void main() {
 #endif
             vec3 world = sky ? mat3(gbufferModelViewInverse) * view : worldFromView(view) + (cameraPosition - previousCameraPosition);
             vec4 p = gbufferPreviousProjection * vec4(sky ? mat3(gbufferPreviousModelView) * world : (gbufferPreviousModelView * vec4(world, 1.0)).xyz, 1.0);
+#ifdef FRESH_CLOUDS
+            if (sky ? puff < 50000.0 : cloudsBelow && puff < length(view)) {                              // 看见的是云，按云有多远、飘了多少来找。人在云下面时，地形前面不会有云
+                vec3 q = normalize(mat3(gbufferModelViewInverse) * view) * puff + gbufferModelViewInverse[3].xyz + (cameraPosition - previousCameraPosition);
+                p = gbufferPreviousProjection * vec4((gbufferPreviousModelView * vec4(q + vec3(drift.x, 0.0, drift.y), 1.0)).xyz, 1.0);
+            }
+#endif
             before = p.w > 1e-3 ? uv - (at - (p.xy / p.w * 0.5 + 0.5)) : vec2(-1.0);        // 转到背后去的，上一帧没有
         }
     }
@@ -148,10 +191,18 @@ void main() {
     vec2 off_ = jitterStep(frameCounter) * 0.5;
     keep = 1.0 - (1.0 - keep) * exp(-2.2 * dot(off_, off_)) * 1.35;                          // 这一帧看的地方离像素正中间越近，越算数，画面就越锐
 #endif
+#ifdef FRESH_CLOUDS
+    if (kind != 0u) room *= kind == 2u ? 1.5 : 1.25;                                              // 周围九个里有抄来的，真的颜色没那么多种，放宽一些，不然细的东西一帧有一帧没有
+#endif
     // 超出范围的，朝着范围正中间拉回来，刚好拉到边上。下面都是两倍的数，省几次乘法；“离中间几个半宽”三个数最后一起除
     vec3 a = max(mean - dev * room, min(lo, mean)), b = min(mean + dev * room, max(hi, mean));
     vec3 mid = a + b, wide = b - a + vec3(8e-4, 4e-4, 8e-4), off = 2.0 * toYcc(past) - mid, others = wide.yzx * wide.zxy, u = abs(off) * others;
-    vec3 old = mid + off * min(wide.x * others.x / max(max(u.x, max(u.y, u.z)), 1e-20), 1.0);
+    float fits = min(wide.x * others.x / max(max(u.x, max(u.y, u.z)), 1e-20), 1.0);                // 1：旧画面在范围里面。越小，超出去越多
+    vec3 old = mid + off * fits;
+#ifdef FRESH_CLOUDS
+    // 方块云一个个算的地方，每帧只算了一部分像素（notes.glsl 的 drawnNow）。抄来的不信，全用以前的，除非以前的明显不对（刚从东西后面露出来）；算过的多信一些，补回来
+    if (kind != 0u) keep = drawnNow(seat, kind) ? 1.0 - min((1.0 - keep) * (kind == 2u ? 3.2 : 1.9), 0.6) : mix(0.4, 1.0, smoothstep(0.25, 0.75, fits));
+#endif
     color = vec4(packScene(fromYcc(c0 * (1.0 - keep) + old * (0.5 * keep)), noise), 1.0);
 #endif
 }

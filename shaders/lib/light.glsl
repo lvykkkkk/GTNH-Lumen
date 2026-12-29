@@ -41,7 +41,7 @@ vec3 lampWith(float hand) {
 vec3 torchLight(float level, vec3 lamp) {
     level = pow(level, 0.84 / TORCH_REACH);                                 // 夜里离灯远一点的墙也要有暖色
     float x = level * level;
-    float near = x * x * x * 2.4 + x * 1.05 * level;                        // 前一项管灯跟前，后一项管远处；夜里的墙要照得暖
+    float near = x * x * x * 2.4 * TORCH_CORE + x * 1.05 * level;                        // 前一项管灯跟前，后一项管远处；夜里的墙要照得暖
     if (FLICKER > 0.0) {                    // 只有偏红的火光会晃，电灯不晃
         float wave = sin(swingAt(11.3)) + sin(swingAt(17.9) + 1.3) * 0.7 + sin(swingAt(5.7) + 0.4) * 0.9;
         near *= 1.0 + 0.055 * FLICKER * wave * smoothstep(0.2, 0.6, lamp.r - lamp.b);
@@ -52,16 +52,31 @@ vec3 torchLight(float level, vec3 lamp) {
 uniform int heldBlockLightValue, heldBlockLightValue2;
 uniform vec3 relativeEyePosition;
 uniform bool firstPersonCamera;
+#if HAND_BEAM > 0
+uniform vec3 playerLookVector;                      // 人朝哪看。不用镜头的方向：第三人称从正面看自己时，那是反的
+#endif
+/** 离得越远越暗，暗得多快。x 是 1 减去走完了全程的几成。 */
+float fallen_(float x) { x = saturate(x); return HAND_FALL == 1.0 || x <= 0.0 ? x : pow(x, HAND_FALL); }
 /** 手里拿着的光源照到这里有多亮，0 到 1，和方块光是一个尺度。world 以人为原点。
     凡是自己算光的地方都要用它：格雷的矿点、玻璃、冰、粒子都不走延迟光照，漏了的话，拿着火把进洞它们是黑的。 */
 float handLight(vec3 world) {
     float held = HAND_LIGHT > 0.0 ? min(float(max(heldBlockLightValue, heldBlockLightValue2)) / 15.0, 1.0) : 0.0;
     if (held <= 0.0) return 0.0;
-    return held * saturate(1.0 - length(firstPersonCamera ? world : world - relativeEyePosition) / (held * 15.5 * HAND_LIGHT + 1.0));           // 第三人称时从玩家身上算起
+    vec3 to = firstPersonCamera ? world : world - relativeEyePosition;                                        // 第三人称时从玩家身上算起
+    float far_ = length(to), reach = held * 15.5 * HAND_LIGHT + 1.0;
+#if HAND_BEAM > 0                                                                                           // 手电筒：光收成一束，照得远；身边留一点微光。贴在眼前的（手和手里的东西）照常
+    const float RIM = HAND_BEAM == 1 ? 0.970 : HAND_BEAM == 2 ? 0.914 : 0.788, CORE = HAND_BEAM == 1 ? 0.992 : HAND_BEAM == 2 ? 0.972 : 0.914, LONG = HAND_BEAM == 1 ? 2.6 : HAND_BEAM == 2 ? 2.1 : 1.6;               // 光束边上、亮心的夹角（余弦），照得多远
+    float beam = mix(1.0, smoothstep(RIM, CORE, dot(to, playerLookVector) / max(far_, 1e-3)), smoothstep(0.7, 1.8, far_));
+    return held * max(fallen_(1.0 - far_ / (reach * LONG)) * beam, 0.45 * fallen_(1.0 - far_ / (reach * 0.55)));
+#else
+    return held * fallen_(1.0 - far_ / reach);
+#endif
 }
+/** 灯光里有 hand 那么多是手里的：手里的光单独调过多亮。 */
+float handBoost(float hand) { return mix(1.0, HAND_BRIGHT, hand); }
 
 /** 方块光和手里的光一起，照在没有正反面的东西上：粒子、雨丝、水里。 */
-vec3 looseLight(float level, vec3 world) { float torch = handLight(world); return torchLight(max(level, torch), lampWith(saturate((torch - level) * 4.0 + 0.3))); }
+vec3 looseLight(float level, vec3 world) { float torch = handLight(world), hand = saturate((torch - level) * 4.0 + 0.3); return torchLight(max(level, torch), lampWith(hand)) * (torch > 0.0 ? handBoost(hand) : 1.0); }
 
 /** 这里的灯光有几成是手里的，和它照过来的角度。level 是方块光，torch 是手里的光。 */
 vec2 handAim(vec3 world, vec3 n, float level, float torch) {
@@ -105,7 +120,7 @@ vec3 surfaceLight(vec3 albedo, vec3 n, vec2 lm, int mat, float param, float shad
 #elif defined END
     const float open = 0.9;
 #else
-    float open = lm.y * lm.y * (0.35 + 0.65 * lm.y);
+    float deep_ = SKY_REACH == 1.0 || lm.y <= 0.0 ? lm.y : pow(lm.y, 1.0 / SKY_REACH), open = deep_ * deep_ * (0.35 + 0.65 * deep_);
 #endif
     vec3 ambient = mix(sun.bounce, sun.sky, n.y * 0.5 + 0.5) * open * 1.40;                // 背光面：晒到太阳的大约是它的六倍亮。再暗的话，深色的砖和机器大白天也黑成一团
     float side = mat == M_PLANT || mat == M_LEAF ? 1.0 : 0.80 + 0.20 * n.y * n.y + 0.08 * n.z * n.z - 0.06 * n.x * n.x;       // 四面墙的明暗错开一点，屋里和背阴处才不会一片平
@@ -128,4 +143,4 @@ vec3 surfaceLight(vec3 albedo, vec3 n, vec2 lm, int mat, float param, float shad
     return color;
 }
 /** 同上，灯光现算。 */
-vec3 lightSurface(vec3 albedo, vec3 n, vec2 lm, int mat, float param, float shadow, float ao, vec3 viewDir, Sun sun) { return surfaceLight(albedo, n, lm, mat, param, shadow, ao, viewDir, sun, torchLight(lm.x, sun.lamp)); }
+vec3 lightSurface(vec3 albedo, vec3 n, vec2 lm, int mat, float param, float shadow, float ao, vec3 viewDir, Sun sun) { return surfaceLight(albedo, n, lm, mat, param, shadow, ao, viewDir, sun, torchLight(lm.x, sun.lamp) * handBoost(sun.hand.x)); }

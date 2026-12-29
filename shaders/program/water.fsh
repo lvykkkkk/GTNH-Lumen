@@ -79,7 +79,7 @@ void main() {
         vec3 pass = mix(vec3(1.0), albedo / max(peak, 0.02) * mix(0.22, 0.82, smoothstep(0.02, 0.35, peak)), saturate(c.a * 1.6));
         pass = pow(pass, vec3(GLASS_TINT)) * (1.0 - f);
         float open = lm.y * lm.y;
-        vec3 back = 0.24 * (skyLight * open + lightColor * 0.5 * saturate(lightDir.y) * open + torchLight(at.x, lamp));
+        vec3 back = 0.24 * (skyLight * open + lightColor * 0.5 * saturate(lightDir.y) * open + torchLight(at.x, lamp) * handBoost(aim.x));
         if (behind.z > 5000.0) back = skyBase(colortex6, dir, sunDir) * 0.85;
         float low = min(pass.r, min(pass.g, pass.b));
         sum = lit * c.a * 0.45 + mirror * f + back * (pass - low);

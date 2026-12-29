@@ -23,7 +23,7 @@ uniform sampler2D colortex12;        // 灯周围发亮的空气（half.fsh）
 #ifdef CLOUDS
 #include "/lib/cloudmix.glsl"
 #endif
-uniform int isEyeInWater;
+uniform int isEyeInWater, moonPhase;
 uniform float blindness;
 // pool1 算好的，这一帧到处都一样
 vec2 uv;
@@ -124,13 +124,17 @@ float traceDistant(vec3 view, vec3 dir, float noise, vec3 up, float low, out vec
 #endif
 
 vec3 skyWithClouds(vec3 dir) {
-    vec3 c = skyColorAt(colortex6, dir, sunDir) + planetMirror(dir, sunDir) * (1.0 - gathered);
+    vec3 c = skyColorAt(colortex6, dir, sunDir) + planetMirror(dir, sunDir, dot(lightDir, sunDir) > 0.0 ? vec3(0.0) : lightColor, moonPhase) * (1.0 - gathered);
 #ifdef SKY_LAYER
     // 云在画面里的话，直接借画面里那块云
     vec3 s = screenFromView(mat3(gbufferModelView) * vec3(dir.x, dir.y, dir.z) * 1000.0);
     if (dot(mat3(gbufferModelView) * dir, vec3(0.0, 0.0, -1.0)) > 0.05 && abs(s.x - 0.5) < 0.5 && abs(s.y - 0.5) < 0.5) {
         vec4 cloud = textureLod(colortex3, s.xy, 0.0);
         if (cloud.a < 0.0) cloud = vec4(0.0, 0.0, 0.0, 1.0);              // 被地形挡着、从来没画过的
+#ifdef FRESH_CLOUDS
+        vec4 front = blocksBehind(s.xy);
+        cloud = vec4(cloud.rgb + front.rgb, front.a);
+#endif
         c = c * cloud.a + cloud.rgb;
         if (flash.w > 0.004) c += zapCloud(cloud, dir, flash, skyLight);
     }

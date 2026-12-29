@@ -93,6 +93,14 @@ def puffs(size=96):
     (ROOT / "tex/clouds.bin.mcmeta").write_text('{"texture": {"blur": true, "clamp": false}}\n', "utf-8", newline="\n")
 
 
+def heaps(size=128):
+    """写实云用的两张立体噪声。lumps：三层圆鼓包，越靠近鼓包尖越大；swell：平滑的起伏。存成 8 位之前掺一点颗粒，不然大鼓包上会有一圈圈台阶。"""
+    fbm = lambda f, n, seed, fall: sum(f(n, 4 * 2 ** i, seed + i) * fall ** i for i in range(3))
+    for name, a in (("lumps", level(-fbm(lambda *k: worley3(*k) ** 2, size, 710, 0.5))), ("swell", level(fbm(perlin3, size // 2, 720, 0.45)))):
+        (ROOT / f"tex/{name}.bin").write_bytes(np.clip(np.floor(a * 255 + np.random.default_rng(1).random(a.shape)), 0, 255).astype(np.uint8).tobytes())
+        (ROOT / f"tex/{name}.bin.mcmeta").write_text('{"texture": {"blur": true, "clamp": false}}\n', "utf-8", newline="\n")
+
+
 def undersides(size=512):
     """厚云的底面。红：乳状云，一个个往下鼓的圆包，1 是最低的地方，0 是包和包之间的缝；绿：波状云，像从水底往上看海面，1 是往下伸的棱。四边能接上。"""
     y, x = np.mgrid[0:size, 0:size].astype(np.float32) / size
@@ -276,11 +284,33 @@ def waves():
         (ROOT / f"tex/{name}.bin.mcmeta").write_text('{"texture": {"blur": true, "clamp": false}}\n', "utf-8", newline="\n")
 
 
+def smoke():
+    """烟团：4×4 种，每种 16×16 个大像素。颜色是明暗，上面亮下面暗；透明度是离边上多远，光影拿它一格一格地化掉。"""
+    rng, n = np.random.default_rng(41), 16
+    y, x = np.mgrid[0:n, 0:n] + 0.5
+    sheet = np.zeros((n * 4, n * 4, 4), np.uint8)
+    for k in range(16):
+        m, tone = np.zeros((n, n)), np.zeros((n, n))
+        for _ in range(9):
+            cx, cy, r = rng.uniform(4.2, 11.8), rng.uniform(4.2, 11.8), rng.uniform(3.0, 5.6)
+            r = min(r, cx - 0.2, cy - 0.2, n - 0.2 - cx, n - 0.2 - cy)
+            d = 1 - ((x - cx) ** 2 + (y - cy) ** 2) / r ** 2
+            tone = np.where(d > m, np.clip(0.78 - 0.26 * (y - cy) / r - 0.10 * (x - cx) / r, 0.4, 1.0), tone)
+            m = np.maximum(m, d)
+        m = np.clip(m + (rng.random((n, n)) - 0.5) * 0.18 * (m > 0), 0, 1)
+        i, j = k // 4 * n, k % 4 * n
+        sheet[i:i + n, j:j + n, :3] = np.round(np.clip(tone, 0, 1) * 12)[..., None] / 12 * 255
+        sheet[i:i + n, j:j + n, 3] = m * 255
+    Image.fromarray(sheet, "RGBA").save(ROOT.parent / "mod/assets/smoke.png", optimize=True)
+
+
 if __name__ == "__main__":
     noise()
     waves()
     puffs()
+    heaps()
     undersides()
     snowfield()
     snowcover()
     feathers()
+    smoke()

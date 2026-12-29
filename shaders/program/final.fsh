@@ -32,6 +32,7 @@ flat in float hurt;
 flat in vec4 sunSpot;
 layout(location = 0) out vec4 color;
 uniform sampler2D noisetex;
+uniform float sneaking;                 // 蹲下了几成，慢慢变（shaders.properties）
 uniform bool hideGUI;                   // 按 F1 把界面藏起来了
 #include "/lib/grade.glsl"
 #include "/lib/camera.glsl"
@@ -212,8 +213,14 @@ void main() {
         if (luma(lit) > 0.002) c += lit * dirtOn(here) * LENS_DIRT;
     }
     if ((SUN_STAR > 0.0 || LENS_FLARE > 0.0) && sunSpot.z > 0.002) c += sunLens(base) * 5.0;
-    vec2 v = here - 0.5;
-    float corner = max(1.0 - dot(v, v) * 0.55 * VIGNETTE * MODE_CORNER, 0.0);
+    float corner = 1.0;
+    if (VIGNETTE + SNEAK_VIGNETTE > 0.0) {                          // 暗角。edge 在画面四个角上是 1
+        vec2 v = here - 0.5;
+        if (VIGNETTE_ROUND > 0.0) { float w = mix(1.0, viewWidth / viewHeight, VIGNETTE_ROUND); v.x *= w; v *= sqrt(2.0 / (w * w + 1.0)); }
+        float edge = dot(v, v) * 2.0;
+        if (VIGNETTE_SIZE != 1.0) edge = pow(max(edge, 1e-6), 1.0 / VIGNETTE_SIZE);
+        corner = max(1.0 - edge * 0.275 * (VIGNETTE * MODE_CORNER + SNEAK_VIGNETTE * 1.6 * sneaking), 0.0);
+    }
 #if COMPARE_VIEW == 1
     c = graded(c * corner, OWN(expose, plainExpose), lush, fading);
 #else
@@ -230,15 +237,16 @@ void main() {
 #endif
 
     // 边框和线
-    float tall = viewHeight;                    // 黑边中间还有多高
+    float tall = viewHeight, broad = viewWidth;                    // 黑边中间还有多高、多宽
 #if BLACK_BARS > 0
-    const float SHAPE = BLACK_BARS == 1 ? 1.85 : BLACK_BARS == 2 ? 2.0 : 2.35;
+    const float SHAPES[9] = float[9](1.7778, 1.85, 2.0, 2.35, 1.3333, 1.66, 2.2, 2.39, 2.76), SHAPE = SHAPES[BLACK_BARS];
     tall = min(viewWidth / SHAPE, viewHeight);
-    if (abs(uv.y - 0.5) * viewHeight > viewWidth / SHAPE * 0.5) c = vec3(0.0);
+    broad = min(viewHeight * SHAPE, viewWidth);
+    if (abs(uv.y - 0.5) * viewHeight > viewWidth / SHAPE * 0.5 || abs(uv.x - 0.5) * viewWidth > viewHeight * SHAPE * 0.5) c = vec3(0.0);
 #endif
 #if GUIDE_LINES > 0
-    if (!hideGUI && abs(uv.y - 0.5) * viewHeight < tall * 0.5) {
-        vec2 line = guideLines(vec2(uv.x, (uv.y - 0.5) * viewHeight / tall + 0.5), vec2(viewWidth, tall));
+    if (!hideGUI && abs(uv.y - 0.5) * viewHeight < tall * 0.5 && abs(uv.x - 0.5) * viewWidth < broad * 0.5) {
+        vec2 line = guideLines((uv - 0.5) * vec2(viewWidth, viewHeight) / vec2(broad, tall) + 0.5, vec2(broad, tall));
         c = mix(c * (1.0 - 0.62 * line.y), vec3(1.0), line.x * 0.85);
     }
 #endif

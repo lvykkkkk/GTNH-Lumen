@@ -265,7 +265,7 @@ void main() {
                 float sharp = saturate(near * 4.0) * saturate(1.7 - wider);                             // 远处用取过平均的颜色，不然会闪
                 c.rgb = toLinear(texelFetch(gtexture, texel, 0).rgb * tint);
                 if (sharp < 1.0) c.rgb = mix(toLinear(textureLod(gtexture, uv, max(log2(wider) - 0.6, 0.0)).rgb * tint), c.rgb, sharp);
-                paint = c.rgb * (1.0 - 0.32 * z * min(deep * 2.0, 1.0));                                // 越深越暗
+                paint = c.rgb * (1.0 - 0.32 * CARVE_DIM * z * min(deep * 2.0, 1.0));                                // 越深越暗
                 q = (state & 16) != 0 ? vec3(go.x > 0.0 ? -1.0 : 1.0, 0.0, 0.0) : (state & 32) != 0 ? vec3(0.0, go.y > 0.0 ? -1.0 : 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
 #ifdef PBR_PACK
                 bump = texelFetch(normals, texel, 0);

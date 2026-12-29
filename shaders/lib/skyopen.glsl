@@ -21,7 +21,7 @@ bool skyOpen(vec2 at, ivec2 px, out float limit, out float kind) {
     limit = 1e9;
     kind = 1.0;
     if (any(greaterThanEqual(four, vec4(1.0)))) return true;                                    // 这一格里有天空
-#ifdef CLOUDS
+#ifdef MIXED_CLOUDS
     if (!aboveClouds(weatherNow())) return false;
     vec3 world = worldFromView(viewFromScreen(vec3(at, depth)));
 #ifdef DISTANT_HORIZONS

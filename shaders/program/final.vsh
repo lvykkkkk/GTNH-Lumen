@@ -1,6 +1,7 @@
 #include "/lib/common.glsl"
 #include "/lib/expose.glsl"
 uniform sampler2D depthtex0, colortex3;
+#include "/lib/blocks.glsl"
 #include "/lib/distant.glsl"
 out vec2 uv;
 flat out float expose;
@@ -70,7 +71,11 @@ void main() {
             }
             open *= 0.05;
 #ifdef CLOUDS
+#ifdef FRESH_CLOUDS
+            float clear = blocksBehind(clamp(at, 0.001, 0.999)).a;
+#else
             float clear = textureLod(colortex3, clamp(at, 0.001, 0.999), 0.0).a;
+#endif
             if (clear >= 0.0) open *= clear;                      // 负的是还没画过的
 #endif
             vec2 edge = 0.56 - abs(at - 0.5);

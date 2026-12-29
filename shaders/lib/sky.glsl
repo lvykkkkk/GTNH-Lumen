@@ -95,6 +95,15 @@ vec3 moonGlow(float c, float power, float narrow, vec3 moonLight) {
     if (MOON_GLOW > 1.0) glow += (MOON_GLOW - 1.0) * 0.130 * exp((c - 1.0) * 110.0 / M);
     return moonLight * glow;
 }
+/** 这个方向没被月亮挡住是 1，挡住了是 0。月亮没亮的那半边也挡着后面的东西。 */
+float besideMoon(vec3 dir, vec3 sunDir) {
+#ifdef SQUARE_SKY
+    vec3 side = normalize(cross(sunDir, SKY_AXIS));
+    return dot(dir, sunDir) < 0.0 && max(abs(dot(dir, side)), abs(dot(dir, cross(side, sunDir)))) < 0.052 * MOON_SIZE ? 0.0 : 1.0;
+#else
+    return step(dot(dir, -sunDir), 1.0 - 0.00045 * MOON_SIZE * MOON_SIZE);
+#endif
+}
 /** 太阳的圆盘和月亮。月亮有圆缺。 */
 vec3 sunAndMoon(vec3 dir, vec3 sunDir, vec3 sunLight, vec3 moonLight, int phase) {
     float c = dot(dir, sunDir);

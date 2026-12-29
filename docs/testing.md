@@ -6,7 +6,7 @@
 
 RTX 3060 (laptop), 2560×1440, render distance 10, GTNH 2.9.3 in single player. Your frame rates will differ, but the gaps between the columns should be a useful guide.
 
-The first two sections are for version 0.3, with 0.4, 0.5 and 0.6 compared at the end of the first (0.4 was never released on its own). The tables were measured at different times, so only compare numbers within one table. The others were measured with 0.2 unless they say otherwise.
+The first two sections are for version 0.3, with 0.4, 0.5, 0.6 and 0.8 compared at the end of the first (0.4 was never released on its own). The tables were measured at different times, so only compare numbers within one table. The others were measured with 0.2 unless they say otherwise.
 
 ## Compared with shaders off
 
@@ -71,6 +71,27 @@ In 0.5 the block clouds of the **Pixel style** cost a little more than the real 
 The ten to twenty seconds in which rain clouds gather or break up cost more than in 0.5, because clouds are now drawn at full screen resolution: right after a shower at night, 150 fps became 131.
 
 In all of these tables the time of day stood still. When the sun moves, Angelica redraws the shadows of the whole terrain more than twenty times a second, in uneven bursts. GTNH Lumen Fix 0.6 evens that out to ten: in a forest, 163 fps became 169, and only half as many frames are held up by it.
+
+**0.8 against 0.7.** Block clouds are now drawn anew in every frame, so their edges no longer smear. With Distant Horizons on and a hand-tuned set of options that is heavier than the default, measured while looking around. The figures are the time the graphics card needs for one frame; lower is better:
+
+| Scene | 0.7, block clouds | 0.8, block clouds | 0.8, misty blocks |
+|---|---|---|---|
+| Forest | 5.96 ms | 6.13 ms | 5.92 ms |
+| Village | 6.23 ms | 6.34 ms | 6.14 ms |
+| Riverside at night | 6.72 ms | 6.90 ms | 6.66 ms |
+| Looking up at the sky | 4.52 ms | 4.94 ms | 4.85 ms |
+
+Realistic clouds are drawn in a new way. Same options and method, measured on another occasion:
+
+| Scene | 0.7, realistic | 0.8, realistic |
+|---|---|---|
+| At home, by day | 5.92 ms | 5.83 ms |
+| Looking up at the sky | 4.91 ms | 4.89 ms |
+| Forest | 6.43 ms | 6.20 ms |
+| At home, at night | 6.74 ms | 7.02 ms |
+| Rain | 7.78 ms | 8.60 ms |
+
+In fair weather there is little difference; rain is about a tenth slower, because rain clouds now have depth and an uneven underside. The ten seconds or so in which the clouds break up after rain cost the most: at the lake, looking up, a frame goes from 4.9 ms to 6.7 ms at most and then returns.
 
 ## In rain and snow
 
@@ -175,8 +196,9 @@ Average brightness of the lower half of the picture, out of 255, with no lamps a
 
 ## What was checked
 
-The first two were checked with 0.7, the third with 0.6, the last four with 0.5; flicker, settings and weather with 0.3; the rest with the two earlier versions.
+The first was checked with 0.8, the next two with 0.7, the fourth with 0.6, the last four with 0.5; flicker, settings and weather with 0.3; the rest with the two earlier versions.
 
+- **Changes in 0.8:** every value of all 394 settings was compiled again, and the custom images each combination needs were counted (the loader accepts 16 at most). Every new option was looked at with its slider at both ends, and those that made no visible difference were changed until they did. Pictures of 26 scenes were compared with 0.7; only the clouds, their shadows and reflections, the moon and the smoke differ. Realistic clouds were looked at in all twenty skies, through a whole rain from the first clouds gathering to the last ones leaving, at sunset, at night, and from inside and above. Weather changes were also filmed and searched frame by frame by a script for square patches and jumps; none showed, not even when the picture and the built-in server were made to stall once a second. In fair weather, 32 looks straight up from one spot never found the whole sky covered. The two moons were compared in all eight phases, at dusk, by day, mirrored in water and with all three moon surfaces. Block clouds and misty blocks were looked at by day, at sunset, at night, in rain, in a thunderstorm and as the rain stops, from below, inside and above, and while walking and turning. Smoke was looked at over a single small fire, one log, a pile of logs, a burning wooden house, in the Nether, by day, at night and in rain. Eighteen machines that should smoke and twenty-four things that should not were set up side by side and counted, from close up, from 60 blocks away, and after leaving and coming back. A GregTech machine fed too high a voltage, a boiler that ran dry, single and chained TNT, modded creepers and a reactor-sized crater were set off, in the open and inside a closed room, where no smoke may come through the walls or the roof.
 - **Changes in 0.7:** every value of all 321 settings was compiled again. Pairs of pictures of the sky, two seconds apart, were compared by a script to see which way the clouds go: low clouds and block clouds stay within 1 degree of the calculated wind, high cirrus within 4 to 18 degrees because its threads also flow on their own. Clouds carry on without a jump when the timer starts over, once an hour. Rain, snow, grass and flowers lean the same way as the low clouds, and sandstorms and blizzards keep their direction while they blow; this was checked in films and pictures, as were cumulonimbus clouds, rain clouds pushed in by the wind, and joining a world again. The slow turning was watched sped up 40 times: the two layers go their own ways, and the sky never spins as a whole. With Wind shifts set to Fixed, the sky was compared with 0.6 picture by picture. Whole trees in one colour were checked on two large trees at the riverside base, in a redwood forest and on pink and white blossoming trees, in spring and in autumn, and one tree was followed over six dates from the first blossoms to the last. The search for trunks was also run on an artificial forest: every tree standing apart came out right, and in dense woods with touching crowns more than 90% of the leaves did. In a real world of 441 chunks, over 98% of the leaves were matched to a tree, at 0.3 to 0.7 ms per chunk on background threads. At the same riverside base and in a forest, by day, at night and in rain, measured alternately, the frame rate stays within 3% of 0.6.
 - **Distant terrain, drawn only where you can see it (0.7):** pictures with everything drawn and with only the visible parts drawn were compared pixel by pixel in eight places; they differ no more than two pictures taken the same way. While walking, turning quickly, strafing between trees, running over roofs, flying and moving between worlds, the graphics card was asked in every frame how many pixels of distant terrain should have been there and were not. In two runs of 15,267 frames together, 13 frames missed more than 100 pixels out of 3.7 million; the worst one missed about 1,000. Changing the size of the window, switching the shaders off and on and the third-person camera were checked the same way. The sorting was also tested outside the game on random terrain seen from 12,000 positions. Another AI model reviewed the code, and the points that held up were fixed.
 - **Changes in 0.6:** every value of all 320 settings, the four new ones included, was compiled again. Snow edges were looked at on grass, sand, steps, walls, treetops and next to torches, by day and at night, and filmed while walking. Tool tables of Tinkers' Construct, slabs, stairs and farmland were put next to torches at the edge of the snow and photographed in bursts to make sure the snow does not flicker. Billowing clouds, water, underwater, snowfall and the time after it, the End, sunset and the night sky were compared picture by picture with the version before the changes. Terrain shadows were filmed with the sun moving, the old and the new rhythm side by side. Ripples, footprints and parted plants of other players were checked with a stand-in that is moved the way the game moves players on a server, not on a real server with other people. Two other AI models reviewed the last changes, and the points that held up were fixed.

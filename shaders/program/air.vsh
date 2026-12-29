@@ -15,6 +15,11 @@ flat out float thin;            // 近处的雨丝画细一半，不然是一根
 #ifdef WINTER_RAIN
 flat out float icy;             // 季节里这里该下雪，可游戏给的是雨：雨帘是 1 就改画雪花，水花是几就藏掉几成
 #endif
+#if SMOKE > 0 && !defined WEATHER && !defined CLOUD
+#define PUFFS
+#include "/lib/wind.glsl"
+flat out float puff;            // 是不是火和机器上面的烟团。配套模组画的，横着的贴图坐标多出 8（Smoke.java）
+#endif
 uniform sampler2D colortex6;
 uniform int isEyeInWater;
 out vec2 uv;
@@ -26,13 +31,22 @@ void main() {
     uv = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;
     vec2 lm = saturate(((gl_TextureMatrix[1] * gl_MultiTexCoord1).xy - 0.03125) * 1.0667);
     tint = gl_Color;
-    vec3 world = (gbufferModelViewInverse * (gl_ModelViewMatrix * gl_Vertex)).xyz;
     vec4 view = gl_ModelViewMatrix * gl_Vertex;
+    vec3 world = (gbufferModelViewInverse * view).xyz;
+#ifdef PUFFS
+    puff = step(7.5, uv.x);
+    if (puff > 0.5) {
+        uv.x -= 8.0;
+        world.xz += DOWNWIND * (gl_MultiTexCoord1.x / 256.0) * mix(0.75, 1.25, saturate(WIND_PACE - 0.5));                 // 放灯光的地方放的是被风吹出去几格
+        view = gbufferModelView * vec4(world, 1.0);
+        lm.x = 0.0;
+    }
+#endif
 #ifdef WEATHER
     Rain r = rainNow();
-    look = vec4(mix(0.60, 1.0, smoothstep(0.0, 0.7, r.size)), smoothstep(0.35, 0.90, r.gather) * RAIN_STREAKS * underRain(), r.size, (mix(0.05, 0.24, r.size) + 0.12 * r.storm + 0.10 * r.snow) * min(STORM_WIND, 2.0));
+    look = vec4(mix(0.60, 1.0, smoothstep(0.0, 0.7, r.size)), smoothstep(0.35, 0.90, r.gather) * RAIN_STREAKS * underRain(), r.size, (mix(0.05, 0.24, r.size) + 0.12 * r.storm + 0.10 * r.snow) * min(STORM_WIND, 2.0) * RAIN_SLANT);
     // 一整片雨帘是几百张纸叠起来的，很费显卡。雨小就少画几张，大雨也不用全画
-    bool skip = look.y < 0.02 || chance(gl_InstanceID + gl_VertexID / 4, 71) > mix(0.50, 0.82, r.size);
+    bool skip = look.y < 0.02 || chance(gl_InstanceID + gl_VertexID / 4, 71) > mix(0.50, 0.82, r.size) * RAIN_DENSITY;
 #endif
     place = world;
 #ifdef WEATHER
@@ -70,6 +84,9 @@ void main() {
     }
 #endif
     light = lightColor * shadow * 0.55 + mix(bounce, skyLight, 0.75) * open * open * 1.30 + looseLight(lm.x, world) + caveLight();
+#if defined NETHER && defined PUFFS
+    if (puff > 0.5) light += skyLight * 1.60;                                   // 下界没有天光，烟映着四周岩浆的暗红，不然是一团团纯黑
+#endif
     // 真的被照亮的，亮度一定是整数级（0 到 15）。模组写死成 220、200 这种，换算过来是 13.75、12.5 级，也是自己发光的；
     // 不分出来的话会被当成火把照亮，白的、青的魔法光效全染成米黄色
     float level = lm.x * 15.0;

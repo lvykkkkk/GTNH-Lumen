@@ -10,7 +10,6 @@
 uniform sampler2D colortex6;
 flat out vec4 skyA, skyB, skyC, skyD;      // 今天是哪种天，给云用
 #if defined COLORED_LIGHT && defined GLASS_LIGHT
-uniform usampler2D glass_at;
 #endif
 out vec2 uv;
 flat out vec3 sunDir, lightDir, lightColor, skyLight, bounce;
@@ -33,12 +32,16 @@ void main() {
     shaftPower *= atmosphere();             // 真空里看不见光柱
 #endif
 #if defined COLORED_LIGHT && defined GLASS_LIGHT
-    glassTop = highestGlass(glass_at, lightColor);
+    glassTop = highestGlass(notes_at, lightColor);
 #endif
     giveWeather(weatherNow(), skyA, skyB, skyC, skyD);
     gapHere = 1.0;
 #ifdef CLOUD_BEAMS
+#ifdef MIXED_CLOUDS
+    gapHere = sunSeen();
+#else
     gapHere = cloudGap(cameraPosition, lightDir);
+#endif
 #endif
     gl_Position = ftransform();
 }

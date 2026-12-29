@@ -1,10 +1,16 @@
 // 末地的天空和天上的黑洞；没有空气的地方，太阳的眩光。要先引入 sky.glsl，noisetex 也要有。各个维度换色调用的数在 settings.glsl
 #ifdef END
+/** 平滑地查噪声图。加载器给这张图的取法是不平滑的，别处花纹细，看不出来；星云放得很大，会露出一格一格的硬边。 */
+float softNoise(vec2 p) {
+    p = p * 256.0 - 0.5;
+    ivec2 i = ivec2(floor(p)); vec2 f = fract(p); f *= f * (3.0 - 2.0 * f);
+    return mix(mix(texelFetch(noisetex, i & 255, 0).r, texelFetch(noisetex, i + ivec2(1, 0) & 255, 0).r, f.x), mix(texelFetch(noisetex, i + ivec2(0, 1) & 255, 0).r, texelFetch(noisetex, i + 1 & 255, 0).r, f.x), f.y);
+}
 /** 末地的天：底色、星云、星星，上下对称。starry 是星星要乘多少。 */
 vec3 endSky(sampler2D lut, vec3 dir, vec3 sunDir, float starry) {
     float up = sqrt(dir.y * dir.y + 0.004);
     vec3 c = skyBase(lut, dir, sunDir);
-    vec2 t = hourly(vec2(3.0)); float a = textureLod(noisetex, dir.xz / (up + 0.55) * 0.42 + t, 0.0).r, b = textureLod(noisetex, dir.zx / (up + 0.55) * 1.1 - t, 0.0).r;
+    vec2 t = hourly(vec2(3.0)); float a = softNoise(dir.xz / (up + 0.55) * 0.42 + t), b = softNoise(dir.zx / (up + 0.55) * 1.1 - t);
     c = c * mix(1.0, END_BRIGHTNESS, 0.6) + (END_CLOUD_A * sqr(smoothstep(0.42, 1.0, a)) * (0.3 + b) + END_CLOUD_B * sqr(smoothstep(0.5, 1.0, b)) * a) * END_NEBULA;        // 星云
     return c + stars(vec3(dir.x, abs(dir.y), dir.z), 0.8 * END_STARS * starry);
 }
@@ -14,7 +20,8 @@ vec3 endSky(sampler2D lut, vec3 dir, vec3 sunDir, float starry) {
 // 长度都以黑洞的半径为 1。光线绕着它走的路线有现成的方程：u 是离中心多远的倒数，a 是绕过去的角度，u'' = 1.5u² - u。
 // 顺着视线倒着走，走到气体盘那个平面就看看那里有没有气体；掉进去的是黑的，绕出来的去看背后的星空。
 // 所以盘子的后半圈会从上面和下面冒出来，不用专门去画
-const float HOLE_SIZE = END_HOLE == 2 ? 0.052 : 0.021;                // 黑洞的半径看上去是多少弧度。因为光会弯，看到的黑影有它的 2.6 倍大
+const float HOLE_SIZE = END_HOLE == 3 ? 0.085 : END_HOLE == 2 ? 0.052 : 0.021;                // 黑洞的半径看上去是多少弧度。因为光会弯，看到的黑影有它的 2.6 倍大
+const float DISC_LAPS = max(floor(225.0 * HOLE_SPIN + 0.5), 1.0);        // 一小时换几轮花纹，整数才接得上
 const float DISC_IN = 2.7, DISC_OUT = 11.0, DISC_LEAN = 0.17, DISC_ROLL = 0.30;               // 气体盘从多远到多远，我们从它上面多高看过去，整个歪了多少
 const float BEND_FAR = 2.0 * sqrt(2.0 / HOLE_SIZE);                    // 弯到这么远为止，再远的星星不动
 
@@ -22,9 +29,9 @@ const float BEND_FAR = 2.0 * sqrt(2.0 / HOLE_SIZE);                    // 弯到
 vec4 discAt(float r, float turn, float shift) {
     float inner = DISC_IN / r, spin = pow(inner, 1.5) * 6.4;                      // 里圈转得快，外圈转得慢
     // 一直这么转下去，花纹会越卷越细。所以两份轮流来：一份转够了淡出，另一份从头开始
-    float now = hourly(vec2(225.0)).x, gas = 0.0;
+    float now = hourly(vec2(DISC_LAPS)).x, gas = 0.0;
     for (int i = 0; i < 2; i++) {
-        float t = fract(now + 0.5 * float(i)), round_ = mod(floor(frameTimeCounter / 16.0 + 0.5 * float(i)), 225.0);
+        float t = fract(now + 0.5 * float(i)), round_ = mod(floor(frameTimeCounter * (DISC_LAPS / 3600.0) + 0.5 * float(i)), DISC_LAPS);
         vec2 q = vec2((turn - spin * (t - 0.5)) / 6.2831853, log(r) * 1.3) + vec2(0.37, 0.61) * round_;
         gas += (1.0 - abs(2.0 * t - 1.0)) * (textureLod(noisetex, q, 0.0).b * 0.58 + textureLod(noisetex, q * vec2(3.0, 2.7) + 0.31, 0.0).b * 0.42);
     }
@@ -34,7 +41,7 @@ vec4 discAt(float r, float turn, float shift) {
 #if END_COLOR == 4
     color = vec3(luma(color));
 #endif
-    return vec4(color * pow(inner, 1.2) * pow(shift, 1.25) * (0.18 + 2.9 * sqr(smoothstep(0.22, 0.85, gas))) * 2.1, thick);
+    return vec4(color * pow(inner, 1.2) * pow(shift, 1.25) * (0.18 + 2.9 * sqr(smoothstep(0.22, 0.85, gas))) * 2.1 * HOLE_GLOW, thick);
 }
 
 /** 黑洞在哪个方向：挂在影子的反方向，像是它照亮了这里。 */

@@ -26,9 +26,9 @@ import net.minecraftforge.common.MinecraftForge;
  */
 public final class Weather {
     private static final int SIDE = 64, CELL = 4, ROWS = 4;              // 小图多大、一格管几格地、每刻更新几行（整张不到一秒）
-    private static final int[] EARLY = {260, 1200, 3600};                // 提前多少刻聚云，按“云聚散有多快”选的三档
-    private static final double[] UP = {1.9, 5.0, 8.0}, DOWN = {2.4, 6.0, 19.0};               // 云聚拢、散开时多少秒走一半，和 shaders.properties 里的 rain_gather 一样
-    private static final float[] FADE = {0.0045F, 0.0020F, 0.0009F};                          // 刚下就停的雨，云每刻散多少
+    private static final int[] EARLY = {260, 1200, 3600, 520};           // 提前多少刻聚云，按“天气过渡时长”选的三档；第四个是写实云选了最快那档时用的，写实云大得多，放慢一倍
+    private static final double[] UP = {1.9, 5.0, 8.0, 3.8}, DOWN = {2.4, 6.0, 19.0, 4.6};               // 云聚拢、散开时多少秒走一半，和 shaders.properties 里的 rain_gather 一样
+    private static final float[] FADE = {0.0045F, 0.0020F, 0.0009F, 0.0023F};                          // 刚下就停的雨，云每刻散多少
     private static final int HOLD = 900, FORGET = 20 * 60 * 9;         // 下起来以后再撑多少刻，等光影自己的云跟上；雨停后多久不用再管（地上的雪化完了）
     private static final ResourceLocation PLACE = new ResourceLocation("gtnhlumenfix:weather_map");
 
@@ -36,8 +36,10 @@ public final class Weather {
     private DynamicTexture map;
     private World world;
     private int row, idle = FORGET, held, lastTime = -1, frozen, look, pace;
+    private float due;                                                              // 自己数的，还有多少刻下雨
+    private boolean counting;                                                       // 服务器的倒计时在走
     private boolean around;                                                        // 云追着太阳开合（光影里“变天时云怎么来、怎么散”）
-    private float lastRain, soon, own, gather;                                     // 快下了没有；光影自己平滑出来的那个数；雨云聚拢了多少
+    private float lastRain, soon, soonWas, own, gather;                            // 快下了没有，上一刻是多少；光影自己平滑出来的那个数；雨云聚拢了多少
 
     static void install() {
         final Weather w = new Weather();
@@ -61,19 +63,21 @@ public final class Weather {
         }
         if (now != world) {                             // 换了世界，原来攒的都不算
             world = now;
-            soon = own = gather = lastRain = 0.0F;
+            soon = soonWas = own = gather = lastRain = 0.0F;
             idle = FORGET;
             lastTime = -1;
+            counting = false;
             java.util.Arrays.fill(map.func_110565_c(), 0xFF000000);
             map.func_110564_a();                        // 图上还是上一个世界的，先擦掉。不擦的话，新世界不下雨就一直不会重画
         }
         final float rain = now.func_72867_j(1.0F);
         if (rain - lastRain > 0.5F) {                   // 平常每刻只变 0.01。一下子跳上去，是刚进来、这里正在下雨
-            soon = own = gather = rain;
+            soon = soonWas = own = gather = rain;
             held = 0;
         }
         final boolean easing = rain < lastRain;
         lastRain = rain;
+        soonWas = soon;
         forecast(rain, easing);
         own += (rain - own) * (float) (1.0 - Math.pow(0.5, 0.05 / (rain >= own ? UP[pace] : DOWN[pace])));      // 和 shaders.properties 里的 rain_gather 一样快
         gather = Math.max(own, soon);
@@ -81,7 +85,7 @@ public final class Weather {
             look = 20;
             Season.read(true);
             final String p = Season.option("CLOUD_TURN_SPEED");
-            pace = "0".equals(p) ? 0 : "1".equals(p) ? 1 : 2;
+            pace = "0".equals(p) ? realistic() ? 3 : 0 : "1".equals(p) ? 1 : 2;
             around = "0".equals(Season.option("CLOUD_TURN"));
         }
         Season.tick(now);
@@ -97,9 +101,23 @@ public final class Weather {
             final int cz = fromZ + Math.floorMod(row - fromZ, SIDE);
             for (int i = 0; i < SIDE; i++) to[row * SIDE + i] = 0xFF000000 | kind(now, (fromX + Math.floorMod(i - fromX, SIDE)) * CELL + CELL / 2, cz * CELL + CELL / 2);
         }
-        to[SIDE * SIDE] = 0xFF000000 | Math.round(soon * 255.0F) << 16;
+        to[SIDE * SIDE] = told(soonWas);
         to[SIDE * SIDE + 1] = 0xFF000000 | (x & 255) << 16 | (z & 255) << 8 | (Season.curtains() ? 2 : 1);            // 光影拿它核对坐标；最后那个数是说这张图是画好的，不是空的，2 是说冬天的雨帘已经由游戏换成雪了
         map.func_110564_a();
+    }
+
+    /** 云要是一刻一刻地聚过来，就一顿一顿的，天上还会露出一格一格的方块：天空每帧只重画一部分，隔壁那块画的是跳之前的样子。所以聚云的时候每帧报一个数，不等下一刻。 */
+    @SubscribeEvent
+    public void frame(TickEvent.RenderTickEvent event) {
+        if (event.phase != TickEvent.Phase.START || map == null || world == null || soon == soonWas || mc.func_147113_T() || !Presets.ours()) return;
+        map.func_110565_c()[SIDE * SIDE] = told(soonWas + (soon - soonWas) * event.renderTickTime);
+        map.func_110564_a();
+    }
+
+    /** 0 到 1 的数拆成两个字节，红是高的，绿是低的：只有 256 档的话，云还是一跳一跳的。 */
+    private static int told(float much) {
+        final int n = Math.round(Math.max(0.0F, Math.min(1.0F, much)) * 65535.0F);
+        return 0xFF000000 | n >> 8 << 16 | (n & 255) << 8;
     }
 
     /** 这一处下雨是红，下雪是绿，雨雪混着下时各占几成，不下是黑。和游戏自己决定画雨还是画雪的办法一样，冬天再冷一些。 */
@@ -111,6 +129,12 @@ public final class Weather {
         return 255 - snow << 16 | snow << 8 | (y - lit > 2 ? Math.min(y, 255) : 0);
     }
 
+    /** 选的是写实云。和 shaders.properties 里 rain_gather 那一段的条件一样。 */
+    private static boolean realistic() {
+        final String c = Season.option("CLOUD_BLOCKS");
+        return "1".equals(c) || "0".equals(c) && !"2".equals(Season.option("ART"));
+    }
+
     /** 单机时，服务器就在自己电脑里，看得到还有多久下雨。 */
     private void forecast(float rain, boolean easing) {
         float want = 0.0F;
@@ -120,8 +144,14 @@ public final class Weather {
             final WorldInfo info = real.func_72912_H();
             final int left = info.func_76083_p();
             frozen = left == lastTime ? frozen + 1 : 0;                                       // 有的存档关掉了天气变化，这个数就停着不动
+            if (frozen > 100 || left > lastTime) counting = false;
+            else if (left < lastTime) counting = true;
             lastTime = left;
-            if (!info.func_76059_o() && left > 0 && left < EARLY[pace] && frozen < 10) want = 1.0F - left / (float) EARLY[pace];
+            if (!info.func_76059_o() && left > 0 && left < EARLY[pace] && counting) {
+                // 服务器存档、卡顿时会停一下，再一口气补上。照着它的数走，云就停一下、跳一下；所以自己一刻一刻地数，差了多少慢慢追
+                due = Math.abs(due - left) > 100.0F ? left : Math.max(due - 1.0F + Math.max(-0.4F, Math.min(1.0F, (left - due + 1.0F) * 0.05F)), 0.0F);
+                want = Math.max(1.0F - due / EARLY[pace], 0.0F);
+            } else due = left;
         }
         held = rain <= 0.0F ? 0 : held + 1;
         if (rain > 0.0F && soon > 0.0F && held < HOLD) want = easing ? 0.0F : 1.0F;               // 雨一开始停就松手，云马上散

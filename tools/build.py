@@ -19,7 +19,7 @@ from pathlib import Path
 
 import options
 
-VERSION = "0.7"
+VERSION = "0.8"
 HOME = Path(__file__).resolve().parent.parent
 ROOT, MOD, DIST = HOME / "shaders", HOME / "mod", HOME / "dist"
 GLSL = "#version 430 compatibility"
@@ -58,7 +58,6 @@ WORLD = {
     "gbuffers_water": ("water", "water", ""),
     "dh_terrain": ("distant", "distant", ""),                 # Distant Horizons 的远景，没装它就不会用到
     "dh_water": ("distant", "distant", "WATER"),
-    "deferred": ("giant", "giant", ""),
     "deferred1": ("cloud", "cloud", ""),                      # 云、极光，只有主世界有。这一步搬旧的，新的在 deferred2.csh
     "deferred2": ("half", "half", ""),
     "deferred3": ("light", "light", ""),
@@ -76,29 +75,36 @@ FOLDERS = {"world0": ("", True), "world-1": ("NETHER", False), "world1": ("END",
 
 
 def entries():
-    for old in ROOT.glob("*.[vf]sh"):
-        old.unlink()
+    """每个维度的入口文件。没变的不重写：别的工具可能正在读，读到删了一半、写了一半的就会得出莫名其妙的结果。"""
+    made = {}
     for folder, (place, shadow) in FOLDERS.items():
         (ROOT / folder).mkdir(exist_ok=True)
-        for old in (ROOT / folder).glob("*.[vfc]sh"):
-            old.unlink()
         for name, (vertex, fragment, define) in {**(SHADOW if shadow else {}), **WORLD}.items():
             if vertex == "cloud" and place: continue
             for kind, program in (("vsh", vertex), ("fsh", fragment)):
                 words = " ".join((place, define)).split()
                 lines = [GLSL] + ["#define " + w.replace("=", " ") for w in words] + [f'#include "/program/{program}.{kind}"', ""]
-                (ROOT / folder / f"{name}.{kind}").write_text("\n".join(lines), "utf-8", newline="\n")
+                made[ROOT / folder / f"{name}.{kind}"] = "\n".join(lines)
         # 计算着色器：传播彩色灯光、水面、调色
         for name, program in COMPUTE.items():
             lines = [GLSL] + ["#define " + w for w in place.split()] + [f'#include "/program/{program}.csh"', ""]
-            (ROOT / folder / f"{name}.csh").write_text("\n".join(lines), "utf-8", newline="\n")
+            made[ROOT / folder / f"{name}.csh"] = "\n".join(lines)
         if place not in ("NETHER", "END"):                                      # 平地上的积雪，赶在光照前面算
             lines = [GLSL] + ["#define " + w for w in place.split()] + ['#include "/program/snow.csh"', ""]
-            (ROOT / folder / "deferred3.csh").write_text("\n".join(lines), "utf-8", newline="\n")
+            made[ROOT / folder / "deferred3.csh"] = "\n".join(lines)
         if not place:                                                          # 更新云场，只有主世界有云
-            (ROOT / folder / "prepare.csh").write_text(f'{GLSL}\n#include "/program/skyfield.csh"\n', "utf-8", newline="\n")
-            (ROOT / folder / "deferred2.csh").write_text(f'{GLSL}\n#include "/program/skynew.csh"\n', "utf-8", newline="\n")          # 画云的第二步，排在 deferred1 后面
-            (ROOT / folder / "deferred_a.csh").write_text(f'{GLSL}\n#include "/program/bricks.csh"\n', "utf-8", newline="\n")          # 同一阶段的第二个计算着色器，名字后面加 _a
+            made[ROOT / folder / "prepare.csh"] = f'{GLSL}\n#include "/program/skyfield.csh"\n'
+            made[ROOT / folder / "prepare_a.csh"] = f'{GLSL}\n#include "/program/dusk.csh"\n'          # 写实云的第二步：哪里晒得到太阳
+            for name, program in (("deferred1", "knots"), ("deferred1_a", "blocks"), ("deferred1_b", "edges")):                      # 方块云，每帧整张现画，分三步，见 lib/blockdraw.glsl
+                made[ROOT / folder / f"{name}.csh"] = f'{GLSL}\n#include "/program/{program}.csh"\n'
+            made[ROOT / folder / "deferred2.csh"] = f'{GLSL}\n#include "/program/skynew.csh"\n'          # 画云的第二步，排在 deferred1 后面
+            made[ROOT / folder / "deferred_a.csh"] = f'{GLSL}\n#include "/program/bricks.csh"\n'          # 同一阶段的第二个计算着色器，名字后面加 _a
+    for old in [*ROOT.glob("*.[vf]sh"), *(f for folder in FOLDERS for f in (ROOT / folder).glob("*.[vfc]sh"))]:
+        if old not in made:
+            old.unlink()
+    for path, text in made.items():
+        if not path.exists() or path.read_text("utf-8") != text:
+            path.write_text(text, "utf-8", newline="\n")
 
 
 def clash(keys):
@@ -176,6 +182,7 @@ def mod(game, jdk):
     if missing := [n for n in re.findall(r"\w+\.jpg", table) if f"assets/gtnhlumenfix/presets/{n}" not in pictures]:
         sys.exit(f"mod/assets/presets 里缺图：{' '.join(missing)}")
     files |= {**pictures, "assets/gtnhlumenfix/presets/presets.tsv": table.encode("utf-8"), **{f"assets/gtnhlumenfix/lang/{f.name}": f.read_bytes() for f in (MOD / "assets/lang").glob("*.lang")}}
+    files["assets/gtnhlumenfix/smoke.png"] = (MOD / "assets/smoke.png").read_bytes()
     files |= {f.name: f.read_bytes() for f in (MOD / "src/mcmod.info", MOD / "src/mixins.lumenfix.late.json", HOME / "LICENSE")}
     bundle(DIST / f"gtnh-lumen-fix-{VERSION}.jar", {**files, "META-INF/MANIFEST.MF": b"Manifest-Version: 1.0\r\n\r\n"})
 

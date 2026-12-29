@@ -22,7 +22,6 @@ uniform sampler2D depthtex0, colortex1;
 uniform vec3 shadowLightPosition;
 #ifdef COLORED_LIGHT
 #include "/lib/voxel.glsl"
-uniform usampler2D glass_at;
 uniform usampler3D voxel_at;
 #endif
 
@@ -126,7 +125,7 @@ void main() {
     float winter = winterSnow();
     bool weather = max(rain_white * SNOW_COVER, winter) > 0.01, layer = false;                 // 只下雨不积雪的，不用算。light.fsh 里读这张图的条件要和这里一样
 #if SNOW_LAYER == 1 && defined COLORED_LIGHT
-    layer = max(texelFetch(glass_at, ivec2((frameCounter & 3) + 4, 0), 0).r, texelFetch(glass_at, ivec2(((frameCounter + 3) & 3) + 4, 0), 0).r) > 0u;
+    layer = max(texelFetch(notes_at, ivec2((frameCounter & 3) + SNOW_NOTES, 0), 0).r, texelFetch(notes_at, ivec2(((frameCounter + 3) & 3) + SNOW_NOTES, 0), 0).r) > 0u;
 #endif
     ivec2 px = ivec2(gl_GlobalInvocationID.xy);
     if (!weather && !layer || px.x >= int(viewWidth) || px.y >= int(viewHeight)) return;

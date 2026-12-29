@@ -13,7 +13,7 @@ vec3 shadowSpace(vec3 world) { vec3 v = (shadowModelView * vec4(world, 1.0)).xyz
 
 /** 光柱有多明显：早晚最明显，正午淡；在屋里看窗外照进来的光时也强一些。y 是光从多高的地方来。 */
 float shaftStrength(float y, float outside) {
-    float s = mix(0.60, 0.11, smoothstep(0.08, 0.62, y)) * mix(4.8 * SHAFT_INDOOR, SHAFT_OUTDOOR, outside) * SHAFT_STRENGTH * MODE_SHAFT * ART_SHAFT;
+    float s = mix(0.60, 0.11 * SHAFT_NOON, smoothstep(0.08, 0.62, y)) * mix(4.8 * SHAFT_INDOOR, SHAFT_OUTDOOR, outside) * SHAFT_STRENGTH * MODE_SHAFT * ART_SHAFT;
 #ifdef OTHER
     s *= 0.35;                          // 模组世界的空气不知道有多厚，光柱淡一些
 #endif
@@ -55,7 +55,7 @@ float sunShadow(vec3 world, vec3 normal, float NoL, float noise, float thick) {
         behindBy = gap;
         if (dist2 >= SOFT_TO) gap = 2.0;
     }
-    float radius = (0.022 + min(gap * 0.022, 0.30)) * SHADOW_SOFTNESS * ART_SOFT * scale;
+    float radius = (0.022 + min(gap * 0.022 * SHADOW_GROW, 0.30 * max(SHADOW_GROW, 1.0))) * SHADOW_SOFTNESS * ART_SOFT * scale;
     radius = max(radius, 0.7 / float(shadowMapResolution));
 
     // 先在四个方向上远近不同的地方各看一眼。四眼都亮、都暗的，就是全亮、全暗，不用再看：影子的虚边只占画面的一小部分

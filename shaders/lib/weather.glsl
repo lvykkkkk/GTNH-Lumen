@@ -26,7 +26,7 @@ float shaded(float front) {
 #endif
 }
 Rain rainNow() {
-    float soon = helped() ? texelFetch(weather_map, ivec2(0, 64), 0).r : 0.0;           // 快要下了，云先过来
+    float soon = helped() ? dot(texelFetch(weather_map, ivec2(0, 64), 0).rg, vec2(256.0, 1.0) / 257.0) : 0.0;           // 快要下了，云先过来。拆成两个字节：红是高的，绿是低的
     Rain r;
     r.size = rain_size;
     r.storm = rain_storm * (1.0 - rain_snow) * (1.0 - rain_dry);
@@ -45,8 +45,7 @@ Rain rainNow() {
 /** 1 是在雨云下面，0 是飞到了上面：上面是大晴天。 */
 float underRain() {
 #ifdef CLOUDS
-    const float LOW = CLOUD_HEIGHT + DAY_LOW;
-    return 1.0 - smoothstep(LOW, LOW + 0.7 * CLOUD_THICKNESS * DAY_THICK, cameraPosition.y + 30.0);
+    return 1.0 - smoothstep(CLOUD_BASE, CLOUD_BASE + 0.7 * CLOUD_THICKNESS * DAY_THICK, cameraPosition.y + 30.0);
 #else
     return 1.0;
 #endif

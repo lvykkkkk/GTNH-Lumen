@@ -3,8 +3,8 @@
 
 const float GROUND = 6360.0;
 const vec3 RAYLEIGH = vec3(5.8e-3, 13.56e-3, 33.1e-3);
-const float MIE = 4.0e-3;
-const vec3 OZONE = vec3(0.65e-3, 1.88e-3, 0.085e-3);
+const float MIE = 4.0e-3 * AIR_TURBID;
+const vec3 OZONE = vec3(0.65e-3, 1.88e-3, 0.085e-3) * BLUE_HOUR;
 const float H_RAY = 8.0, H_MIE = 1.2;
 
 /** 从高度 h 往天顶角余弦 c 的方向看出去，一共穿过多少空气（单位：一个标高）。Schüler 的近似公式。 */
@@ -26,7 +26,7 @@ vec3 sunThrough(float h, float c) {
 float phaseMie(float c, float g) { float k = 1.0 + g * g - 2.0 * g * c; return 0.0796 * (1.0 - g * g) / (k * sqrt(k)); }
 float phaseRay(float c) { return 0.0597 * (1.0 + c * c); }
 /** 光柱里的灰尘主要把光往前散：朝着太阳看最亮，背着太阳几乎看不见。 */
-float dustPhase(float mu) { return 0.026 + 0.40 * phaseMie(mu, 0.55) + 0.085 * phaseMie(mu, 0.84); }
+float dustPhase(float mu) { return 0.026 + 0.045 * SHAFT_WIDE + 0.40 * phaseMie(mu, 0.55) + 0.085 * phaseMie(mu, 0.84); }
 
 /** 沿 dir 看出去的天空亮度，光源在 light 方向，强度是 1。 */
 vec3 scatter(vec3 dir, vec3 light, int steps) {

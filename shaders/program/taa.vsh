@@ -1,5 +1,12 @@
 #include "/lib/common.glsl"
 #include "/lib/pool.glsl"
+#ifdef FRESH_CLOUDS
+#include "/lib/cloudrun.glsl"
+uniform float frameTime, rain_gather;
+flat out vec2 drift;                 // 方块云这一帧飘了多远
+flat out float height;               // 人比云底高多少
+flat out float crowded;              // 1：这一帧要细算的小格太多，edges.csh 的组数装不下，近处的云也粗一些算
+#endif
 uniform mat4 gbufferPreviousProjection, gbufferPreviousModelView;
 uniform vec3 previousCameraPosition;
 out vec2 uv;
@@ -13,5 +20,16 @@ void main() {
     ray.z = dot(mat3(gbufferModelViewInverse) * vec3(ray.xy, -1.0), poolFrame(1).xyz);
     beam = poolFrame(8).x > 0.5 ? vec3(-1.0) : poolFrame(2).rgb * poolFrame(1).w;
     still = cameraPosition == previousCameraPosition && gbufferPreviousModelView == gbufferModelView && gbufferPreviousProjection == gbufferProjection ? 1.0 : 0.0;
+#ifdef FRESH_CLOUDS
+    drift = cloudRun() * frameTime;
+#ifdef BLOCKS_HALF
+    vec2 share = vec2(0.29, 0.28);
+#else
+    vec2 share = vec2(0.57, 0.55);
+#endif
+    ivec2 crew = ivec2(ceil(vec2(viewWidth, viewHeight) * share / 8.0)), jobs = ivec2(texelFetch(notes_at, ivec2(BLOCK_NOTES, 0), 0).r, texelFetch(notes_at, ivec2(BLOCK_NOTES + 1, 0), 0).r);
+    crowded = (jobs.x + 7) / 8 + (jobs.y + 15) / 16 > crew.x * crew.y ? 1.0 : 0.0;              // 和 edges.csh 里一样
+    height = cameraPosition.y - CLOUD_HEIGHT - DAY_LOW + (rain_gather > 0.0 ? 60.0 : 0.0);
+#endif
     gl_Position = ftransform();
 }

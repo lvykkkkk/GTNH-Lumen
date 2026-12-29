@@ -37,6 +37,7 @@ void main() {
     vec3 p = place + cameraPosition;
     float dist = length(place);
     float grain = (cellNoise(p + 0.01) - 0.5) * 0.26 * smoothstep(900.0, 250.0, dist) + (cellNoise(p * 4.0 + 0.01) - 0.5) * 0.22 * smoothstep(420.0, 160.0, dist);
+    grain *= DISTANT_GRAIN;
     color = vec4(tint * (1.0 + grain), 1.0);
     if ((SEASON > 0 || GREEN_HUE != 0.0 || GREEN_VIVID != 1.0) && (kind == DH_BLOCK_LEAVES || kind == DH_BLOCK_GRASS)) color.rgb = greenFar(color.rgb, kind == DH_BLOCK_LEAVES, firm, p.xz);              // 远处的草木和近处一起换颜色
     data = vec4(surface.x, pack2(lm), surface.y, 1.0);

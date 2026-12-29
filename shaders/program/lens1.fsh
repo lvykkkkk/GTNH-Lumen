@@ -8,6 +8,7 @@ in vec2 uv;
 /* RENDERTARGETS: 4 */
 layout(location = 0) out vec4 soft;             // 颜色；有多虚（存成负的，左下角那个像素别被当成帧号）
 void main() {
+    findFocus();
     float size = blurSize(textureLod(depthtex0, uv, 0.0).r);
     vec3 sum = textureLod(colortex2, uv, 0.0).rgb;
     float weight = 1.0;

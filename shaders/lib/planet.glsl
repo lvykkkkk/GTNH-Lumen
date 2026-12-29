@@ -19,9 +19,39 @@ vec3 craters(vec3 p, float scale, float chance_) {
     return off / r * (smoothstep(0.0, 0.62, d) * smoothstep(0.86, 0.70, d) * 1.10 - smoothstep(0.76, 0.90, d) * smoothstep(1.10, 0.96, d) * 0.70);          // 坑壁朝里，外沿一圈往外翻
 }
 
+// ---------- 月亮的脸 ----------
+// 原来的月亮和“第二颗月亮”是一套：月面样式、颜色、亮度、光晕、圆缺都一样，缺也缺在同一边，只是坑的位置不同、第二颗小一圈
+#if MOON_FACE == 1 && !defined SQUARE_SKY
+const float MOON_GAIN = 5.5, MOON_DARK = 0.008;                                                     // 晒到的地方有多亮；背光的那半边是它的几成
+vec3 moonHue(vec3 light) { return mix(vec3(luma(light)), light, 0.55); }
+#else
+const float MOON_GAIN = 26.0, MOON_DARK = 0.012;                                                    // 和 sky.glsl 里画的圆盘、方块一样
+vec3 moonHue(vec3 light) { return light; }
+#endif
+/** 月面上 p 这一点晒得有多亮，p 离圆心 1 是边。light 是光从哪边来，z 朝着我们；which 是第几颗，0 是原来的。 */
+float moonSkin(vec2 p, vec3 light, int which) {
+#ifdef SQUARE_SKY
+    p = (floor(p * 4.0) + 0.5) / 4.0;
+    return step(0.12, dot(vec3(p, sqrt(max(1.0 - p.x * p.x, 0.0))), light)) * (0.70 + 0.30 * step(0.35, hash12(p * 7.0 + 3.0 + float(which) * 11.0)));
+#else
+    vec3 n = vec3(p, sqrt(max(1.0 - dot(p, p), 0.0)));
+#if MOON_FACE == 1
+    vec3 q = n * 0.94 + (which == 0 ? vec3(3.31, 1.27, 2.09) : vec3(7.42, 5.18, 0.63));
+    float sea = smoothstep(0.50, 0.22, speck(q * 0.40 + 0.63).r + 0.22 * (speck(q * 1.10).g - 0.5)), tiny = speck(q * 2.40 + 0.11).g;
+    vec3 bump = craters(q, 2.9, 0.55) * 0.60 + craters(q.zxy, 5.3, 0.55) * 0.55 + craters(q.yzx, 10.1, 0.50) * 0.45;
+    vec2 star = p - (which == 0 ? vec2(-0.16, -0.62) : vec2(0.38, 0.30));                             // 一个年轻的大坑，往四周溅出亮亮的条纹
+    float far_ = length(star), streak = smoothstep(0.35, 0.95, sin(atan(star.y, star.x) * 11.0 + 2.0 * sin(atan(star.y, star.x) * 4.0))) * smoothstep(0.75, 0.10, far_) * smoothstep(0.05, 0.09, far_) + smoothstep(0.075, 0.045, far_);
+    float tone_ = mix(1.0, 0.36, sea) * (0.76 + 0.48 * tiny) + 0.26 * streak;
+    return smoothstep(-0.02, 0.22, dot(n, light)) * saturate(0.35 + 0.65 * dot(normalize(n + bump * (0.25 + 0.75 * sqr(1.0 - saturate(dot(n, light))))), light)) * tone_;        // 满月没有影子，只看得见深浅；弯月的分界线上坑最显眼
+#else
+    return saturate(dot(n, light) * 3.0) * (0.72 + 0.28 * smoothstep(0.25, 0.75, hash12(floor(p * 3.5) + 3.0 + float(which) * 11.0)));
+#endif
+#endif
+}
+
 #if EXTRA_PLANET > 0 && !defined NETHER && !defined END && !defined OTHER
 #define PLANET_READY
-const float PLANET_WIDE = (EXTRA_PLANET == 1 ? 0.062 : EXTRA_PLANET == 2 ? 0.104 : EXTRA_PLANET == 3 ? 0.056 : 0.052) * PLANET_SIZE;            // 半径，按弧度算
+const float PLANET_WIDE = (EXTRA_PLANET == 1 ? 0.062 : EXTRA_PLANET == 2 ? 0.104 : 0.056) * PLANET_SIZE;            // 半径，按弧度算
 const float PLANET_REACH = EXTRA_PLANET == 1 ? 2.32 : 1.20, SQUASH = EXTRA_PLANET == 1 ? 1.09 : EXTRA_PLANET == 2 ? 1.03 : 1.0;                   // 连环、连边上的光晕有几个半径大；转得快的行星是扁的
 
 /** 在天上哪里。和星星一样挂着不动；“慢慢绕”的三天绕一圈，路线往南偏，和太阳、月亮错开。 */
@@ -47,6 +77,39 @@ vec2 ringAt(float x) {
     return vec2(saturate((inner + middle * 0.96 + outer) * (1.0 + 0.55 * grain)), 0.80 + 0.12 * middle + 0.55 * grain + 0.40 * wide);
 }
 
+#if EXTRA_PLANET == 4
+/** 第二颗月亮。夜里的圆缺照游戏的月相，和原来的月亮一样；白天原来的月亮在地平线以下，没有可比的，就照太阳真正的方向算。最后一个数是挡住了多少后面的东西。 */
+vec4 extraPlanet(vec3 dir, vec3 sunDir, vec3 moonLight, int phase) {
+    const float SMALL = 0.80 * PLANET_SIZE;                                                         // 是原来的月亮的几成大
+#ifdef SQUARE_SKY
+    const float R = 0.052 * MOON_SIZE * SMALL;
+#else
+    const float R = 0.030 * MOON_SIZE * SMALL;
+#endif
+    vec3 at = planetAt();
+    float c = dot(dir, at);
+    if (dir.y < -0.01 || at.y < -0.5 || c < 1.0 - max(0.0085 * SMALL * SMALL * MOON_SIZE * MOON_SIZE * (MOON_GLOW > 1.0 ? 9.0 : 1.0), R * R)) return vec4(0.0);
+    vec3 side = normalize(cross(sunDir, SKY_AXIS));                                                 // 和原来的月亮摆得一样正，缺的那边才朝着同一个方向
+    side -= at * dot(side, at);
+    side = dot(side, side) > 0.01 ? normalize(side) : normalize(cross(at, vec3(0.0, 1.0, 0.0)));
+    vec3 up = cross(at, side), shine = vec3(0.0);
+    vec2 p = vec2(dot(dir, side), dot(dir, up)) / R;
+#ifdef SQUARE_SKY
+    float ball = step(max(abs(p.x), abs(p.y)), 1.0);
+#else
+    float soft = 1.3 / max(gbufferProjection[1].y * viewHeight * R, 1.0), ball = smoothstep(1.0 + soft, 1.0 - soft, length(p));
+#endif
+    if (ball > 0.0) {
+        float turn = float(phase) * 0.785398, day = smoothstep(-0.12, 0.0, sunDir.y), lit = moonSkin(p, normalize(mix(vec3(-sin(turn), 0.0, cos(turn)), vec3(dot(sunDir, side), dot(sunDir, up), 0.0 - dot(sunDir, at)), day) + vec3(0.0, 0.0, 1e-3)), 1);
+        shine = (moonHue(moonLight) * (0.85 * MOON_GAIN * (lit + MOON_DARK)) + vec3(1.0, 0.97, 0.93) * exp(-vec3(0.030, 0.062, 0.130) / (max(dir.y, 0.0) + 0.09)) * (0.90 * day * lit)) * ball;        // 白天隔着空气发蓝、发淡
+    }
+    vec3 glow = moonGlow(c, 0.25, 900.0 / (SMALL * SMALL), moonLight);
+#ifdef SQUARE_SKY
+    glow *= 1.0 - ball;                                                                             // 原来的方月亮，光晕也只画在外面
+#endif
+    return vec4((shine + glow) * smoothstep(-0.01, 0.09, dir.y), ball);
+}
+#else
 /** 球面上这一点什么颜色。p 是跟着行星自转的位置，y 朝着北极；bump 是地面往哪边歪。 */
 vec3 planetSkin(vec3 p, out vec3 bump) {
     bump = vec3(0.0);
@@ -72,7 +135,7 @@ vec3 planetSkin(vec3 p, out vec3 bump) {
     c = mix(c, vec3(0.86, 0.94, 1.00), 0.62 * wisp);
     c = mix(c, vec3(0.030, 0.085, 0.36), 0.80 * smoothstep(1.05, 0.45, eye));
     return mix(c, vec3(0.80, 0.91, 1.00), 0.60 * smoothstep(0.30, 0.0, abs(eye - 1.25)) * smoothstep(0.35, -0.9, spot.y));                          // 风暴的边上翻起一道白云
-#elif EXTRA_PLANET == 3          // 锈红色的沙漠，大片的深色岩石，两头是白的
+#else                            // 锈红色的沙漠，大片的深色岩石，两头是白的
     float big = speck(p * 0.46 + 0.23).r, mid = speck(p * 1.15 + 0.53).g, tiny = speck(p * 2.90 + 0.11).g;
     vec3 c = mix(vec3(0.80, 0.40, 0.19), vec3(0.29, 0.145, 0.10), 0.88 * smoothstep(0.53, 0.36, big * 0.72 + mid * 0.28)) * (0.74 + 0.52 * tiny);
     c = mix(c, vec3(0.96, 0.66, 0.42), 0.55 * smoothstep(0.58, 0.78, big));
@@ -80,18 +143,12 @@ vec3 planetSkin(vec3 p, out vec3 bump) {
     bump = craters(p, 3.7, 0.34) * 0.45 + craters(p.zxy, 8.3, 0.30) * 0.40;
 #endif
     return mix(c, vec3(0.94, 0.93, 0.92), smoothstep(0.86, 0.91, p.y * (p.y > 0.0 ? 1.03 : -0.96) + (mid - 0.5) * 0.10));
-#else                            // 灰里带一点土黄，坑坑洼洼
-    float big = speck(p * 0.52 + 0.37).r, tiny = speck(p * 2.60 + 0.11).g;
-#ifndef PLANET_PLAIN
-    bump = craters(p, 2.3, 0.62) * 0.70 + craters(p.zxy, 4.7, 0.62) * 0.65 + craters(p.yzx, 9.7, 0.55) * 0.55;
-#endif
-    return mix(vec3(0.70, 0.64, 0.55), vec3(0.34, 0.32, 0.31), smoothstep(0.55, 0.36, big)) * (0.78 + 0.44 * tiny);
 #endif
 }
 
 vec3 planetTall(vec3 v, vec3 axis) { return v + axis * (dot(v, axis) * (SQUASH - 1.0)); }              // 把扁的星球拉回正圆，再当球算
 /** 顺着 dir 看过去，这颗行星有多亮；最后一个数是挡住了多少后面的东西。 */
-vec4 extraPlanet(vec3 dir, vec3 sunDir) {
+vec4 extraPlanet(vec3 dir, vec3 sunDir, vec3 moonLight, int phase) {
     const float R = PLANET_WIDE;
     vec3 at = planetAt();
     if (dir.y < -0.01 || at.y < -0.5 || dot(dir, at) < sqrt(max(1.0 - sqr(R * PLANET_REACH), 0.0))) return vec4(0.0);
@@ -117,7 +174,7 @@ vec4 extraPlanet(vec3 dir, vec3 sunDir) {
     vec3 c = vec3(0.0);
     if (ball > 0.0) {
         vec3 h = normalize(o + d * t), n = normalize(planetTall(h, axis)), e = normalize(cross(axis, at)), f = cross(e, axis), bump;
-        float turn = 6.2831853 * fract(frameTimeCounter * (EXTRA_PLANET == 4 ? 1.0 : 5.0) / 3600.0);           // 自己转，一小时整圈
+        float turn = 6.2831853 * fract(frameTimeCounter * 5.0 / 3600.0);           // 自己转，一小时整圈
         vec2 spin = vec2(cos(turn), sin(turn)), flat_ = vec2(dot(h, e), dot(h, f));
         vec3 p = vec3(flat_.x * spin.x - flat_.y * spin.y, dot(h, axis), flat_.x * spin.y + flat_.y * spin.x);
         c = planetSkin(p, bump);
@@ -152,12 +209,11 @@ vec4 extraPlanet(vec3 dir, vec3 sunDir) {
     } else c *= ball;
 #else
     c *= ball;
-#if EXTRA_PLANET < 4
     if (m > 1.0 - soft && m < PLANET_REACH) c += (EXTRA_PLANET == 2 ? vec3(0.22, 0.46, 1.00) * 0.42 : vec3(0.95, 0.58, 0.40) * 0.12) * (1.0 - ball) * exp((1.0 - m) * 24.0) * smoothstep(PLANET_REACH, 1.05, m) * smoothstep(-0.15, 0.60, dot(normalize(dir - at * dot(dir, at)), normalize(sunDir - at * dot(sunDir, at) + 1e-4)) + 0.35 * dot(-at, sunDir));            // 球外面透出来的一圈大气
-#endif
 #endif
     return vec4(c * vec3(1.0, 0.97, 0.93) * 1.25 * veil_, cover);
 }
+#endif
 #endif
 /** 看得清坑和暗斑的月亮。朝着我们的永远是同一面；圆缺照游戏的月相来。 */
 vec3 moonFace(vec3 dir, vec3 sunDir, vec3 moonLight, int phase) {
@@ -166,19 +222,12 @@ vec3 moonFace(vec3 dir, vec3 sunDir, vec3 moonLight, int phase) {
     vec2 p = vec2(dot(dir, side), dot(dir, up)) / (0.030 * MOON_SIZE);
     float r = length(p), soft = 1.3 / max(gbufferProjection[1].y * viewHeight * 0.030 * MOON_SIZE, 1.0), turn = float(phase) * 0.785398;
     if (r > 1.0 + soft) return vec3(0.0);
-    vec3 n = vec3(p, sqrt(max(1.0 - r * r, 0.0))), q = n * 0.94 + vec3(3.31, 1.27, 2.09), light = vec3(-sin(turn), 0.0, cos(turn));
-    float sea = smoothstep(0.50, 0.22, speck(q * 0.40 + 0.63).r + 0.22 * (speck(q * 1.10).g - 0.5)), tiny = speck(q * 2.40 + 0.11).g;
-    vec3 bump = craters(q, 2.9, 0.55) * 0.60 + craters(q.zxy, 5.3, 0.55) * 0.55 + craters(q.yzx, 10.1, 0.50) * 0.45;
-    vec2 star = p - vec2(-0.16, -0.62);                                                               // 一个年轻的大坑，往四周溅出亮亮的条纹
-    float far_ = length(star), streak = smoothstep(0.35, 0.95, sin(atan(star.y, star.x) * 11.0 + 2.0 * sin(atan(star.y, star.x) * 4.0))) * smoothstep(0.75, 0.10, far_) * smoothstep(0.05, 0.09, far_) + smoothstep(0.075, 0.045, far_);
-    float tone_ = mix(1.0, 0.36, sea) * (0.76 + 0.48 * tiny) + 0.26 * streak;
-    float lit = smoothstep(-0.02, 0.22, dot(n, light)) * saturate(0.35 + 0.65 * dot(normalize(n + bump * (0.25 + 0.75 * sqr(1.0 - saturate(dot(n, light))))), light));        // 满月没有影子，只看得见深浅；弯月的分界线上坑最显眼
-    return mix(vec3(luma(moonLight)), moonLight, 0.55) * (lit * tone_ * 4.6 + 0.04) * smoothstep(1.0 + soft, 1.0 - soft, r);
+    return moonHue(moonLight) * (MOON_GAIN * (moonSkin(p, vec3(-sin(turn), 0.0, cos(turn)), 0) + MOON_DARK)) * smoothstep(1.0 + soft, 1.0 - soft, r);
 }
-/** 水面映出来的行星。没有选行星时是黑的，等于不加。 */
-vec3 planetMirror(vec3 dir, vec3 sunDir) {
+/** 水面映出来的行星。没有选行星时是黑的，等于不加。第二颗月亮的倒影要亮得多：原来的月亮在水上是一片晃眼的亮光，老老实实照着映，它淡得看不见。 */
+vec3 planetMirror(vec3 dir, vec3 sunDir, vec3 moonLight, int phase) {
 #ifdef PLANET_READY
-    return extraPlanet(dir, sunDir).rgb;
+    return extraPlanet(dir, sunDir, moonLight * (EXTRA_PLANET == 4 ? 16.0 * SUN_GLITTER : 1.0), phase).rgb;
 #else
     return vec3(0.0);
 #endif

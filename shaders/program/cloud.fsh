@@ -7,12 +7,11 @@
 uniform sampler2D depthtex0, colortex3, colortex10;
 uniform mat4 gbufferPreviousProjection, gbufferPreviousModelView;
 uniform vec3 previousCameraPosition;
-uniform float frameTime;
 #include "/lib/skypast.glsl"
 #include "/lib/skyopen.glsl"
 in vec2 uv;
 #ifdef SKY_LAYER
-layout(r32ui) writeonly uniform uimage2D sky_wanted;                 // 哪些小块里有马上要算的像素，记的是第几帧
+layout(r32ui) writeonly uniform uimage2D cells_img;                  // 最后一段：哪些小块里有马上要算的像素，记的是第几帧
 #endif
 /* RENDERTARGETS: 3 */
 layout(location = 0) out vec4 cloud;
@@ -30,17 +29,17 @@ vec4 keenly(vec2 at) {
 
 void main() {
     cloud = vec4(0.0, 0.0, 0.0, 1.0);
-#ifdef SKY_LAYER
+#if defined SKY_LAYER && !(defined FRESH_CLOUDS && !defined CLOUD_BEAMS && AURORA == 0)
     Weather w = weatherNow();
     vec3 dir = towards(uv);
-    if (dir.y < 0.015 && eyeHigh(w) < CLOUD_LOW) return;
+    if (dir.y < SKY_FROM && !aboveClouds(w)) return;
     if (abs(dir.y) < 1e-4) dir.y = 1e-4;                                                  // 站得比云底高，平着看、往下看也有云。正平着看会除以零
     float limit, kind;
     bool open = skyOpen(uv, ivec2(gl_FragCoord.xy), limit, kind), seen;
-    vec2 was = skyWas(dir, seen);
+    vec2 was = skyWas(dir, uv, seen);
     vec4 old = seen ? open ? keenly(was) : textureLod(colortex3, was, 0.0) : LOST;
     if (!skySane(old)) seen = false;
-#ifdef CLOUDS
+#ifdef MIXED_CLOUDS
     if (seen && aboveClouds(w) && any(greaterThan(abs(textureGather(colortex10, was, 3) - kind), vec4(0.06)))) {                 // 上一帧这里只算到一面墙为止，墙移开了，那份不能接着用
         ivec2 q = ivec2(was * vec2(textureSize(colortex10, 0)));
         if (abs(texelFetch(colortex10, q, 0).a - kind) > 0.06) seen = false;
@@ -50,9 +49,9 @@ void main() {
     // 被地形挡住的地方留着以前的：一露出来就有，水面反射也用得上。以前也没画过的记下来，露出来的那一帧马上算，不然地形边上会慢半拍才长出云
     if (!seen && open) {
 #if defined CLOUDS_FULL && !defined FINE_EFFECTS
-        imageStore(sky_wanted, ivec2(gl_FragCoord.xy) >> 4, uvec4(uint(frameCounter) + 1u));
+        imageStore(cells_img, skyCell(ivec2(gl_FragCoord.xy) >> 4), uvec4(uint(frameCounter) + 1u));
 #else
-        imageStore(sky_wanted, ivec2(gl_FragCoord.xy) >> 3, uvec4(uint(frameCounter) + 1u));
+        imageStore(cells_img, skyCell(ivec2(gl_FragCoord.xy) >> 3), uvec4(uint(frameCounter) + 1u));
 #endif
     }
     cloud = seen ? old : open ? WANTED : LOST;

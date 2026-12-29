@@ -6,12 +6,12 @@ A shader pack written from scratch for [GT New Horizons](https://www.gtnewhorizo
 
 | | |
 |---|---|
-| ![Sunset](docs/images/sunset.jpg) | ![Forest in the morning](docs/images/forest.jpg) |
-| ![Aurora at night](docs/images/night.jpg) | ![Sunlight through stained glass](docs/images/stained-glass.jpg) |
+| ![Sunset](docs/images/sunset.jpg) | ![Clouds above a field of flowers](docs/images/forest.jpg) |
+| ![Clouds in the moonlight](docs/images/night.jpg) | ![Sunlight through stained glass](docs/images/stained-glass.jpg) |
 
 [Looks](#what-it-looks-like) | [Install](#install) | [Effects on your game](#what-it-changes-in-your-game) | [Settings](#settings) | [GTNH Lumen Fix](#gtnh-lumen-fix) | [Distant Horizons](#distant-horizons) | [Troubleshooting](#troubleshooting) | [Building](#building)
 
-> **0.7 is an early release.** See [Testing](docs/testing.md) for frame rates and for what has and has not been checked.
+> **0.8 is an early release.** See [Testing](docs/testing.md) for frame rates and for what has and has not been checked.
 >
 > **The code and documentation were written by AI (Claude Opus 5.6).** A person decided what it should do and whether the result was good enough.
 >
@@ -50,19 +50,20 @@ From gathering clouds to the end of the rain, and snow:
 
 ![Clouds gathering, light rain, heavy rain, thunderstorm, after the rain, snow](docs/images/weather.en.jpg)
 
-- **Sky:** a different sky every day. Cotton clouds, towers, mackerel clouds and cirrus come in random mixes, and now and then you get a thunderstorm with a flat anvil top. A simulated wind pushes the clouds around: they bend, billow from the inside out, tear at the edges and fade away. The wind slowly changes direction, and high clouds drift a different way from low ones. Plus sunsets, the Milky Way, aurora, shooting stars and rainbows.
+- **Sky:** a different sky every day. Clouds are mountains up to about 2,700 blocks tall, lumpy and sunlit, and you can fly between them. Small puffs, towers, mackerel clouds and cirrus come in random mixes, and now and then you get a thunderstorm with a flat anvil top. The wind carries the clouds along; they billow, gather, break up and fade away. The wind slowly changes direction, and high clouds drift a different way from low ones. Plus sunsets, the Milky Way, aurora, shooting stars and rainbows.
 - **Light:** volumetric light is worked out from what actually blocks the sun, so light falls through leaves, windows and gaps in the clouds. Sunlight picks up the colour of stained glass.
 - **Lamps:** each lamp's colour comes from its own texture, modded lamps included.
 - **Weather:** rain comes in sizes, and the clouds follow. Light rain has thin, pale clouds with bright patches. Heavy rain has low, thick, dark grey ones. Thunderstorms are the darkest, with pouches hanging underneath; lightning flickers inside them, and a strike lights up the clouds and the ground. When it snows, sky and land turn white, and open ground, roofs and treetops slowly get a white cover with raised edges and wind-blown drifts. It hangs a little over steps and walls, and melts once the snowfall stops (for show only; no snow is placed). It does not settle next to lamps or under eaves. Deserts just turn overcast. The clouds gather before the rain falls and break up after it stops, sometimes with a rainbow, and after a storm the thunderheads stay on the horizon for a while.
-- **Changing weather:** when rain stops, the clouds melt open around the sun, the whole sky draws back, and small clouds grow into the blue again. When rain comes, the clouds already there swell and gather, join the ones closing in from the horizon, and swallow the sun last. It takes about ten seconds; you can slow it down or have the wind push the clouds instead.
+- **Changing weather:** when rain stops, the clouds melt open around the sun, the whole sky draws back, and small clouds grow into the blue again. When rain comes, the clouds already there swell and gather, join the ones closing in from the horizon, and swallow the sun last. It takes ten to thirty seconds; you can slow it down or have the wind push the clouds instead.
 - **Seasons:** They can follow the 24 solar terms day by day. Leaves change colour, rain turns into snow in winter, days grow longer and shorter, and the sun stands higher or lower. Choose the hemisphere, the latitude and the length of the year. Off by default, on the Seasons page.
 - **Footprints and ripples:** Everyone leaves prints in snow and sand, each creature with the feet of its own model: square ones for players, hooves for cows, toes for chickens. They are real dents: walking leaves a shallow one, jumping down a deep one. They crumble with time, and falling snow covers them. Wading, swimming and boats send rings across the water. Plants lean away from you, and with GTNH Lumen Fix from other players and animals too. Footprints and ripples also need the mod.
 - **Water and rain:** reflections, refraction and caustics. When it rains the ground gets wet, puddles form, and the drops make rings on the water. Thick fluids such as oil, blood and honey are opaque and glossy, with broad, slow waves. Under a glass roof the ground stays dry and free of snow.
+- **Smoke:** fires, explosions and machines that burn something give off puffs of pixel smoke that lean with the wind and are lit by the sun. A single small fire has a few wisps, a burning house a tall, thick column. Furnaces, boilers and mufflers smoke a little; side by side they share one plume that you can see from afar. Overloaded machines and TNT throw out a dark cloud, bigger the more they blow away. Smoke stays inside a room, and torches and lanterns do not smoke. Needs GTNH Lumen Fix.
 - **Parallax mapping:** gaps between bricks and planks, and the seams and grilles of machines, are really recessed. They have depth when seen from the side and cast shadows in low sunlight. This is worked out for every block, with no resource pack needed. To give metals, gems and glass their own reflections, you can also add the [PBR pack](#pbr-pack).
 - **GTNH blocks:** 1,755 of 4,293 are sorted into material classes (plants, leaves, lamps, molten metals, machine casings, ores, metal blocks and so on). The rest are drawn as ordinary blocks, and the ones that give off light still glow.
 - **GTNH items and machines:** the ones with their own effects, such as Universium and the Eye of Harmony, show the right colours (needs GTNH Lumen Fix).
 - **Dimensions:** the Overworld, Nether, End and Twilight Forest each have their own sky and lighting. Forty planets, moons and asteroid belts were checked one by one: Saturn in the sky, the thick fog on Venus and the dim days on Pluto all follow what the mods intend.
-- **Settings:** picture-based presets for the common choices, and 321 settings if you want more. Each dimension can also be tuned on its own. Setting names are in English; the longer explanations are only in Chinese for now.
+- **Settings:** picture-based presets for the common choices, and 394 settings if you want more. Each dimension can also be tuned on its own. Setting names are in English; the longer explanations are only in Chinese for now.
 
 ## Install
 
@@ -77,15 +78,15 @@ From gathering clouds to the end of the rain, and snow:
 
    | File | Put it in |
    |---|---|
-   | `GTNH-Lumen-Shaders-0.7.zip`, the shader pack | `.minecraft/shaderpacks` |
-   | `gtnh-lumen-fix-0.7.jar`, the GTNH Lumen Fix mod | `.minecraft/mods` |
+   | `GTNH-Lumen-Shaders-0.8.zip`, the shader pack | `.minecraft/shaderpacks` |
+   | `gtnh-lumen-fix-0.8.jar`, the GTNH Lumen Fix mod | `.minecraft/mods` |
    | `GTNH-Lumen-PBR-1.1.zip`, optional, the [PBR pack](#pbr-pack) | `.minecraft/resourcepacks` |
 
    Keep the zip's name starting with `GTNH-Lumen`. GTNH Lumen Fix recognises the pack by it, and the speed-up is lost under any other name.
 
    Can't find the folders? In the game, go to Esc, Options, Video Settings, Shader Packs and click Open Shader Pack Folder. That opens `shaderpacks`; `mods` is right next to it.
 2. Restart the game so that the mod loads.
-3. Enter a world, go to Esc, Options, Video Settings, Shader Packs, select `GTNH-Lumen-Shaders-0.7.zip` and click Apply. After a few seconds the clouds turn three-dimensional, and you are done.
+3. Enter a world, go to Esc, Options, Video Settings, Shader Packs, select `GTNH-Lumen-Shaders-0.8.zip` and click Apply. After a few seconds the clouds turn three-dimensional, and you are done.
 
 The shader pack works on its own, but without GTNH Lumen Fix frame rates are 30 to 40% lower and some items and machines look wrong, so we recommend both.
 
@@ -93,7 +94,7 @@ To switch the shaders on and off quickly, go to Options, Controls, Iris Keybinds
 
 **Updating:** delete the old jar before adding the new one, because the game will not start with both. Your settings are stored in `shaderpacks`, in a `.txt` file named after the zip. Rename it to match the new zip and your settings carry over.
 
-**Moving to a new modpack version:** copy the `shaderpacks` folder and `gtnh-lumen-fix-0.7.jar` over.
+**Moving to a new modpack version:** copy the `shaderpacks` folder and `gtnh-lumen-fix-0.8.jar` over.
 
 **Uninstalling:** delete these files.
 
@@ -153,7 +154,7 @@ For most people this is enough. The next steps fine-tune what the presets give y
 | Lightning is too bright | Lower Lightning brightness under Weather, or turn it off |
 | Snow cover hides what the ground is made of | Lower Snow accumulation under Weather, or turn it off |
 
-**4. Mix your own sky.** On the Clouds page, Cloud style picks realistic clouds or clouds built from small blocks. To mix cloud types, open Cloud types under Clouds. It has a slider each for the shape of low clouds, cirrus, altocumulus, cirrostratus and halo, lenticular clouds, cumulonimbus, mammatus and asperitas. Follow preset keeps the preset's share. Cloud cover, speed, Cloud resolution, Cloud billowing and Billowing direction are on Clouds; size, height and thickness are under Size and height, and colour and shading are under Colour and shading.
+**4. Mix your own sky.** On the Clouds page, Cloud style picks realistic clouds, block clouds built from small blocks, or misty blocks: square pillars that are solid at the bottom and fade out towards the top in steps. To mix cloud types, open Cloud types under Clouds. It has a slider each for the shape of low clouds, cirrus, altocumulus, cirrostratus and halo, lenticular clouds, cumulonimbus, mammatus and asperitas. Follow preset keeps the preset's share. Cloud cover, speed, Cloud resolution, Cloud billowing and Billowing direction are on Clouds; size, height and thickness are under Size and height, and colour and shading are under Colour and shading.
 
 **5. Adjust the weather, footprints and water ripples.** The Weather page covers rain, thunder and snow. The game itself has only one kind of rain; the pack makes it heavier and lighter over time. The intensity follows the world time, so everyone on a server sees the same. You can also fix it at Light, Moderate or Heavy. Visibility of rain and snow, fog, wind, wet surfaces, puddles, lightning, snow accumulation and rainbows each have their own setting, and each can be turned off. Vanilla snow appearance gives the thin snow layers and snow blocks of the game the same look as the pack's own snow. Footprints on snow and sand are on the Weather page too. Ripples from players, animals, boats and dropped items moving in water are under Interactive ripples on the Water page. Both need GTNH Lumen Fix.
 
@@ -162,12 +163,17 @@ For most people this is enough. The next steps fine-tune what the presets give y
 **7. Other sub-pages.**
 
 - **Lighting by time of day and Fog by time of day:** under Lighting and Fog and volumetric light. Set brightness and temperature separately for dawn, midday and dusk, and fog for those and for the night.
-- **Light sources:** under Lighting. Controls torch and lamp brightness, colours, held light and the glow around light sources.
+- **Light sources:** under Lighting. Controls torch and lamp brightness, colours and the glow around light sources.
+- **Held light:** under Light sources. Brightness, range, falloff and colour of a torch or lamp in your hand. Flashlight mode turns it into a beam that points where you look.
 - **Moon and stars:** under Sky. Controls moon size and surface, night sky brightness, stars, the Milky Way, shooting stars and a comet.
 - **Aurora:** under Sky. Sets when aurora appears, its colours, brightness and ambient light.
 - **Extra planet:** under Sky. Puts another planet in the Overworld sky, with choices for its type, size and position.
+- **Clouds:** besides Cloud types, there are pages for size and height, light and colour, the shape of realistic clouds, the look of block clouds, rain clouds and high clouds. Cloud layout keeps the kind of weather and moves the clouds around.
+- **Ground mist and Light shafts:** under Fog and volumetric light. Height, speed and light of the mist; strength of the beams outdoors, indoors, at midday and seen from the side.
 - **Underwater:** under Water. Controls underwater visibility, brightness, depth darkening, light rays and total internal reflection.
 - **Emissive objects:** under Materials. Groups glowing ores, redstone, lava, portals, enchantment glint and beacon beams in one place.
+- **Tone details:** under Picture. Black and white level, saturation of shadows and highlights, and hue.
+- **Bloom, Depth of field and Vignette:** under Lens. Each has its own page.
 - **Outlines:** under Picture. Draws dark or light comic-style outlines around objects, with strength and distance controls.
 - **Retro screen:** under Picture. Turns the picture into chunky pixels and fewer colours like an old console, without changing the HUD.
 
@@ -193,7 +199,7 @@ A shader pack decides how things are drawn, but it cannot change game code. Some
 | Rings and beams of large machines such as the Forge of the Gods turning into flat grey or black | GTNH-Lumen only |
 | With a PBR pack, about 140 textures registered twice (such as vanilla dirt and Chisel marble) lost their material on one of the two blocks. Both have it now | Yes, with any PBR pack too |
 | Adds pictures to the Presets page of the shader settings; click one and see it at once | GTNH-Lumen only |
-| Tells the shaders where it rains, where it snows and where it stays dry in the 256×256 blocks around you, so the edges of snowy places and deserts look right. In single player it knows three minutes ahead that rain is coming, so the clouds gather slowly first | GTNH-Lumen only |
+| Tells the shaders where it rains, where it snows and where it stays dry in the 256×256 blocks around you, so the edges of snowy places and deserts look right. In single player it knows in advance that rain is coming, so the clouds gather slowly first | GTNH-Lumen only |
 | Rain gets louder and softer with its size. You see lightning first and hear the thunder a moment later; the further away, the later and duller | GTNH-Lumen only |
 | Moves the sun and shadows for Seasons (for changing day length and the Southern Hemisphere sun path), matches the shader calendar to the day counter, turns winter rain into snow with the rain sound gone, and announces each new solar term on screen | GTNH-Lumen only |
 | Follows the wood from the trunk to every leaf, so that a whole tree has one colour when it blossoms in spring or turns in autumn | GTNH-Lumen only |
@@ -278,7 +284,7 @@ Optional. With it, steel plates, gold blocks, gems, screens and wood each reflec
 - On Fast and Balanced, other creatures cast no long shadows. Use Beauty or Extreme, or turn on Entity shadows.
 - The only PBR pack tested is the one offered here, not packs made by others.
 - Only the Overworld has volumetric clouds. While thunderstorms or lenticular clouds are in the sky, the frame rate is about 5% lower. A few planets have blocky vanilla clouds, which are hidden while the shaders are on. In other dimensions rain comes without these clouds, but its size and streaks work the same.
-- Rain and snow lower the frame rate. On Extreme, light rain costs about 8%, heavy rain and thunderstorms about 14%, and snow 5 to 12%. Rain slows the game down without shaders too.
+- Rain and snow lower the frame rate. On Extreme, light rain costs about 8%, heavy rain and thunderstorms about 14%, and snow 5 to 12%; with realistic clouds it is about a tenth more. Rain slows the game down without shaders too.
 - A server does not say in advance that rain is coming, so there the clouds only gather once it has started, and you see the rain ten to fifteen seconds late.
 - Cloud shadows do not fall on particles.
 - Blocks added by later modpack updates are drawn as ordinary blocks. They display fine but have no special material.

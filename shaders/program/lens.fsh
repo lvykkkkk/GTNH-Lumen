@@ -33,6 +33,7 @@ vec3 picture(vec2 at) {
 }
 
 void main() {
+    findFocus();
     color = picture(uv);
 #if MOTION_BLUR > 0
     float depth = textureLod(depthtex0, uv, 0.0).r;
