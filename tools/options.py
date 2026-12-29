@@ -156,6 +156,7 @@ PAGES = [
         P("MOON_SHADOW", "1.0", "0:1:0.05", "月光阴影强度", "夜间月光阴影的深浅程度。关闭后不再区分月光直射区域与阴影区域", "Moon shadow strength"),
         E("SHADOW_FADE", "1", [("0", "短", "Short"), ("1", "标准", "Normal"), ("2", "长", "Long")], "阴影淡出范围", "阴影在“阴影渲染距离”边界处的过渡范围。移动时若可见明显的阴影边界，请选择“长”", "Shadow fade-out"),
         B("FAR_SHADOWS", False, "远景阴影", "为“阴影渲染距离”以外的山体、树木与建筑补充阴影，太阳高度较低时效果明显，建议与 Distant Horizons 配合使用。基于屏幕空间计算，转动视角时屏幕边缘的阴影可能变化。需启用“实时阴影”。性能开销较低", "Distant shadows"),
+        P("MOUNTAIN_SHADE", "1.0", "0:1:0.05", "山体遮光强度", "太阳或月亮被远处山体遮挡时，山影内的大气变暗，光线仅从山口透过。数值越大，山影越深；关闭后，山体前方的大气仍被阳光照亮。需安装 Distant Horizons；同时安装 GTNH Lumen Fix 时，地面与水面也随之变暗。性能开销极低", "Mountain shade"),
         B("OWN_SHADOW", True, "玩家阴影", "显示玩家自身的日月阴影", "Player shadow"),
         B("CREATURE_SHADOWS", False, "实体阴影", "生物等实体投射的阴影，每秒更新约 60 次。实体较多时处理器开销较高。关闭时仍保留玩家阴影", "Entity shadows"),
         P("CREATURE_SHADOW_RANGE", "0.25", "0.15:1:0.05", "实体阴影距离", "渲染实体阴影的最大距离，以“阴影渲染距离”的百分比表示。需启用“实体阴影”", "Entity shadow distance"),

@@ -5,6 +5,7 @@
 #include "/lib/light.glsl"
 #include "/lib/lamp.glsl"
 #include "/lib/fog.glsl"
+#include "/lib/haze.glsl"
 #include "/lib/water.glsl"
 #include "/lib/sparkle.glsl"
 #include "/lib/pool.glsl"
@@ -85,7 +86,7 @@ void main() {
         sum = lit * c.a * 0.45 + mirror * f + back * (pass - low);
         a = 1.0 - low;
     }
-    vec4 fog = isEyeInWater == 0 ? fogAt(skyBase(colortex6, dir, sunDir), dist, dir, outside, lm.y, rainHaze(rainNow()), lightDir, lightColor, skyLight) : vec4(0.0);
+    vec4 fog = isEyeInWater == 0 ? hazeAt(colortex6, gl_FragCoord.xy / vec2(viewWidth, viewHeight), hillsNow(), dist, dir, sunDir, outside, lm.y, rainHaze(rainNow()), lightDir, lightColor, skyLight) : vec4(0.0);
     color = vec4(mix(sum / max(a, 1e-3), fog.rgb, fog.a), a);
     data = mark = vec4(0.0);
 }

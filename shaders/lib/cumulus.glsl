@@ -96,7 +96,8 @@ vec4 cloudMarch(vec3 eye, vec3 dir, float limit, vec3 lightDir, vec3 light, vec3
     cloudSeen = -1.0;
     rolled0 = billowed(12.0); rolled1 = billowed(110.0); rolled2 = billowed(500.0);
     float flat_ = max(length(dir.xz), 0.25), end = min(HEAP_FAR / flat_, limit), through = 1.0, near = 0.0, weight = 0.0, mu = dot(dir, lightDir), first = 0.55 + 0.45 * noise;
-    vec3 sum = vec3(0.0), lit = vec3(0.0), toSun = shadeWay(lightDir);
+    vec4 aim_ = aimed(lightDir);
+    vec3 sum = vec3(0.0), lit = vec3(0.0), toSun = shadeWay(aim_.xyz);
     vec2 drift = eye.xz + carried();
     // 三种光：直着穿过来的，越靠近太阳越亮；在云里撞过几次的，软一些；撞了很多次的，哪边看都一样
     vec3 phase = vec3(mix(phaseMie(mu, 0.72), phaseMie(mu, -0.15), 0.35), mix(phaseMie(mu, 0.25), 0.0796, 0.5), 0.0796) * 12.566;
@@ -125,7 +126,7 @@ vec4 cloudMarch(vec3 eye, vec3 dir, float limit, vec3 lightDir, vec3 light, vec3
             if (age == 0) {
                 // 朝太阳还隔着多厚的云：近的两步照出小鼓包的亮面和背阴，再远的查立体图里算好的，几千格外的山头投下来的影子也在里面
                 float pit = smoothstep(0.05, 0.75, heapPit);
-                vec3 p1 = p + toSun * (52.0 * PUFF), p2 = p + toSun * (170.0 * PUFF), s2 = heapSpot(p2.xz, p2.y, step_);
+                vec3 p1 = p + toSun * (52.0 * PUFF), p2 = p + toSun * (170.0 * PUFF * aim_.w), s2 = heapSpot(p2.xz, p2.y, step_);
                 vec2 f1 = textureLod(cloud_at, heapSpot(p1.xz, p1.y, step_), 0.0).rg, f2 = textureLod(dusk_at, s2, 0.0).rg;
                 float a1 = 0.7, a2 = 0.7;                                                             // 满天厚云里晒不到太阳，近处这两步不用查
                 if (soft < 0.5) { a1 = part(heapSkin(p + toSun * (mix(17.0, 9.0, close) * PUFF), mix(f, f1, mix(0.33, 0.17, close)), 1.0 + close, rough, lift), mix(17.0, 9.0, close) * PUFF); a2 = part(heapSkin(p1, f1, 0.0, rough, lift), 56.0 * PUFF); }
@@ -149,7 +150,7 @@ vec4 cloudMarch(vec3 eye, vec3 dir, float limit, vec3 lightDir, vec3 light, vec3
                     around_ = mix(around_, mix(ambientLow, ambientTop, 0.40) * mix(mix(2.60, 6.20, sky.calm), mix(1.55, 4.40, pow(deep, 1.4)), saturate((sky.bags + sky.waves + 0.5 * sky.scud) * 1.8)), base);
                     lit += light * base * saturate(rise) * (0.10 + 0.50 * smoothstep(0.60, 0.05, lightDir.y));
                 }
-                lit += around_ * mix(mix(0.72, 0.61, close), mix(1.12, 1.19, close), pit) * (1.0 - 0.12 * a1 - 0.24 * a2);
+                lit += around_ * mix(mix(0.72, 0.61, close), mix(1.12, 1.19, close), pit) * mix(0.82, 1.0 - 0.12 * a1 - 0.24 * a2, aim_.w);
             }
             age = age == 0 && through < 0.75 ? 1 : 0;                                                 // 看得见的主要是最外面那层，再往里隔一步算一次
             sum += lit * (stop * through);

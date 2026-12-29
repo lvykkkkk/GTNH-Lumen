@@ -1,5 +1,15 @@
 # Changelog / 更新记录
 
+## 0.8.1
+
+Update both files. The PBR pack is still 1.1. 两个文件都要换；PBR 材质包还是 1.1，已经是 1.1 的不用动。
+
+- Mountains block the sunlight. When the sun sinks behind a mountain, the air in front of the mountain no longer glows gold as if nothing were in the way: haze in the mountain's shadow turns dim and cool, and golden light comes in only through the gaps between the peaks. With GTNH Lumen Fix, ground, trees and water in the shadow lose the direct sun as well, while hilltops that still catch it stay lit. The same goes for sunrise and moonlight. This needs Distant Horizons and takes 2 to 4% more graphics time. Mountain shade, on the Shadows page, sets how deep the shadow is or turns it off. 山能挡住太阳了。太阳落到山后面时，山前面的空气不再照样一片金黄：山影里的雾暗下来、偏冷，金光只从山口漏进来。装了 GTNH Lumen Fix，山影里的地面、树和水面也不再被太阳直射，还够得着太阳的山头照样亮着。日出和月光也一样。需安装 Distant Horizons，显卡多花 2% 到 4%。深浅和开关在“阴影”页的“山体遮光强度”。
+- Clouds no longer change all at once at sunset and sunrise. At the moment the light passes from the sun to the moon, realistic clouds jumped to another brightness within a tenth of a second, and misty blocks and high clouds shifted slightly. They now cross over gradually. 日落、日出时云不再突然变样。以前光从太阳换成月亮的那一刻，写实云会在十分之一秒里整片跳亮，光雾方块和高空的云也会轻轻变一下。现在是慢慢换过去的。
+- No red glow under rain clouds. At sunset in the rain, a patch of red light used to show in front of the hills although clouds covered the whole sky. 下雨天日落时，满天乌云底下不再有一团红光。
+- Realistic clouds keep pace at every frame rate. Around 75 fps, small squares of them could miss their turn to be redrawn many times in a row and lag behind the rest. 写实云在什么帧数下都跟得上。以前帧数在 75 上下来回跳时，有几小块云会接连好多次轮不到重画，比旁边慢一拍。
+- 395 options, one of them new. Your settings carry over. 共 395 个选项，新增 1 个，原有设置照常沿用。
+
 ## 0.8
 
 Update both files. The PBR pack is still 1.1. 两个文件都要换；PBR 材质包还是 1.1，已经是 1.1 的不用动。

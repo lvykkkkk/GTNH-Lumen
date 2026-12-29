@@ -4,6 +4,7 @@
 #include "/lib/sky.glsl"
 #include "/lib/env.glsl"
 #include "/lib/clouds.glsl"
+#include "/lib/ridge.glsl"
 #include "/lib/water.glsl"
 #include "/lib/ore.glsl"
 #ifdef COLORED_LIGHT
@@ -62,9 +63,9 @@ void main() {
 #endif
     vec3 sunShine, moonShine;
     frameLight(colortex6, sunDir, lightDir, lightColor, skyLight, bounce, sunShine, moonShine);
-    sunny = 1.0;
+    sunny = mat == M_WATER ? 1.0 : ridgeLit(world);
 #ifdef CLOUDS
-    if (mat != M_WATER && lm.y > 0.02) sunny = cloudShadow(world + cameraPosition, lightDir);             // 云影很大，每个顶点查一次就够
+    if (mat != M_WATER && lm.y > 0.02) sunny *= cloudShadow(world + cameraPosition, lightDir);             // 云影很大，每个顶点查一次就够
 #endif
     gl_Position = gl_ProjectionMatrix * view;
     gl_Position.xy += jitter() * gl_Position.w;

@@ -41,14 +41,14 @@ ivec2 spot;                                      // 正在算第几个像素
 #include "/lib/skyopen.glsl"
 #include "/lib/blocks.glsl"
 vec3 sunDir, lightDir, lightColor, skyLight, bounce;
-float shaftPower, gapHere;
+float shaftPower, gapHere, hillGap;
 #include "/lib/beams.glsl"
 #ifdef CLOUD_BEAMS
 /** 天空那部分的光柱，和云一起叠很多帧，所以每帧几步就够平滑。 */
 vec3 beams(vec3 dir, float noise) {
     float mu = dot(dir, lightDir);
     if (SHAFT_WIDE == 0.0 && mu < -0.25 || dot(lightColor, vec3(1.0)) < 1e-3) return vec3(0.0);                       // 背着太阳的那半边天看不出来，不算
-    return lightColor * (shafts(dir, NEAR_AIR, noise, max(SHAFT_STEPS / 4, 2)) + farAir(dir, 1e6, noise, 2)) * dustPhase(mu) * mix(smoothstep(-0.25, 0.15, mu), 1.0, min(SHAFT_WIDE, 1.0)) * shaftPower;
+    return lightColor * (shafts(dir, NEAR_AIR, noise, max(SHAFT_STEPS / 4, 2)) + farAir(dir, 1e6, noise, 2) * airLit(SPOT / vec2(imageSize(colorimg3)), airEnd(dir, 1e6), hillsNow())) * dustPhase(mu) * mix(smoothstep(-0.25, 0.15, mu), 1.0, min(SHAFT_WIDE, 1.0)) * shaftPower;
 }
 #endif
 
@@ -127,9 +127,9 @@ void fill(bool mine) {
 #endif
 #ifdef CLOUD_BEAMS
 #ifdef MIXED_CLOUDS
-    if (gapHere < 0.0) gapHere = sunSeen();
+    if (gapHere < 0.0) { gapHere = sunSeen(); hillGap = ridgeLit(vec3(0.0)); }
 #else
-    if (gapHere < 0.0) gapHere = cloudGap(cameraPosition, lightDir);                       // 头顶有没有云挡着太阳：看得见天的才用得上
+    if (gapHere < 0.0) { gapHere = cloudGap(cameraPosition, lightDir); hillGap = ridgeLit(vec3(0.0)); }                       // 头顶有没有云挡着太阳：看得见天的才用得上
 #endif
     if (limit > 1e8) now.rgb += beams(dir, dither);
 #endif

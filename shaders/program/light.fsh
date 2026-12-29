@@ -14,6 +14,7 @@
 #include "/lib/light.glsl"
 #define FOG_GIVEN
 #include "/lib/fog.glsl"
+#include "/lib/haze.glsl"
 #include "/lib/player.glsl"
 #include "/lib/lamp.glsl"
 #include "/lib/planet.glsl"
@@ -29,6 +30,7 @@ uniform int isEyeInWater, moonPhase;
 in vec2 uv;
 flat in vec3 sunDir, lightDir, lightColor, skyLight, bounce, sunShine, moonShine, spread;
 flat in vec4 flash;                 // 闪电，见 flash.glsl
+flat in float hills;
 flat in float outside, glassTop, haze, big, drip, gathered, cloudHere;           // 后两个：雨雪让空气多浑浊，雨有多大
 /* RENDERTARGETS: 0 */
 layout(location = 0) out vec4 color;
@@ -189,7 +191,7 @@ vec3 skyThere(vec2 at, ivec2 px, bool sky) {
 #if !defined NETHER && !defined END && !defined OTHER
     if (MISTY && sky && dir.y > -0.2) {                                                  // 薄雾也要遮住贴着地平线的天空
         float d = min(SIGHT * 2.0, max(GROUND_FOG_TOP + 3.0 * GROUND_FOG_SOFT - cameraPosition.y, 2.0) / max(dir.y, 0.004));
-        c = mix(c, mistColor(dir, lightDir, lightColor, skyLight), mist(d, dir) * outside);
+        c = mix(c, mistColor(dir, lightDir, lightColor * airLit(at, d, hills), skyLight), mist(d, dir) * outside);
     }
 #endif
     return c;
@@ -385,7 +387,7 @@ vec3 solid(ivec2 px, vec3 view, bool hand, bool away, vec4 data, vec3 n, vec2 lm
 
     if (!hand && isEyeInWater == 0) {
         dustLies = smoothstep(0.30, 0.85, up);
-        vec4 fog = fogAt(skyBase(colortex6, dir, sunDir), dist, dir, outside, lm.y, haze, lightDir, lightColor, skyLight);
+        vec4 fog = hazeAt(colortex6, uv, hills, dist, dir, sunDir, outside, lm.y, haze, lightDir, lightColor, skyLight);
         if (flash.w > 0.004) fog.rgb += zapOn(vec3(0.0, 1.0, 0.0), flash) * 0.12 * max(outside, open);
         if (!away) fog.a = max(fog.a, bareRim(world, px));
         c = veil(c, fog);

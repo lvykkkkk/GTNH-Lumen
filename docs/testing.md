@@ -6,7 +6,7 @@
 
 RTX 3060 (laptop), 2560×1440, render distance 10, GTNH 2.9.3 in single player. Your frame rates will differ, but the gaps between the columns should be a useful guide.
 
-The first two sections are for version 0.3, with 0.4, 0.5, 0.6 and 0.8 compared at the end of the first (0.4 was never released on its own). The tables were measured at different times, so only compare numbers within one table. The others were measured with 0.2 unless they say otherwise.
+The first two sections are for version 0.3, with 0.4, 0.5, 0.6, 0.8 and 0.8.1 compared at the end of the first (0.4 was never released on its own). The tables were measured at different times, so only compare numbers within one table. The others were measured with 0.2 unless they say otherwise.
 
 ## Compared with shaders off
 
@@ -92,6 +92,20 @@ Realistic clouds are drawn in a new way. Same options and method, measured on an
 | Rain | 7.78 ms | 8.60 ms |
 
 In fair weather there is little difference; rain is about a tenth slower, because rain clouds now have depth and an uneven underside. The ten seconds or so in which the clouds break up after rain cost the most: at the lake, looking up, a frame goes from 4.9 ms to 6.7 ms at most and then returns.
+
+**0.8.1 against 0.8.** With Distant Horizons there is one more step: working out where distant mountains block the sun. Same options as in the tables above, the two versions measured in turn:
+
+| Scene | 0.8 | 0.8.1 |
+|---|---|---|
+| At home, by day | 5.78 ms | 5.90 ms |
+| Looking up at the sky | 4.89 ms | 5.05 ms |
+| Forest | 6.17 ms | 6.27 ms |
+| At home, at dusk | 6.39 ms | 6.50 ms |
+| On a height at sunset, looking at far mountains | 6.11 ms | 6.31 ms |
+| At home, at night | 7.00 ms | 7.22 ms |
+| Rain | 8.57 ms | 8.90 ms |
+
+That is 2 to 4% more. With Mountain shade set to 0, the two evening scenes were as fast as in 0.8; without Distant Horizons the step is left out altogether.
 
 ## In rain and snow
 
@@ -196,8 +210,9 @@ Average brightness of the lower half of the picture, out of 255, with no lamps a
 
 ## What was checked
 
-The first was checked with 0.8, the next two with 0.7, the fourth with 0.6, the last four with 0.5; flicker, settings and weather with 0.3; the rest with the two earlier versions.
+The first was checked with 0.8.1, the second with 0.8, the next two with 0.7, the fifth with 0.6, the last four with 0.5; flicker, settings and weather with 0.3; the rest with the two earlier versions.
 
+- **Changes in 0.8.1:** the ground heights that GTNH Lumen Fix measures were compared with the real blocks of 361 chunks in each of two places: more than nine in ten are exact and nearly all the rest are within 3 blocks, also under dense forest and below floating platforms. With clouds turned off, the ground goes dark at the same moment as the sun's disc sinks behind the hill. Pictures were taken with the option on and off at sunset, sunrise, noon, by moonlight, in rain and thunder and on a spring morning; whenever no mountain is in the way, the picture stays the same. Sunsets were filmed and searched frame by frame by a script for jumps, and a film taken while flying and turning shows that the light does not swim with the camera. A trip to the Nether and back and running without GTNH Lumen Fix were tried as well. The order in which small squares of the sky take turns being redrawn was run through 20,000 simulated frames with the frame rate hopping between two steps: no square waits longer than 8 frames. Another AI reviewed the code, and everything it was right about has been changed.
 - **Changes in 0.8:** every value of all 394 settings was compiled again, and the custom images each combination needs were counted (the loader accepts 16 at most). Every new option was looked at with its slider at both ends, and those that made no visible difference were changed until they did. Pictures of 26 scenes were compared with 0.7; only the clouds, their shadows and reflections, the moon and the smoke differ. Realistic clouds were looked at in all twenty skies, through a whole rain from the first clouds gathering to the last ones leaving, at sunset, at night, and from inside and above. Weather changes were also filmed and searched frame by frame by a script for square patches and jumps; none showed, not even when the picture and the built-in server were made to stall once a second. In fair weather, 32 looks straight up from one spot never found the whole sky covered. The two moons were compared in all eight phases, at dusk, by day, mirrored in water and with all three moon surfaces. Block clouds and misty blocks were looked at by day, at sunset, at night, in rain, in a thunderstorm and as the rain stops, from below, inside and above, and while walking and turning. Smoke was looked at over a single small fire, one log, a pile of logs, a burning wooden house, in the Nether, by day, at night and in rain. Eighteen machines that should smoke and twenty-four things that should not were set up side by side and counted, from close up, from 60 blocks away, and after leaving and coming back. A GregTech machine fed too high a voltage, a boiler that ran dry, single and chained TNT, modded creepers and a reactor-sized crater were set off, in the open and inside a closed room, where no smoke may come through the walls or the roof.
 - **Changes in 0.7:** every value of all 321 settings was compiled again. Pairs of pictures of the sky, two seconds apart, were compared by a script to see which way the clouds go: low clouds and block clouds stay within 1 degree of the calculated wind, high cirrus within 4 to 18 degrees because its threads also flow on their own. Clouds carry on without a jump when the timer starts over, once an hour. Rain, snow, grass and flowers lean the same way as the low clouds, and sandstorms and blizzards keep their direction while they blow; this was checked in films and pictures, as were cumulonimbus clouds, rain clouds pushed in by the wind, and joining a world again. The slow turning was watched sped up 40 times: the two layers go their own ways, and the sky never spins as a whole. With Wind shifts set to Fixed, the sky was compared with 0.6 picture by picture. Whole trees in one colour were checked on two large trees at the riverside base, in a redwood forest and on pink and white blossoming trees, in spring and in autumn, and one tree was followed over six dates from the first blossoms to the last. The search for trunks was also run on an artificial forest: every tree standing apart came out right, and in dense woods with touching crowns more than 90% of the leaves did. In a real world of 441 chunks, over 98% of the leaves were matched to a tree, at 0.3 to 0.7 ms per chunk on background threads. At the same riverside base and in a forest, by day, at night and in rain, measured alternately, the frame rate stays within 3% of 0.6.
 - **Distant terrain, drawn only where you can see it (0.7):** pictures with everything drawn and with only the visible parts drawn were compared pixel by pixel in eight places; they differ no more than two pictures taken the same way. While walking, turning quickly, strafing between trees, running over roofs, flying and moving between worlds, the graphics card was asked in every frame how many pixels of distant terrain should have been there and were not. In two runs of 15,267 frames together, 13 frames missed more than 100 pixels out of 3.7 million; the worst one missed about 1,000. Changing the size of the window, switching the shaders off and on and the third-person camera were checked the same way. The sorting was also tested outside the game on random terrain seen from 12,000 positions. Another AI model reviewed the code, and the points that held up were fixed.

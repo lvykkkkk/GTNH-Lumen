@@ -7,6 +7,7 @@
 #include "/lib/shadow.glsl"
 #include "/lib/light.glsl"
 #include "/lib/fog.glsl"
+#include "/lib/haze.glsl"
 #ifdef WEATHER
 #include "/lib/flash.glsl"
 flat out vec4 look;             // 雨雪：留下几成、有多实、多大、斜得多厉害
@@ -83,6 +84,7 @@ void main() {
         if (max(abs(p.x), abs(p.y)) < 0.97) shadow = textureLod(shadowtex0HW, shadowDistort(p) * 0.5 + 0.5 - vec3(0.0, 0.0, 0.0004), 0.0);
     }
 #endif
+    shadow *= ridgeLit(world);
     light = lightColor * shadow * 0.55 + mix(bounce, skyLight, 0.75) * open * open * 1.30 + looseLight(lm.x, world) + caveLight();
 #if defined NETHER && defined PUFFS
     if (puff > 0.5) light += skyLight * 1.60;                                   // 下界没有天光，烟映着四周岩浆的暗红，不然是一团团纯黑
@@ -93,7 +95,11 @@ void main() {
     glow = lm.x > 0.985 ? 1.0 : lm.x > 0.7 && abs(level - floor(level + 0.5)) > 0.06 ? 0.5 : 0.0;
 #endif
     fog = vec4(0.0);
-    if (isEyeInWater == 0) fog = fogAt(skyBase(colortex6, dir, sunDir), dist, dir, outside, lm.y, rainHaze(rain), lightDir, lightColor, skyLight);
+#ifdef CLOUD
+    if (isEyeInWater == 0) fog = fogAt(skyBase(colortex6, dir, sunDir), dist, dir, outside, lm.y, rainHaze(rain), lightDir, lightColor, skyLight);                 // 原版的云比山高，一片又很大，有的顶点在镜头背后，查不到那里的空气
+#else
+    if (isEyeInWater == 0) fog = hazeAt(colortex6, view.z < -0.05 ? screenFromView(view.xyz).xy : vec2(0.5), hillsNow(), dist, dir, sunDir, outside, lm.y, rainHaze(rain), lightDir, lightColor, skyLight);
+#endif
 #ifdef CLOUD
     fog.a = 1.0 - exp(-dist * 0.0022);                                          // 云比视距远得多，不能跟着视距边缘一起消失
 #endif

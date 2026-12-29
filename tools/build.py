@@ -19,7 +19,7 @@ from pathlib import Path
 
 import options
 
-VERSION = "0.8"
+VERSION = "0.8.1"
 HOME = Path(__file__).resolve().parent.parent
 ROOT, MOD, DIST = HOME / "shaders", HOME / "mod", HOME / "dist"
 GLSL = "#version 430 compatibility"
@@ -98,6 +98,7 @@ def entries():
             for name, program in (("deferred1", "knots"), ("deferred1_a", "blocks"), ("deferred1_b", "edges")):                      # 方块云，每帧整张现画，分三步，见 lib/blockdraw.glsl
                 made[ROOT / folder / f"{name}.csh"] = f'{GLSL}\n#include "/program/{program}.csh"\n'
             made[ROOT / folder / "deferred2.csh"] = f'{GLSL}\n#include "/program/skynew.csh"\n'          # 画云的第二步，排在 deferred1 后面
+            made[ROOT / folder / "deferred_b.csh"] = f'{GLSL}\n#include "/program/ridge.csh"\n'          # 远处的山挡住太阳，见 lib/ridge.glsl
             made[ROOT / folder / "deferred_a.csh"] = f'{GLSL}\n#include "/program/bricks.csh"\n'          # 同一阶段的第二个计算着色器，名字后面加 _a
     for old in [*ROOT.glob("*.[vf]sh"), *(f for folder in FOLDERS for f in (ROOT / folder).glob("*.[vfc]sh"))]:
         if old not in made:

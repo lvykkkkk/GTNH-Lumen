@@ -8,6 +8,7 @@ vec2 fragAt;                         // 这个像素在屏幕的哪里，相当�
 #include "/lib/shadow.glsl"
 #include "/lib/light.glsl"
 #include "/lib/fog.glsl"
+#include "/lib/haze.glsl"
 #include "/lib/flash.glsl"
 #include "/lib/water.glsl"
 #include "/lib/planet.glsl"
@@ -31,7 +32,7 @@ vec3 sunDir, lightDir, lightColor, skyLight, bounce;
 float outside, shaftPower, above, haze, drip, gathered;
 vec4 flash;
 vec3 dive;                           // 潜在水里时，这里的群系水色
-float sunny;                         // 云有没有挡住太阳，1 是没有
+float sunny;                         // 云、远处的山有没有挡住太阳，1 是没有
 
 // 水里每走一格，红、绿、蓝各被吃掉多少；看不到底的地方是什么颜色
 #if WATER_COLOR == 1            // 深海蓝
@@ -165,6 +166,7 @@ vec3 evenOut(vec3 world, vec3 n) {
 
 vec4 corners;                        // 画面四角各有没有被云挡住太阳
 bool whole, wakes_;                  // 整张画面都要在这里画；水里有没有东西在动
+float hills;                         // 眼前有没有山影，见 ridge.glsl
 /** 这一帧到处都一样的数，一个线程读一次就够。 */
 void ready() {
     sunDir = poolFrame(0).xyz; outside = poolFrame(0).w;
@@ -177,6 +179,7 @@ void ready() {
     corners = poolFrame(7);
     whole = poolFrame(8).x > 0.5;
     wakes_ = poolFrame(8).y > 0.5;
+    hills = poolFrame(8).z;
 }
 void paint(ivec2 px) {
     if (texelFetch(colortex7, px, 0).g <= 0.0 && !whole) return;
@@ -196,6 +199,7 @@ void paint(ivec2 px) {
     if (front >= 1.0) { float d = texelFetch(dhDepthTex0, px, 0).r; if (d < 1.0) { away = true; view = viewFromDistant(vec3(at, d)); } }
 #endif
     vec3 world = worldFromView(view);
+    sunny *= ridgeLit(world);
     vec3 dir = normalize(world - eyeOffset);
     float dist = length(world);
 
@@ -333,7 +337,7 @@ void paint(ivec2 px) {
             float froth = textureLod(noisetex, (world + cameraPosition).xz / 1.9 + hourly(vec2(47.0, 32.0)), 0.0).b * 0.6 + textureLod(noisetex, (world + cameraPosition).zx / 0.7 - hourly(vec2(76.0, 61.0)), 0.0).b * 0.4;           // 水沫是一团一团的，不是一层均匀的白膜
             c = mix(c, (skyLight + lightColor * shadow * 0.5) * open * 0.30, min(rim * smoothstep(0.62, 0.30, froth + 0.42 * (1.0 - rim)) * 0.50 * FOAM, 1.0));
         }
-        if (!under) { vec4 fog = fogAt(skyBase(colortex6, dir, sunDir), dist, dir, outside, lm.y, haze, lightDir, lightColor, skyLight); if (!away) fog.a = max(fog.a, bareRim(world, px)); c = veil(c, fog); }
+        if (!under) { vec4 fog = hazeAt(colortex6, uv, hills, dist, dir, sunDir, outside, lm.y, haze, lightDir, lightColor, skyLight); if (!away) fog.a = max(fog.a, bareRim(world, px)); c = veil(c, fog); }
     } else if (airBehind) c = c * (1.0 - air.a * 0.5) + air.rgb * 0.5;                           // 玻璃、冰：不知道有多透，取一半
 
 #ifdef CLOUDS

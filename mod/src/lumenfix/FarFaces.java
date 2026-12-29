@@ -11,6 +11,7 @@ import com.seibel.distanthorizons.core.config.Config;
 import com.seibel.distanthorizons.core.dataObjects.render.bufferBuilding.LodBufferContainer;
 import com.seibel.distanthorizons.core.pos.DhSectionPos;
 import com.seibel.distanthorizons.core.render.RenderParam;
+import com.seibel.distanthorizons.core.wrapperInterfaces.world.IClientLevelWrapper;
 import com.seibel.distanthorizons.lwjgl.ILWJGLService;
 import net.coderbot.iris.Iris;
 import net.coderbot.iris.pipeline.DeferredWorldRenderingPipeline;
@@ -41,7 +42,9 @@ public final class FarFaces {
         private Faces[] solid;
         private final float[][] boxes = new float[3][];                         // 不透明、植物、水，写法见 Faces.box
         private final int[] seen = {-1000, -1000, -1000};
-        private int x, y, z;
+        private int x, y, z, wide;
+        private short[] ground;                                                 // 地面有多高，见 Hills。交出去就不留着
+        private String level;                                                   // 哪个维度的
     }
 
     /** 挑剩下的几块地。 */
@@ -74,7 +77,7 @@ public final class FarFaces {
     private static ByteBuffer room(int each) { return ByteBuffer.allocateDirect(Faces.CELLS * 6 * each).order(ByteOrder.nativeOrder()); }
 
     /** 一块地要上传了，在远景模组自己的线程里。只认开着光影时的两种写法：一个顶点 16 或 24 个字节。 */
-    public static void look(long pos, List<ByteBuffer> solid, List<ByteBuffer> water, List<ByteBuffer> plants, EDhApiTerrainVertexFormat format) {
+    public static void look(long pos, IClientLevelWrapper level, List<ByteBuffer> solid, List<ByteBuffer> water, List<ByteBuffer> plants, EDhApiTerrainVertexFormat format) {
         LOOKED.remove();
         final int size = format.bytesPerVertex * 4;
         if (dead || size != 64 && size != 96 || !format.name().startsWith("POS_META_COLOR_MATERIAL_NORMAL_TEXTURE")) return;
@@ -83,6 +86,9 @@ public final class FarFaces {
         final int wide = DhSectionPos.getBlockWidth(pos);
         for (int i = 0; i < l.solid.length; i++) l.solid[i] = Faces.sort(solid.get(i), size, wide);
         l.boxes[0] = Faces.around(solid, size);
+        l.wide = wide;
+        l.level = level.getDhIdentifier();
+        l.ground = Hills.measure(solid, size, wide);
         l.boxes[1] = Faces.around(plants, size);
         l.boxes[2] = Faces.around(water, size);
         LOOKED.set(l);
@@ -104,6 +110,8 @@ public final class FarFaces {
                 if (to[i] instanceof Faces.Kept) ((Faces.Kept) to[i]).lumenfix$faces(l.solid[i]);
             }
             ((Kept) c).lumenfix$land(l);
+            Hills.put(l.level, l.x, l.y, l.z, l.wide, l.ground);
+            l.ground = null;
         });
     }
 
@@ -112,6 +120,7 @@ public final class FarFaces {
         picking = false;
         if (dead || ShadowRenderingState.areShadowsCurrentlyBeingRendered()) return all;                       // 画影子图时是从太阳看过去的
         final WorldRenderingPipeline pipe = Iris.getPipelineManager().getPipelineNullable();
+        if (pass == EDhApiTerrainRenderPass.OPAQUE && pipe instanceof DeferredWorldRenderingPipeline) Hills.send((DeferredWorldRenderingPipeline) pipe, param.clientLevelWrapper.getDhIdentifier(), param.exactCameraPosition.x, param.exactCameraPosition.z);
         try {
             if (level == 0 || all == null || !(pipe instanceof DeferredWorldRenderingPipeline) || !shaded((DeferredWorldRenderingPipeline) pipe) || bent()) { forget(); return all; }
             final Object world = Minecraft.func_71410_x().field_71441_e;

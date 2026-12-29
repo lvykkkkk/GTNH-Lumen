@@ -16,6 +16,7 @@ uniform int entityId;                           // entity.properties 里的编�
 #endif
 uniform int isEyeInWater;
 #include "/lib/sky.glsl"
+#include "/lib/haze.glsl"
 #include "/lib/portal.glsl"
 in vec2 uv, lm;
 in vec4 tint;
@@ -110,11 +111,11 @@ void main() {
 #ifdef BLENDED
     n = normalize(n * 0.4 + vec3(0.0, 0.7, 0.0));          // 手里的半透明物品有很多薄侧面，受光差太多会出一道道亮纹，压平一些
 #endif
-    float shadow = smoothstep(0.75, 0.95, openSky(lm.y)) * 0.75;
+    float shadow = smoothstep(0.75, 0.95, openSky(lm.y)) * 0.75 * ridgeLit(world);
     float torch = glow && currentRenderedItemId != 20010 ? 0.0 : handLight(world);
     vec2 aim = handAim(world, n, at.x, torch);
     at.x = max(at.x, torch);
     vec3 lit = lightSurface(albedo, n, at, glow ? M_GLOW : M_ENTITY, shine, shadow, 1.0, dir, Sun(lightDir, lightColor, skyLight, bounce, lampWith(aim.x), aim));
-    if (isEyeInWater == 0) { vec4 fog = fogAt(skyBase(colortex6, dir, sunDir), dist, dir, outside, lm.y, rainHaze(rainNow()), lightDir, lightColor, skyLight); lit = mix(lit, fog.rgb, fog.a); }
+    if (isEyeInWater == 0) { vec4 fog = hazeAt(colortex6, gl_FragCoord.xy / vec2(viewWidth, viewHeight), hillsNow(), dist, dir, sunDir, outside, lm.y, rainHaze(rainNow()), lightDir, lightColor, skyLight); lit = mix(lit, fog.rgb, fog.a); }
     color = vec4(lit, c.a);
 }

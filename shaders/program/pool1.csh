@@ -5,6 +5,7 @@
 #include "/lib/env.glsl"
 #include "/lib/shadow.glsl"
 #include "/lib/clouds.glsl"
+#include "/lib/ridge.glsl"
 #include "/lib/flash.glsl"
 #include "/lib/tracks.glsl"
 #define POOL_WRITES_FRAME
@@ -87,7 +88,7 @@ void main() {
     imageStore(frame_img, ivec2(5, 0), flashNow(rain));                                          // 闪电，见 flash.glsl
     imageStore(frame_img, ivec2(6, 0), vec4(dive, rain.gather));
     imageStore(frame_img, ivec2(7, 0), sunny);
-    imageStore(frame_img, ivec2(8, 0), vec4(isEyeInWater != 0 || blindness > 0.0 || above > 0.5 || EDGE_LINES > 0 ? 1.0 : 0.0, WAKE > 0.0 && tracked() ? float(trackInfo(0).b) : 0.0, 0.0, 0.0));          // 1：整张画面都要在 water2 里画，不只是水；有几处东西在水里动（lib/tracks.glsl）
+    imageStore(frame_img, ivec2(8, 0), vec4(isEyeInWater != 0 || blindness > 0.0 || above > 0.5 || EDGE_LINES > 0 ? 1.0 : 0.0, WAKE > 0.0 && tracked() ? float(trackInfo(0).b) : 0.0, hillsNow(), 0.0));          // 1：整张画面都要在 water2 里画，不只是水；有几处东西在水里动（lib/tracks.glsl）
     imageStore(notes_img, ivec2(0, 0), uvec4(0u));
     imageStore(notes_img, ivec2(1, 0), uvec4(0u));
     followFocus();

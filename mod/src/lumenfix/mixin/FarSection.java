@@ -23,7 +23,7 @@ public abstract class FarSection implements FarFaces.Kept {
 
     @Inject(method = "tryMakeAndUploadBuffersAsync", at = @At("HEAD"), remap = false, require = 0)
     private static void lumenfix$look(long pos, IClientLevelWrapper level, ArrayList<ByteBuffer> opaque, ArrayList<ByteBuffer> clear, ArrayList<ByteBuffer> plain, EDhApiTerrainVertexFormat format, CallbackInfoReturnable<CompletableFuture<LodBufferContainer>> answer) {
-        FarFaces.look(pos, opaque, clear, plain, format);
+        FarFaces.look(pos, level, opaque, clear, plain, format);
     }
 
     @Inject(method = "tryMakeAndUploadBuffersAsync", at = @At("RETURN"), remap = false, require = 0)

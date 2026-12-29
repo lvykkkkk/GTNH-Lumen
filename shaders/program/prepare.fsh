@@ -94,7 +94,7 @@ void main() {
 #endif
     // 阴天、下雨、下雪：整片天和远处的雾一起变灰。不然远处的树淡成亮蓝色，和背后的云对不上
     Rain r = rainNow();
-    float grey = luma(color), grim = r.gather * mix(0.96, 0.99, r.size), dim = mix(0.40, 0.80, smoothstep(0.0, 0.6, y));                              // 地平线也是灰的，不能亮成一条白墙
+    float grey = luma(color), grim = r.gather * mix(0.96, 0.99, r.size), dim = mix(0.40, 0.80, smoothstep(0.0, 0.6, y)), held = 1.0;                              // 地平线也是灰的，不能亮成一条白墙
     vec3 tone = vec3(0.86, 0.95, 1.08);
 #ifdef OTHER
     dim = mix(1.00, 1.25, smoothstep(0.0, 0.6, y));                                         // 别的世界，模组给的天色已经为下雨压暗过了，这里只变灰，不然黑得什么都看不见
@@ -104,6 +104,9 @@ void main() {
         const float MID = 0.38;
         vec2 side = vec2(-a.y, a.x) * sqrt(1.0 - MID * MID);
         float even = luma(clearSky(vec3(side.x, MID, side.y), MID, 0.0)), up = smoothstep(0.0, 0.6, y);
+        side *= sqrt(max(1.0 - y * y, 0.0)) / sqrt(1.0 - MID * MID);
+        float most = min(1.0, mix(40.0, 1.6, ours) * luma(clearSky(vec3(side.x, y, side.y), y, 0.0)) / max(grey, 1e-5));                  // 和一样高、背开太阳的那边比
+        grey *= most; held = most;                                                          // 日出日落时太阳那边比别处亮好几倍，不先压下来，满天雨云底下还剩一团霞光
         grey = mix(grey, even * mix(mix(0.92, 0.88, up), 1.0, r.snow), 0.88 * ours * (1.0 - 0.30 * r.dry));
         dim = mix(dim, mix(mix(mix(0.46, 0.32, r.size), 0.62, r.snow), 0.76, up), 0.88 * ours);
     }
@@ -120,5 +123,5 @@ void main() {
     grim = max(grim * (1.0 - smoothstep(CLOUD_LOW, CLOUD_LOW + 0.7 * THICK, eyeHigh(w))), gloomy(w) * mix(0.86, 0.30, smoothstep(0.30, 0.05, sunDir.y) * smoothstep(-0.20, -0.05, sunDir.y)));
 #endif
 #endif
-    color = mix(color, tone * grey * dim, grim);
+    color = mix(color * mix(1.0, held, smoothstep(0.0, 0.7, grim)), tone * grey * dim, grim);                              // 飞到雨云上面时 grim 是 0，天还是晴的
 }

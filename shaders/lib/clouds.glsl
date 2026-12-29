@@ -390,6 +390,12 @@ float cloudShape(vec4 f, float h, float lift) {
 float pick(vec2 c, int k) { ivec2 i = ivec2(c) & 1023; return chance(i.x * 1024 + i.y, k + 20); }            // 第 c 格的第 k 个随机数
 
 // ---------- 照亮 ----------
+/** 天空光照在云上，哪边亮一些：前三个数是朝哪边，第四个是分得多明显。白天是朝太阳的那边；太阳落下去以后西边的天还亮着，接着照西边，等月亮升起来了再换成朝月亮，换的时候先淡掉再出来。
+    不能直接照光源的方向：日落那一刻光源从太阳换成月亮，正好掉个头，整片云会突然变个样。 */
+vec4 aimed(vec3 lightDir) {
+    if (sunAngle < 0.5) return vec4(lightDir, 1.0);
+    return lightDir.y < 0.06 ? vec4(-lightDir.x, lightDir.y, -lightDir.z, smoothstep(0.06, 0.02, lightDir.y)) : vec4(lightDir, smoothstep(0.06, 0.12, lightDir.y));
+}
 const vec3 CLOUD_HUE = mix(vec3(1.0), CLOUD_TINT > 0.0 ? vec3(1.16, 1.00, 0.64) : vec3(0.74, 0.98, 1.32), abs(CLOUD_TINT));             // 菜单里调的冷暖
 /** 照在云上的阳光，和云顶、云底四周的光。 */
 void cloudLight(vec3 dir, vec3 sunDir, vec3 lightDir, vec3 sunlight, vec3 skyLight, vec3 bounce, out vec3 light, out vec3 top, out vec3 low) {
@@ -398,6 +404,7 @@ void cloudLight(vec3 dir, vec3 sunDir, vec3 lightDir, vec3 sunlight, vec3 skyLig
     vec3 dusk = DUSK_CLOUD * CLOUD_DUSK * 0.30 * smoothstep(-0.17, -0.03, sunDir.y) * smoothstep(0.14, 0.0, sunDir.y) * (0.30 + 0.70 * sqr(saturate(dot(dir, sunDir) * 0.5 + 0.5))) * (1.0 - shaded(weatherNow().front)) * DUSK;
     light = mix(sunlight, vec3(luma(sunlight)), 0.60 * smoothstep(0.1, 0.45, lightDir.y)) * mix(0.58, 0.46, smoothstep(0.15, 0.6, lightDir.y));            // 太阳高的时候压一点，不然晒到的一面全是死白，看不出层次
     float late = smoothstep(0.04, -0.12, sunDir.y);
+    if (sunAngle >= 0.5) light *= smoothstep(0.06, 0.14, lightDir.y);                                         // 月亮刚升起来时天边还亮，月光照不出来；这时云的明暗也还朝着西边，见 aimed
     light *= 1.0 - 0.34 * late;                                                                               // 月光照着的那面别白得发亮
     vec3 night = mix(vec3(1.0), vec3(1.42, 1.80, 2.22), late);                  // 夜里天是蓝的，云底映着它。不然云底比天还黑，像一团黑烟
     top = skyLight * vec3(0.17, 0.20, 0.25) * night + dusk * 0.45;
@@ -625,6 +632,7 @@ vec4 mistMarch(vec3 eye, vec3 dir, float limit, vec3 lightDir, vec3 light, vec3 
     ivec2 base = ivec2(floor(home));                                                                       // 从人在的那一根数起，离原点再远也不丢精度
     vec2 slope = dir.xz / SIDE, p = home - vec2(base) + slope * t0, k = floor(p), way = vec2(dir.x < 0.0 ? -1.0 : 1.0, dir.z < 0.0 ? -1.0 : 1.0), pace = 1.0 / max(abs(slope), vec2(1e-7)), next = (way * (k - p) + way * 0.5 + 0.5) * pace;
     float flat_ = max(length(lightDir.xz), 1e-3), glow = min(0.24 * phaseMie(dot(dir, lightDir), 0.6) * 12.566, 1.3) * CLOUD_GLOW, tallest = 200.0 * THICK / 140.0;
+    vec4 aim_ = aimed(lightDir);
     float gone = 0.0, clear = 1.0, far_away = 0.0, last = 0.0;                                                  // gone 是从 t0 起走了多远，last 是上一根走到头时雾有多浓，far_away 是看见的云平均多远
     vec3 sum = vec3(0.0), face = vec3(0.0, -1.0, 0.0), came = vec3(0.0, dir.y < 0.0 ? 1.0 : -1.0, 0.0);            // face 是从哪一面走进云里的，came 是从哪一面走进这一根的
     const int MOST = MIST_FOLD == 1 ? 180 : 110;
@@ -676,12 +684,12 @@ vec4 mistMarch(vec3 eye, vec3 dir, float limit, vec3 lightDir, vec3 light, vec3 
                     float seen = ha + clamp((hb - ha) * 0.5, -3.0, 3.0), up = saturate(seen / tallest), shade = 0.0;
                     for (int q = 0; q < 3; q++) {                                                          // 朝太阳那边的三根柱子，比这里高出多少
                         float away_ = q == 0 ? 1.0 : q == 1 ? 2.1 : 3.6;
-                        vec3 there = mistSeen(base + ivec2(floor(k + 0.5 + lightDir.xz / flat_ * away_)));
+                        vec3 there = mistSeen(base + ivec2(floor(k + 0.5 + aim_.xz / flat_ * away_)));
                         shade += (q == 0 ? 0.55 : q == 1 ? 0.35 : 0.25) * clamp(there.x * there.y - seen - away_ * SIDE * lightDir.y / flat_ * 0.6, 0.0, 60.0);
                     }
                     float lit = exp(-shade / 24.0 * MIST_DEEP), side = dot(face, lightDir), under = exp(-m.x / 60.0 * MIST_DEEP), power, high;
                     if (face.y < -0.5) { power = MIST_UNDER + 0.60 * under + glow * 0.30 * under; high = 0.25 + 0.50 * under; }                                               // 底面：云薄的地方透亮，厚的地方沉下去
-                    else { power = (0.52 + 0.62 * max(side, 0.0) + 0.18 * min(side, 0.0)) * (MIST_SHADE + (1.0 - MIST_SHADE) * lit) + 0.22 * up + glow * 0.55 * lit * (0.4 + 0.6 * up); high = 0.35 + 0.55 * up + 0.10 * lit; }
+                    else { power = (0.52 + 0.62 * max(side, 0.0) + 0.18 * min(side, 0.0)) * (MIST_SHADE + (1.0 - MIST_SHADE) * lit) + 0.22 * up + glow * 0.55 * lit * (0.4 + 0.6 * up); high = 0.35 + 0.55 * up + 0.10 * mix(0.5, lit, aim_.w); }
                     float tone = face.y < -0.5 ? 0.62 + 0.20 * under + 0.42 * m.z / MIST_HANG : face.y > 0.5 ? 1.15 : abs(face.x) > 0.5 ? 0.98 : 1.24;                      // 底面沉，垂得越低越沉；两对侧面一深一浅
                     sum += (light * power * 1.20 + mix(ambientLow, ambientTop, high) * 2.05 * mix(1.0, tone, sunless)) * much * clear;
                     far_away += (t0 + from) * much * clear;
@@ -730,12 +738,13 @@ vec2 fleece(vec2 at, float inside, vec3 lightDir) {
     const vec2 GUST = vec2(0.94, 0.35), SIDE = vec2(-0.35, 0.94);        // 往一个方向压扁一些，排成一道道。方向不跟着风转，不然满天的云会绕着头顶打转
     const mat2 GO = mat2(GUST.x * 3.9, SIDE.x * 2.1, GUST.y * 3.9, SIDE.y * 2.1) * (11.8 * HIGH_PACE);          // 往东、往南吹一小时，各挪几圈
     at = vec2(dot(at, GUST) * 3.9, dot(at, SIDE) * 2.1) / HIGH_SCALE + LAYOUT_HIGH;
-    vec2 to = vec2(dot(lightDir.xz, GUST) * 1.8, dot(lightDir.xz, SIDE));
+    vec4 aim_ = aimed(lightDir);
+    vec2 to = vec2(dot(aim_.xz, GUST) * 1.8, dot(aim_.xz, SIDE));
     vec3 q = vec3(at.x, dot(at, LEAN), at.y), sun = vec3(to.x, dot(to, LEAN), to.y);
     vec3 base = q + vec3(windborne(WIND_HIGH, GO), 0.0).xzy + blown(62.0 * GROW), mid = q * 3.7 + 0.31 + vec3(windborne(WIND_HIGH, GO * 3.7), 0.0).xzy + blown(154.0 * GROW);              // 再叠一层细的，头顶上才不糊
     float d = textureLod(cloud_noise, base, 0.0).g, lit = textureLod(cloud_noise, base + sun * 0.030, 0.0).g, a = textureLod(cloud_noise, mid, 0.0).g, a2 = textureLod(cloud_noise, mid + sun * 0.050, 0.0).g;
     float x = (d - mix(0.66, 0.30, inside)) / 0.40, thick = smoothstep(-0.20, 1.15, x - max((1.0 - a) * 0.50 - 0.23, -0.04) * mix(0.35, 0.90, saturate(1.0 - x)));
-    return vec2(thick, clamp(1.0 + (d - lit) * 1.5 + (a - a2) * 0.6, 0.72, 1.30) * mix(1.04, 0.90, thick));
+    return vec2(thick, clamp(1.0 + ((d - lit) * 1.5 + (a - a2) * 0.6) * aim_.w, 0.72, 1.30) * mix(1.04, 0.90, thick));
 }
 
 /** 高空的三种薄云，都不用一步步走，直接查图。返回 x 有多浓，y 朝着光的那面亮多少（1 是平均）。方块云的高积云不在这里，见 flockMarch。 */

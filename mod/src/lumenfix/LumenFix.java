@@ -19,9 +19,9 @@ import org.apache.logging.log4j.Logger;
  * 告诉它周围哪里下雨、哪里下雪、什么时候要下，雨声雷声也跟着变（Weather）；让太阳、雨雪和日历跟着二十四节气走（Season、Sun、Terms）；
  * 告诉它每片树叶长在哪棵树上，一整棵树才是同一种颜色（Trees、Grove）。
  * 火和冒烟的机器上面有一股股像素烟团（Smoke）。
- * 装了远景模组时，只画看得见的远景（FarFaces、Faces、FarMap），任何光影包都管用。
+ * 装了远景模组时，只画看得见的远景（FarFaces、Faces、FarMap），任何光影包都管用；再告诉 GTNH-Lumen 四周的地面有多高，远处的山才挡得住太阳（Hills）。
  */
-@Mod(modid = "gtnhlumenfix", name = "GTNH Lumen Fix", version = "0.8", acceptableRemoteVersions = "*", dependencies = "after:angelica")
+@Mod(modid = "gtnhlumenfix", name = "GTNH Lumen Fix", version = "0.8.1", acceptableRemoteVersions = "*", dependencies = "after:angelica")
 public final class LumenFix {
     static final Logger LOG = LogManager.getLogger("GTNH Lumen Fix");
 
@@ -45,7 +45,10 @@ public final class LumenFix {
         start("用 GTNH-Lumen 时，一整棵树是同一种季节颜色", Trees::install);
         start("用 GTNH-Lumen 时，脚印、趟水的波纹、草给别人让路", Tracks::install);
         start("用 GTNH-Lumen 时，火和冒烟的机器上有一股股烟", Smoke::install);
-        if (Loader.isModLoaded("distanthorizons")) start("远景只画看得见的地方", FarFaces::install);
+        if (Loader.isModLoaded("distanthorizons")) {
+            start("远景只画看得见的地方", FarFaces::install);
+            start("用 GTNH-Lumen 时，远处的山挡得住太阳", Hills::install);
+        }
         start("水下贴图、天空画完后的混合方式", () -> MinecraftForge.EVENT_BUS.register(new Quirks()));
     }
 

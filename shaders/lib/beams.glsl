@@ -1,5 +1,7 @@
 // 空气里的光柱。地面上的（half.fsh）和天空里的（cloud.fsh）都用
-/** 近处的空气被太阳照亮了多少。查影子图，所以树缝、窗户里照进来的光是一道一道的。 */
+#include "/lib/ridge.glsl"
+/** 近处的空气被太阳照亮了多少。查影子图，所以树缝、窗户里照进来的光是一道一道的。
+    gapHere、hillGap 由引它的程序给：人这里太阳有没有被云、被远处的山挡住。 */
 float shafts(vec3 dir, float dist, float noise, int steps) {
 #if defined LIGHT_SHAFTS && defined SHADOWS
     const float NEAR = 96.0;
@@ -13,10 +15,7 @@ float shafts(vec3 dir, float dist, float noise, int steps) {
         sum += max(abs(p.x), abs(p.y)) > 0.97 ? 1.0 : textureLod(shadowtex0HW, shadowDistort(p) * 0.5 + 0.5, 0.0);
     }
     sum *= (1.0 - exp(-reach * 0.013)) * each;
-#ifdef CLOUD_BEAMS
-    sum *= gapHere;
-#endif
-    return sum;
+    return sum * gapHere * hillGap;
 #else
     return 0.0;
 #endif
@@ -24,11 +23,12 @@ float shafts(vec3 dir, float dist, float noise, int steps) {
 
 #ifdef CLOUD_BEAMS
 const float NEAR_AIR = 96.0;
-/** 远处的空气，从 96 格外一直算到 end 格：看每一段有没有被云挡着太阳。从云缝里漏下来的光，就是这样一道一道的。 */
+/** 光柱最远算到哪：云底为止。 */
+float airEnd(vec3 dir, float end) { return min(dir.y > 0.001 ? min(end, (CLOUD_LOW + 20.0 - eyeHigh(weatherNow())) / dir.y) : end, 2600.0); }
+/** 远处的空气，从 96 格外一直算到 end 格：看每一段有没有被云挡着太阳。从云缝里漏下来的光，就是这样一道一道的。山挡住的那几成，由叫它的地方再乘 airLit：写在这里面的话，画半分辨率的那一步要慢一成。 */
 float farAir(vec3 dir, float end, float noise, int steps) {
     const float HAZE = 0.0010;                                                          // 空气很薄，走上千格才看得出来
-    if (dir.y > 0.001) end = min(end, (CLOUD_LOW + 20.0 - eyeHigh(weatherNow())) / dir.y);
-    end = min(end, 2600.0);
+    end = airEnd(dir, end);
     if (end <= NEAR_AIR) return 0.0;
     float a = exp(-NEAR_AIR * HAZE), b = exp(-end * HAZE), sum = 0.0;
     for (int i = 0; i < steps; i++) sum += cloudGap(cameraPosition - dir * log(mix(a, b, (float(i) + noise) / float(steps))) / HAZE, lightDir);

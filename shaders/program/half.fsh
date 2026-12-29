@@ -8,7 +8,7 @@ uniform sampler2D depthtex0, colortex1;
 uniform int isEyeInWater;
 in vec2 uv;
 flat in vec3 sunDir, lightDir, lightColor, skyLight, bounce;
-flat in float glassTop, shaftPower, gapHere;
+flat in float glassTop, shaftPower, gapHere, hillGap, hills;
 #ifdef LAMP_AIR
 flat in float lampPower;
 /* RENDERTARGETS: 4,10,12 */
@@ -160,7 +160,7 @@ float waterBeams(vec3 dir, float dist, float noise) {
         float a = textureLod(noisetex, q / 19.0 + hourly(vec2(150.0, 64.0)), 0.0).b - textureLod(noisetex, q.yx / 23.0 - hourly(vec2(90.0, 128.0)), 0.0).b;
         sum += 0.04 + 5.0 * sqr(1.0 - min(abs(a) * 3.0, 1.0));
     }
-    return sum / float(STEPS) * (1.0 - exp(-min(dist, 96.0) * 0.013)) * gapHere;
+    return sum / float(STEPS) * (1.0 - exp(-min(dist, 96.0) * 0.013)) * gapHere * hillGap;
 }
 #endif
 
@@ -206,7 +206,7 @@ void main() {
 #endif
     extra.y = shafts(world / max(dist, 1e-3), depth >= 1.0 ? 1e5 : dist, noise, SHAFT_STEPS);
 #ifdef CLOUD_BEAMS
-    if (away) extra.y += farAir(world / dist, dist, noise, 3);
+    if (away) extra.y += farAir(world / dist, dist, noise, 3) * airLit(uv, dist, hills);
 #endif
     if (depth < 1.0) {
 #ifdef FINE_EFFECTS
@@ -252,6 +252,9 @@ void main() {
     }
 #ifdef LAMP_AIR
     lamps = vec4(isEyeInWater == 0 ? lampAir(world / max(dist, 1e-3), dist, noise) : vec3(0.0), 1.0);
+#endif
+#ifdef RIDGES
+    if (depth < 1.0 || away) extra.w *= ridgeLit(world);
 #endif
 #ifdef CLOUD_SHADOWS
     if (!LEAKS && (depth < 1.0 || away)) extra.w *= cloudShadow(world + cameraPosition, lightDir);              // 云影很大片，半分辨率就够，合成时和近处的影子一起取

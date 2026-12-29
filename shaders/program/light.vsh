@@ -6,6 +6,7 @@
 #include "/lib/clouds.glsl"
 #include "/lib/flash.glsl"
 #include "/lib/fog.glsl"
+#include "/lib/ridge.glsl"
 #include "/lib/season.glsl"
 flat out vec2 foggy;                 // 空气有多浑、薄雾有多浓，见 fog.glsl
 flat out float cloudHere;            // 头顶的云影有多重，给手里的东西用
@@ -20,6 +21,7 @@ flat out vec3 mapHere;               // 见 weather.glsl 的 mapFrom
 out vec2 uv;
 flat out vec3 sunDir, lightDir, lightColor, skyLight, bounce, sunShine, moonShine;
 flat out vec3 spread;                // 阴天时，阳光散成的四面八方来的光
+flat out float hills;                 // 眼前有没有山影，见 ridge.glsl
 flat out float outside, glassTop;
 void main() {
     uv = gl_MultiTexCoord0.xy;
@@ -49,7 +51,8 @@ void main() {
 #ifdef CLOUDS
     turnSpot = spotOf(lightDir);
 #endif
-    cloudHere = cloudShadow(cameraPosition, lightDir);
+    hills = hillsNow();
+    cloudHere = cloudShadow(cameraPosition, lightDir) * ridgeLit(vec3(0.0));
     mapHere = mapFrom();
     wintry = winterSnow();
     soaked = max(max(rain_wet, rain_white * SNOW_COVER), wintry);
