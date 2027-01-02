@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** 搭区块画面时，每个方块在光影里是几号由这里定下来。是树叶就把树干在哪编进号里，见 Trees；是火就记下来，上面要冒烟，见 Smoke。 */
+/** 搭区块画面时，每个方块在光影里是几号由这里定下来。是树叶就把树干在哪编进号里，见 Trees；是火就记下来，上面要冒烟，见 Smoke。Angelica 2.3 起用 TreeNumberLit。 */
 @Mixin(value = AngelicaChunkBuilderMeshingTask.class, remap = false)
 public abstract class TreeNumber implements Hooked {
     @Inject(method = "prepareEncode", at = @At("RETURN"), remap = false, require = 0)

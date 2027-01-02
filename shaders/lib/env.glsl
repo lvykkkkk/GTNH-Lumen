@@ -8,7 +8,12 @@ uniform ivec2 eyeBrightnessSmooth;
 uniform int moonPhase;
 #ifdef OTHER
 uniform vec3 skyColor, fogColor;
+#ifdef IS_ANGELICA_SDLGPU
+uniform float has_sky;                  // DX12 那条路上直接读 hasSkylight 总是假的，月球就没有太阳了；绕一道，在 shaders.properties 里换成数
+#else
 uniform bool hasSkylight;
+#define has_sky (hasSkylight ? 1.0 : 0.0)
+#endif
 
 /** 有多少大气，0 是真空。模组给的天色、雾色亮，就是有大气；有的模组夜里会给出负数。 */
 float atmosphere() { return saturate(max(luma(max(skyColor, 0.0)), luma(max(fogColor, 0.0))) * 5.0); }
@@ -49,7 +54,7 @@ void frameLight(sampler2D lut, out vec3 sunDir, out vec3 lightDir, out vec3 ligh
     float air = atmosphere();                                          // 没有大气的星球，太阳到地平线也不会变红
     float sunny = mix(1.0, mix(0.16, 1.0, pow(texelFetch(lut, ivec2(95, 0), 0).r, 0.7)), SPACE_FAR_SUN);              // 离太阳远的星球，白天也昏暗，但总比夜里亮
     vec3 bare = dot(lightDir, sunDir) > 0.0 ? SUN_POWER * 0.60 : MOON_POWER * 0.55;
-    lightColor = mix(bare * smoothstep(0.0, 0.05, lightDir.y), mix(vec3(luma(lightColor)), lightColor, 0.40), air) * (hasSkylight ? 1.0 : 0.0) * SPACE_BRIGHTNESS * (dot(lightDir, sunDir) > 0.0 ? sunny : 1.0);     // 地面本来就有颜色的星球，阳光别再染一遍
+    lightColor = mix(bare * smoothstep(0.0, 0.05, lightDir.y), mix(vec3(luma(lightColor)), lightColor, 0.40), air) * has_sky * SPACE_BRIGHTNESS * (dot(lightDir, sunDir) > 0.0 ? sunny : 1.0);     // 地面本来就有颜色的星球，阳光别再染一遍
 #ifdef TWILIGHT
     lightColor = TWILIGHT_SUN * 1.60 * TWILIGHT_BRIGHTNESS;                       // 暮色森林一直是黄昏，没有太阳，只有一层清冷的微光
 #endif

@@ -24,7 +24,11 @@ flat in float snowNear, soaked, wintry;     // 附近有没有原版的薄雪；
 #include "/lib/tracks.glsl"
 #include "/lib/snowmap.glsl"
 uniform usampler2D snow_at;                 // 平地上的积雪，见 snow.csh
-uniform sampler2D depthtex0, colortex0, colortex1, colortex3, colortex4, colortex6, colortex7, colortex10, colortex11;
+uniform sampler2D depthtex0, colortex0, colortex3, colortex4, colortex6, colortex10;
+// DX12 那条路一个着色器最多 16 张贴图。只用 texelFetch 读的，Angelica 会挪到别处不占名额，但要单独写一行才认得出来
+uniform sampler2D colortex1;
+uniform sampler2D colortex7;
+uniform sampler2D colortex11;
 uniform sampler2D feather;
 uniform int isEyeInWater, moonPhase;
 in vec2 uv;

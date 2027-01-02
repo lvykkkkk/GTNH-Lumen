@@ -4,11 +4,13 @@ import com.gtnewhorizons.angelica.compat.mojang.Camera;
 import com.gtnewhorizons.angelica.glsm.GLSMDepthStencilAlpha;
 import com.gtnewhorizons.angelica.glsm.GLSMFramebuffer;
 import com.gtnewhorizons.angelica.glsm.GLSMRasterizer;
+import com.gtnewhorizons.angelica.glsm.backend.BackendManager;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import net.coderbot.iris.Iris;
 import net.coderbot.iris.gl.framebuffer.GlFramebuffer;
+import net.coderbot.iris.gl.texture.DepthCopyStrategy;
 import com.gtnewhorizons.angelica.glsm.texture.DepthBufferFormat;
 import net.coderbot.iris.pipeline.DeferredWorldRenderingPipeline;
 import net.coderbot.iris.pipeline.ShadowRenderer;
@@ -120,11 +122,11 @@ final class Thrift extends ShadowRenderer {
         now = t;
     }
 
-    /** 颜色图用不到：影子只写深度，存档时也不拷它。 */
+    /** 颜色图用不到：影子只写深度，存档时也不拷它。只写深度这一条只在 OpenGL 上做：Angelica 2.3 的 Vulkan 上这样做，后面画的水会整片不见。 */
     @SuppressWarnings("unchecked")
     private void fewerCopies() throws Exception {
         final List<GlFramebuffer> owned = (List<GlFramebuffer>) Fast.open(ShadowRenderTargets.class, "ownedFramebuffers").get(maps);
-        for (GlFramebuffer f : owned) f.noDrawBuffers();
+        if (BackendManager.RENDER_BACKEND.getName().startsWith("OpenGL")) for (GlFramebuffer f : owned) f.noDrawBuffers();
         final DepthTexture dot = new DepthTexture(1, 1, DepthBufferFormat.DEPTH);
         spare = new GlFramebuffer();
         spare.addDepthAttachment(dot.getTextureId());
@@ -140,9 +142,30 @@ final class Thrift extends ShadowRenderer {
             ids[i] = i == 0 ? dot.getTextureId() : com.gtnewhorizons.angelica.glsm.GLSMTextures.glGenTextures();   // 删光影时会按这个号删
             from[i] = to[i] = spare;                                            // 两边都没有颜色，拷贝等于什么也不做
         }
+        final Field way = Fast.open(ShadowRenderTargets.class, "copyStrategy");
+        way.set(maps, new Skip((DepthCopyStrategy) way.get(maps), spare));
         cache.set(maps, ids);
         Fast.open(ShadowRenderTargets.class, "terrainColorSrcFb").set(maps, from);
         Fast.open(ShadowRenderTargets.class, "terrainColorCacheFb").set(maps, to);
+    }
+
+    /** Angelica 2.3 起，影子图存档不再从画布拷，而是两张图直接对拷，空画布拦不住：会把整张图往一个点的图里拷，显卡每次都报错。来源是空画布的就在这里跳过。 */
+    private static final class Skip implements DepthCopyStrategy {
+        private final DepthCopyStrategy real;
+        private final GlFramebuffer none;
+
+        private Skip(DepthCopyStrategy real, GlFramebuffer none) {
+            this.real = real;
+            this.none = none;
+        }
+
+        @Override
+        public boolean needsDestFramebuffer() { return real.needsDestFramebuffer(); }
+
+        @Override
+        public void copy(GlFramebuffer from, int fromTexture, GlFramebuffer to, int toTexture, int width, int height) {
+            if (from != none) real.copy(from, fromTexture, to, toTexture, width, height);
+        }
     }
 
     /** 每一帧开始的时候，先决定这一帧歇不歇。歇的话，清空影子图那一下也得躲开。 */

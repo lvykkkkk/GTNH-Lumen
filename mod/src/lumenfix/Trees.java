@@ -19,7 +19,10 @@ import net.minecraftforge.event.world.ChunkEvent;
 import net.minecraftforge.event.world.WorldEvent;
 import net.minecraftforge.oredict.OreDictionary;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -56,9 +59,11 @@ public final class Trees {
     private Trees() { }
 
     static void install() throws Exception {
-        Patches.check(AngelicaChunkBuilderMeshingTask.class, "prepareEncode", Block.class, int.class, int.class, int.class, int.class, net.minecraft.world.IBlockAccess.class,
+        final List<Class<?>> takes = new ArrayList<>(Arrays.asList(Block.class, int.class, int.class, int.class, int.class, net.minecraft.world.IBlockAccess.class,
             org.embeddedt.embeddium.impl.render.chunk.compile.ChunkBuildBuffers.class, com.gtnewhorizons.angelica.rendering.celeritas.iris.BlockRenderContext.class,
-            org.embeddedt.embeddium.impl.render.chunk.terrain.material.Material.class, int.class);
+            org.embeddedt.embeddium.impl.render.chunk.terrain.material.Material.class, int.class));
+        if (Patches.lit()) takes.add(byte.class);
+        Patches.check(AngelicaChunkBuilderMeshingTask.class, "prepareEncode", takes.toArray(new Class<?>[0]));
         final Trees t = new Trees();
         MinecraftForge.EVENT_BUS.register(t);
         FMLCommonHandler.instance().bus().register(t);

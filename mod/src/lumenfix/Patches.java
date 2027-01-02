@@ -3,6 +3,8 @@ package lumenfix;
 import com.gtnewhorizon.gtnhmixins.ILateMixinLoader;
 import com.gtnewhorizon.gtnhmixins.LateMixin;
 
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -18,9 +20,22 @@ public final class Patches implements ILateMixinLoader {
     public List<String> getMixins(Set<String> loaded) {
         final List<String> all = new ArrayList<>();
         if (loaded.contains("RandomThings")) all.add("LapisLamp");
-        if (loaded.contains("angelica")) Collections.addAll(all, "DayNumber", "SnowColumns", "SunPlace", "SunShadow", "SunTurn", "TreeNumber");
+        if (loaded.contains("angelica")) Collections.addAll(all, "DayNumber", "SnowColumns", "SunPlace", "SunShadow", "SunTurn", lit() ? "TreeNumberLit" : "TreeNumber");
         if (loaded.contains("distanthorizons") && loaded.contains("angelica")) Collections.addAll(all, "FarBuffer", "FarSection", "FarDraw", "FarDepth");
         return all;
+    }
+
+    /** Angelica 2.3 给搭区块的 prepareEncode 末尾加了一个“这个方块多亮”，补丁得照着写才接得上。只看类文件里怎么写的，不加载它：现在就加载，后面便改不到了。 */
+    static boolean lit() {
+        try (InputStream in = Patches.class.getClassLoader().getResourceAsStream("com/gtnewhorizons/angelica/rendering/celeritas/AngelicaChunkBuilderMeshingTask.class")) {
+            if (in == null) return false;
+            final StringBuilder all = new StringBuilder();
+            final byte[] some = new byte[8192];
+            for (int n; (n = in.read(some)) > 0; ) all.append(new String(some, 0, n, StandardCharsets.ISO_8859_1));
+            return all.indexOf("terrain/material/Material;IB)Lcom/gtnewhorizons/angelica/") >= 0;
+        } catch (java.io.IOException e) {
+            return false;
+        }
     }
 
     /** 这个类打上补丁没有，要改的那个函数还在不在。不在就报错，那一项不启用。 */

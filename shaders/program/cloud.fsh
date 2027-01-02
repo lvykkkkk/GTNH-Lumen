@@ -10,7 +10,7 @@ uniform vec3 previousCameraPosition;
 #include "/lib/skypast.glsl"
 #include "/lib/skyopen.glsl"
 in vec2 uv;
-#ifdef SKY_LAYER
+#if defined SKY_LAYER && !defined IS_ANGELICA_SDLGPU        // DX12 那条路画画面时不能顺手写图，由 skynew.csh 自己去看
 layout(r32ui) writeonly uniform uimage2D cells_img;                  // 最后一段：哪些小块里有马上要算的像素，记的是第几帧
 #endif
 /* RENDERTARGETS: 3 */
@@ -47,6 +47,7 @@ void main() {
     }
 #endif
     // 被地形挡住的地方留着以前的：一露出来就有，水面反射也用得上。以前也没画过的记下来，露出来的那一帧马上算，不然地形边上会慢半拍才长出云
+#ifndef IS_ANGELICA_SDLGPU
     if (!seen && open) {
 #if defined CLOUDS_FULL && !defined FINE_EFFECTS
         imageStore(cells_img, skyCell(ivec2(gl_FragCoord.xy) >> 4), uvec4(uint(frameCounter) + 1u));
@@ -54,6 +55,7 @@ void main() {
         imageStore(cells_img, skyCell(ivec2(gl_FragCoord.xy) >> 3), uvec4(uint(frameCounter) + 1u));
 #endif
     }
+#endif
     cloud = seen ? old : open ? WANTED : LOST;
 #endif
 }
