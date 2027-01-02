@@ -35,6 +35,9 @@ layout(r32ui) readonly uniform uimage2D cells_img;
 #endif
 uniform mat4 gbufferPreviousProjection, gbufferPreviousModelView;
 uniform vec3 previousCameraPosition;
+#ifdef IS_ANGELICA_SDLGPU
+shared int wanted_;
+#endif
 ivec2 spot;                                      // 正在算第几个像素
 #define SPOT (vec2(spot) + 0.5)
 #include "/lib/skypast.glsl"
@@ -186,7 +189,22 @@ void main() {
     }
 #endif
     bool mine = skyDue(tile, share);
+#ifdef IS_ANGELICA_SDLGPU
+    if (!mine) {                                                                            // 上一步没法记名单，这里自己看：这一小块里有没有马上要算的（WANTED）
+        wanted_ = 0;
+        memoryBarrierShared();
+        barrier();
+        for (int i = 0; i < EACH * EACH; i++) {
+            ivec2 q = spot + ivec2(gl_LocalInvocationID.xy) + ivec2(i & 1, i >> 1) * 8;
+            if (all(lessThan(q, imageSize(colorimg3))) && imageLoad(colorimg3, q).a < -1500.0) wanted_ = 1;
+        }
+        memoryBarrierShared();
+        barrier();
+        if (wanted_ == 0) return;
+    }
+#else
     if (!mine && imageLoad(cells_img, skyCell(tile)).r != uint(frameCounter) + 1u) return;
+#endif
     keptWeather = weatherNew();
     vec3 sunShine, moonShine;
     frameLight(colortex6, sunDir, lightDir, lightColor, skyLight, bounce, sunShine, moonShine);

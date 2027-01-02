@@ -17,7 +17,23 @@ vec2 fragAt;                         // 这个像素在屏幕的哪里，相当�
 layout(local_size_x = 8, local_size_y = 4) in;                      // 一块拆成四组来画：程序很大，32 个像素一组，画完就能换下一组
 const vec2 workGroupsRender = vec2(1.02, 1.02);                     // 多派一点点：画面的宽不是 16 的倍数时，四组凑一块还差几组
 layout(r11f_g11f_b10f) uniform writeonly image2D pool_img;
-uniform sampler2D depthtex0, colortex0, colortex1, colortex3, colortex4, colortex6, colortex7, colortex8, colortex9, colortex10;
+uniform sampler2D depthtex0, colortex0, colortex3, colortex4, colortex6, colortex10;
+#ifdef IS_ANGELICA_SDLGPU           // DX12 那条路一个着色器最多 16 张贴图，这四张改成按图读，不占名额
+layout(rgba16) readonly uniform image2D colorimg1;
+layout(rg8) readonly uniform image2D colorimg7;
+layout(rgba16f) readonly uniform image2D colorimg8;
+layout(r16f) readonly uniform image2D colorimg9;
+#define skinMap(p) imageLoad(colorimg1, p)
+#define markMap(p) imageLoad(colorimg7, p)
+#define airMap(p) imageLoad(colorimg8, p)
+#define airFar(p) imageLoad(colorimg9, p)
+#else
+uniform sampler2D colortex1, colortex7, colortex8, colortex9;
+#define skinMap(p) texelFetch(colortex1, p, 0)
+#define markMap(p) texelFetch(colortex7, p, 0)
+#define airMap(p) texelFetch(colortex8, p, 0)
+#define airFar(p) texelFetch(colortex9, p, 0)
+#endif
 #ifdef LAMP_AIR
 uniform sampler2D colortex12;        // 灯周围发亮的空气（half.fsh）
 #endif
@@ -154,7 +170,7 @@ vec3 evenOut(vec3 world, vec3 n) {
         vec2 s = screenFromView(v).xy, u = s + jitter() * 0.5;
         if (max(abs(u.x - 0.5), abs(u.y - 0.5)) > 0.495) continue;
         ivec2 q_ = ivec2(u * vec2(viewWidth, viewHeight));
-        uvec2 skin = uvec2(texelFetch(colortex1, q_, 0).xy * 65535.0 + 0.5);
+        uvec2 skin = uvec2(skinMap(q_).xy * 65535.0 + 0.5);
         if (skin.x >> 8 != 0u || skin.y >> 12 != 0u) continue;                                          // 不是浓稠的液体
         vec3 q = worldFromView(viewFromScreen(vec3(s, texelFetch(depthtex0, q_, 0).r))) - p;
         at[i] += q * smoothstep(0.40, 0.20, abs(dot(q, n))) * smoothstep(2.0, 1.0, dot(q, q));          // 差得越多越不当真，不会一下子跳
@@ -182,7 +198,7 @@ void ready() {
     hills = poolFrame(8).z;
 }
 void paint(ivec2 px) {
-    if (texelFetch(colortex7, px, 0).g <= 0.0 && !whole) return;
+    if (markMap(px).g <= 0.0 && !whole) return;
     fragAt = vec2(px) + 0.5;
     uv = fragAt / vec2(viewWidth, viewHeight);
     sunny = mix(mix(corners.x, corners.y, uv.x), mix(corners.z, corners.w, uv.x), uv.y);
@@ -203,15 +219,15 @@ void paint(ivec2 px) {
     vec3 dir = normalize(world - eyeOffset);
     float dist = length(world);
 
-    vec4 air = front < 0.56 ? vec4(0.0) : texelFetch(colortex8, px, 0);                         // 粒子和雨雪；手挡在它们前面
-    float airDist = dot(air, vec4(1.0)) > 0.0 ? texelFetch(colortex9, px, 0).r : 0.0;
+    vec4 air = front < 0.56 ? vec4(0.0) : airMap(px);                         // 粒子和雨雪；手挡在它们前面
+    float airDist = dot(air, vec4(1.0)) > 0.0 ? airFar(px).r : 0.0;
     bool airBehind = airDist > dist * 1.004 + 0.1 && front < 1.0;                                         // 隔着水面、玻璃看到的
 
     vec3 flatN;
     vec2 lm;
     int mat;
     float param;
-    vec4 skin = texelFetch(colortex1, px, 0);
+    vec4 skin = skinMap(px);
     if ((front < 1.0 || away) && readSurface(skin, flatN, lm, mat, param) && mat == M_WATER) {
         bool under = isEyeInWater == 1;
         vec3 tint, tone, eat;
