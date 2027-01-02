@@ -483,26 +483,26 @@ def notice(rows):
     return f"""# GTNH-Lumen PBR {VERSION}
 
 Normal (`_n`) and specular (`_s`) maps for {sum(rows.values())} block textures of GT New Horizons, in LabPBR format.
-给 GT New Horizons 的 {sum(rows.values())} 张方块贴图配的凹凸图（`_n`）和反光图（`_s`），LabPBR 格式。
+为 GT New Horizons 的 {sum(rows.values())} 张方块贴图制作的凹凸图（`_n`）与反光图（`_s`），采用 LabPBR 格式。
 
-Put the zip in `.minecraft/resourcepacks`, enable it under Options, Resource Packs, then turn on "Use PBR resource pack" on the Materials page of the shader settings.
-把 zip 放进 `.minecraft/resourcepacks`，在“选项”“资源包”里启用，再到光影设置的“方块质感”里打开“使用 PBR 材质包”。
+Put the zip in `.minecraft/resourcepacks`, enable it under Options, Resource Packs, then turn on "PBR resource pack support" on the Materials page of the shader settings.
+将 zip 放入 `.minecraft/resourcepacks`，在“选项”“资源包”中启用，再在光影设置的“材质”页启用“PBR 材质支持”。
 
-## Sources and rights / 来源和版权
+## Sources and rights / 来源与版权
 
 - These maps were calculated by a program from the block textures of Minecraft and the mods below. None of the original textures are included.
-  这些图是程序照着 Minecraft 原版和下面这些模组的方块贴图算出来的，不含任何原来的贴图。
+  这些贴图由程序根据 Minecraft 原版与下列模组的方块贴图计算生成，不含任何原始贴图。
 - The original textures belong to their authors. Mojang, the mod authors and the GTNH team did not take part in this pack and do not endorse it.
-  原来的贴图归各自的作者所有。Mojang、各模组的作者和 GTNH 团队没有参与制作，也没有为它背书。
+  原始贴图归各自的作者所有。Mojang、各模组的作者与 GTNH 团队没有参与制作，也没有为其背书。
 - The pack is not covered by the MIT licence of GTNH-Lumen. It is free, for non-commercial use only. Keep this list when you share it.
-  这个包不在 GTNH-Lumen 的 MIT 许可证范围内，免费，只供非商业使用。转发时请保留这份名单。
+  该材质包不在 GTNH-Lumen 的 MIT 许可证范围内，免费提供，仅供非商业使用。转发时请保留本名单。
 - Are you the author of one of these mods and want your part taken out? Open an issue and it will be removed: https://github.com/lvykkkkk/GTNH-Lumen/issues
-  你是其中某个模组的作者，不希望自己那部分在里面？到上面的网址提一声，会把它去掉。
+  如果您是其中某个模组的作者，且不希望相关部分包含在内，请在上述网址提交 issue，该部分将被移除。
 
 ## Mods / 模组
 
 Names and authors as written in each mod's own files. Many of these mods are now maintained by the GTNH team: https://github.com/GTNewHorizons
-名字和作者照各模组自己的文件写。其中不少现在由 GTNH 团队维护。
+名称与作者取自各模组自身的文件。其中不少模组现由 GTNH 团队维护。
 
 """ + "\n".join(lines) + "\n"
 

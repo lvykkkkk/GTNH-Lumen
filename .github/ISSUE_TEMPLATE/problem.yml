@@ -1,25 +1,25 @@
 name: 遇到问题 / Report a problem
-description: 显示不对、帧数低、崩溃、装不上 / Wrong visuals, low frame rate, crashes, install trouble
+description: 显示异常、帧数过低、崩溃、无法安装 / Wrong visuals, low frame rate, crashes, install trouble
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        先看看[常见问题](https://github.com/lvykkkkk/GTNH-Lumen/blob/main/README.zh-CN.md#常见问题)里有没有。中文、英文都可以写。
+        请先查看[常见问题](https://github.com/lvykkkkk/GTNH-Lumen/blob/main/README.zh-CN.md#常见问题)。可使用中文或英文填写。
 
         Please check [Troubleshooting](https://github.com/lvykkkkk/GTNH-Lumen/blob/main/README.md#troubleshooting) first. Chinese or English are both fine.
   - type: textarea
     id: what
     attributes:
-      label: 出了什么问题 / What went wrong
-      description: 哪个物品、机器或地方不对，怎么操作会出现 / Which item, machine or place, and how to make it happen
+      label: 问题描述 / What went wrong
+      description: 涉及的物品、机器或地点，以及重现步骤 / Which item, machine or place, and how to make it happen
     validations:
       required: true
   - type: textarea
     id: pictures
     attributes:
       label: 截图 / Screenshots
-      description: 最好开、关光影各一张，直接拖进来 / Ideally one with shaders on and one with them off; drag them in here
+      description: 建议启用与关闭光影各附一张，可直接拖入 / Ideally one with shaders on and one with them off; drag them in here
   - type: input
     id: gtnh
     attributes:
@@ -31,17 +31,17 @@ body:
     id: version
     attributes:
       label: GTNH-Lumen 版本 / GTNH-Lumen version
-      description: 看 zip 和 jar 的文件名 / See the zip and jar file names
-      placeholder: "0.2"
+      description: 见 zip 与 jar 的文件名 / See the zip and jar file names
+      placeholder: "0.8.1"
     validations:
       required: true
   - type: dropdown
     id: fix
     attributes:
-      label: 装了 GTNH Lumen Fix 吗 / Is GTNH Lumen Fix installed?
+      label: 是否已安装 GTNH Lumen Fix / Is GTNH Lumen Fix installed?
       options:
-        - 装了 / Yes
-        - 没装 / No
+        - 已安装 / Yes
+        - 未安装 / No
         - 不确定 / Not sure
     validations:
       required: true
@@ -61,22 +61,23 @@ body:
         - 均衡 / Balanced
         - 精美 / Beauty
         - 极致 / Extreme
-        - 自己调过 / Custom
+        - 旗舰 / Ultimate
+        - 自定义 / Custom
         - 不确定 / Not sure
   - type: dropdown
     id: where
     attributes:
-      label: 单机还是服务器 / Single player or server
+      label: 单人游戏或服务器 / Single player or server
       options:
-        - 单机 / Single player
+        - 单人游戏 / Single player
         - 服务器 / Server
   - type: textarea
     id: logs
     attributes:
       label: 日志 / Logs
       description: |
-        在 `.minecraft` 里：`logs/fml-client-latest.log`；崩溃的话再加 `crash-reports` 里最新的一个。出问题后、重开游戏前拿，压缩成 zip 拖进来。
-        **这里所有人都能看到。** 上传前搜 `Session ID` 和 `accessToken`，有就删掉那一行；介意的话，把电脑用户名、玩家名、服务器地址也删掉。
+        位于 `.minecraft` 中：`logs/fml-client-latest.log`；如发生崩溃，另附 `crash-reports` 中最新的文件。请在出现问题后、重新启动游戏前复制，压缩为 zip 后拖入。
+        **本页面对所有人公开。** 上传前请搜索 `Session ID` 与 `accessToken`，如有则删除所在行；如有顾虑，也请删除电脑用户名、玩家名与服务器地址。
 
         In `.minecraft`: `logs/fml-client-latest.log`, plus the newest file in `crash-reports` after a crash. Copy them before restarting the game, zip them and drag them in.
         **Everyone can see this page.** Search for `Session ID` and `accessToken` first and delete those lines. Remove your PC user name, player name and server address too if you mind.
@@ -85,5 +86,5 @@ body:
     attributes:
       label: 隐私 / Privacy
       options:
-        - label: 上传的日志和截图里没有登录信息 / My logs and screenshots contain no login details
+        - label: 上传的日志与截图中不含登录信息 / My logs and screenshots contain no login details
           required: true
