@@ -9,6 +9,7 @@ import com.gtnewhorizons.angelica.glsm.GLSMFramebuffer;
 import com.gtnewhorizons.angelica.glsm.GLSMMatrices;
 import com.gtnewhorizons.angelica.glsm.GLSMPrograms;
 import com.gtnewhorizons.angelica.glsm.GLSMTextures;
+import com.gtnewhorizons.angelica.glsm.RenderSystem;
 import com.gtnewhorizons.angelica.glsm.StateSet;
 import com.gtnewhorizons.angelica.glsm.backend.BackendManager;
 import com.gtnewhorizons.angelica.glsm.hooks.GLSMHooks;
@@ -205,7 +206,7 @@ final class Later {
         if (into != covered) {
             covered = into;
             if (into) {
-                if (!painted) BackendManager.RENDER_BACKEND.clearTexImage(texture, 0, 0x1908, 0x1401);     // 这一帧头一次用，先清空
+                if (!painted) RenderSystem.clearTexImage(texture, 0xDE1, 0, 0x1908, 0x1401);     // 这一帧头一次用，先清空
                 painted = true;
                 back = GLSMFramebuffer.getDrawFramebuffer();
                 layer.bind();
